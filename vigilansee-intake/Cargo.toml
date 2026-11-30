@@ -1,0 +1,12 @@
+[package]
+name = "vigilansee-intake"
+version = "0.1.0"
+edition = "2024"
+description = "Moves untrusted demos from incoming/ into quarantine, with no parsing (ADR 0004)"
+
+[dependencies]
+sha2 = "0.10"
+tempfile = "3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
