@@ -1,7 +1,7 @@
 ---
 title: VigilanSee documentation
 status: current
-last_reviewed: 2026-10-13
+last_reviewed: 2026-11-24
 ---
 
 # VigilanSee documentation
@@ -29,6 +29,7 @@ Tutorials (guided first run of the stack) will be added once the application sta
 ## Explanation
 - [Contributing workflow](explanation/contributing-workflow.md)
 - [Architecture overview](explanation/architecture.md)
+- [Threat model for demo intake](explanation/threat-model-demo-intake.md)
 - [Architecture decision records](explanation/decisions/README.md)
 
 ## Keeping these docs honest

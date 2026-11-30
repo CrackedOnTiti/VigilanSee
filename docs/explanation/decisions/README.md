@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 status: current
-last_reviewed: 2026-10-13
+last_reviewed: 2026-11-24
 ---
 
 # Architecture decision records
@@ -12,6 +12,7 @@ One short file per decision that would be expensive to rediscover. Numbered, nev
 |------|--------------------------------------|----------|
 | [0001](0001-shared-team-memory.md) | Shared team memory via `CLAUDE.md` | accepted |
 | [0002](0002-ci-and-branch-protection.md) | CI checks and branch protection | accepted |
+| [0004](0004-secure-demo-intake.md) | Secure demo intake | proposed |
 
 ## Template
 
