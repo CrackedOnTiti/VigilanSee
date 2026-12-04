@@ -25,6 +25,7 @@ Tutorials (guided first run of the stack) will be added once the application sta
 
 ## How-to
 - [Fix a failing CI check](how-to/fix-a-failing-ci-check.md)
+- [Release dev to main](how-to/release-dev-to-main.md)
 
 ## Explanation
 - [Contributing workflow](explanation/contributing-workflow.md)
