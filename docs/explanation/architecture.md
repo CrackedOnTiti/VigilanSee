@@ -1,7 +1,7 @@
 ---
 title: Architecture overview
 status: draft
-last_reviewed: 2026-12-02
+last_reviewed: 2026-12-04
 ---
 
 # Architecture overview
@@ -15,6 +15,13 @@ A server-side behavioural anti-cheat for Counter-Strike 2. Instead of scanning t
 - Nothing runs on the player's computer, so there is no client to tamper with.
 - Detection relies on how a player acts (movement, aim, habits) rather than on known cheat signatures.
 - The known hard problem: behaviour shifts with context (map, side, team change), which breaks identification. Profiles are therefore built per player, then per map and side, and shrunk toward the player's global profile.
+
+## Product principles
+- **No kernel-level software:** nothing is installed on the player's machine.
+- **VigilanSee never bans:** it produces reports. What to do with a player is the game studio's decision.
+- **Reports fit the studio:** from a full analytical breakdown to a single confidence score, whatever its workflow needs.
+- **No data selling,** in any form.
+- **Player identities are hashed at intake, before storage:** VigilanSee never stores or sees raw account IDs. (Being implemented in #88; the research datasets still use raw SteamIDs.)
 
 ## 1. Target architecture
 
