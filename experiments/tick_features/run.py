@@ -1,0 +1,435 @@
+# /// script
+# requires-python = ">=3.12,<3.14"
+# dependencies = ["pandas==3.1.1", "numpy==2.5.5", "pyarrow==26.0.1"]
+# ///
+"""Do the tick-level features improve player identification? First comparison on the 14 extracted maps.
+
+Inputs (run first: ml/ticks/extract_ticks.py, then experiments/tick_features/fingerprints.py):
+  data/ticks/<match>/<map_game>/{ticks,events,demo}.parquet     tick tables
+  data/tick_features/fingerprints/<match>__<map_game>.csv       habits,buy recomputed (baseline)
+
+One observation = one player on one map. Every feature set scores the SAME pairs of observations with a
+distance (smaller = more likely the same player); nothing is trained beyond standardisation.
+
+Feature groups and their pair distance:
+  habits,buy  the benchmark's Zhang Test A pair distance (z-scores and pooled within-player variance)
+  pitch       Jensen-Shannon distance of the pitch histograms while moving
+  inspect     JS distance of [first-inspect delay hist, inspect interval hist, rounds without inspect]
+  jump        JS distance of [scroll-burst length hist (1..16), spacebar presses]
+  movement    symmetrised weighted row KL of the 27 x 27 transition counts (features.transition_divergence)
+  routes      opening routes per side, nearest-template distance both ways (same map name only)
+Combinations: mean of the groups' distances, each standardised (mean / std) on the training pairs;
+a group missing for a pair (routes on two different maps) is left out of that pair's mean.
+
+Identity-disjoint fitting: players are split in FOLDS folds. Everything fitted for a pair (habits,buy
+z-scores and pooled variance, the standardisation of every group's distance) comes only from players
+outside the folds of the pair's two players.
+
+Tests (same pairs for every feature set):
+  all          Zhang Test A style: every same-player pair, 9 different-player pairs per positive, 25% of
+               them from the same demo (zhang.sample_pairs on feature/benchmark)
+  cross-match  same, but both kinds of pairs come from two different matches (no same-day pairs)
+  transfer     each transfer player's maps after the team change against his maps before (positives) and
+               every other player's maps (negatives), the query's match excluded; plus the rank of the
+               true player among all candidates (candidate distance = mean over its maps)
+Metrics: AUC and detect@5% (impostors flagged at the threshold that flags 5% of genuine pairs), with 95%
+intervals from an identity bootstrap: a positive weighs as often as its player is drawn, a negative as
+often as both its players are (copied from feature/benchmark's ml/zhang.py and ml/metrics.py).
+
+Usage (repo root): uv run experiments/tick_features/run.py [--resamples 1000]
+Writes experiments/tick_features/{results,transfer_ranks}.csv; caches per-map vectors and the
+scored pairs in data/tick_features/.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "ml" / "ticks"))
+import features as f  # noqa: E402
+import schema  # noqa: E402
+
+TICKS, FINGERPRINTS = Path("data/ticks"), Path("data/tick_features/fingerprints")
+CACHE, OUT = Path("data/tick_features"), Path("experiments/tick_features")
+SEED, FOLDS, RESAMPLES = 0, 5, 1000
+NEGATIVES_PER_POSITIVE, SAME_DEMO_SHARE = 9, 0.25
+GAP_CAP = 9.0  # ml/evaluate.py: one feature counts at most 3 pooled standard deviations
+FALSE_ALARMS = 0.05
+ROUTE_POINTS, ROUTE_THRESHOLD = 32, 250.0  # resampled points per route; template merge distance (units)
+BASELINE, TICK_GROUPS = "habits,buy", ("pitch", "inspect", "jump", "movement", "routes")
+FEATURE_SETS = {
+    BASELINE: [BASELINE], **{g: [g] for g in TICK_GROUPS},
+    "tick (all groups)": list(TICK_GROUPS),
+    "tick without routes": [g for g in TICK_GROUPS if g != "routes"],
+    "habits,buy + tick": [BASELINE, *TICK_GROUPS],
+    # ablations: which groups carry the gain when added to the baseline
+    **{f"habits,buy + {g}": [BASELINE, g] for g in TICK_GROUPS if g != "routes"},
+    "habits,buy + jump + movement": [BASELINE, "jump", "movement"],
+    "habits,buy + jump + movement + inspect": [BASELINE, "jump", "movement", "inspect"],
+}
+# Team changes inside the 14 maps: match folder prefixes before / after. kyxsan has no map before his
+# move (only the BLAST match is extracted), so he can't be used.
+TRANSFERS = {"Jimpphat": ("iem-rio", "blast-bounty"), "Brollan": ("iem-rio", "iem-beijing"),
+             "MartinezSa": ("pgl-astana", "iem-beijing"), "xfl0ud": ("pgl-astana", "esports-world-cup")}
+
+
+# ---------- observations ----------
+
+def tick_vectors(d: Path) -> dict[str, dict]:
+    """Per player of one map: count vectors of the four histogram groups and opening routes per side."""
+    t, e = schema.read(d / "ticks.parquet"), schema.read(d / "events.parquet")
+    t = t.astype({"steamid": str})
+    bounds = f.round_bounds(t)
+    starts = bounds["start"].to_numpy()
+    out = {}
+    for sid, unsorted in t.groupby("steamid", observed=True):
+        rows = unsorted.sort_values("tick")
+        tick = rows["tick"].to_numpy()
+        alive = rows["alive"].to_numpy(bool)
+        live = rows["phase"].astype(str).to_numpy() == "live"
+        speed = np.hypot(rows["vx"].to_numpy(float), rows["vy"].to_numpy(float))
+        inspect = f.inspect_rhythm(tick[f.rising(rows["btn_inspect"].to_numpy(bool) & alive)], starts)
+        scroll = tick[rows["btn_scroll_jump"].to_numpy(bool) & alive]
+        contiguous = np.r_[False, np.diff(tick) == 1]
+        out[sid] = {
+            "pitch": f.pitch_histogram(rows["pitch"].to_numpy(), alive & live & (speed >= f.STILL_SPEED)),
+            "inspect": np.r_[inspect["first"], inspect["interval"],
+                             inspect["rounds"] - inspect["rounds_with_inspect"]],
+            "jump": np.r_[f.jump_bursts(scroll)["length_hist"],
+                          f.rising(rows["btn_jump"].to_numpy(bool) & alive).sum()],
+            "movement": f.transition_counts(
+                f.movement_states(rows["vx"], rows["vy"], rows["yaw"], alive & live & contiguous)),
+            "routes": {},
+        }
+    side_at = t.set_index(["steamid", "tick"])["side"].astype(str)
+    freeze_end = bounds["freeze_end"].dropna().astype(int)
+    paths: dict[tuple[str, str], list] = {}
+    for (sid, rnd), path in f.opening_paths(t, e).items():
+        paths.setdefault((sid, side_at[(sid, int(freeze_end[rnd]))]), []).append(path)
+    for (sid, side), group in paths.items():
+        templates, _, _ = f.route_templates(group, ROUTE_THRESHOLD, ROUTE_POINTS)
+        out[sid]["routes"][side] = (np.stack([f.resample_path(p, ROUTE_POINTS) for p in group]), templates)
+    return out
+
+
+def load_observations() -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
+    """Observation table (player, name, team, match, map, demo key), habits,buy features, tick vectors,
+    all in the same row order. Only observations present in both sources are kept."""
+    cache = CACHE / "tick_vectors.pkl"
+    if cache.exists():
+        vectors = pd.read_pickle(cache)
+    else:
+        vectors = {f"{d.parent.name}__{d.name}": tick_vectors(d)
+                   for d in sorted(p.parent for p in TICKS.glob("*/*/ticks.parquet"))}
+        pd.to_pickle(vectors, cache)
+    rows, base = [], []
+    for csv in sorted(FINGERPRINTS.glob("*.csv")):
+        table = pd.read_csv(csv, dtype={"player": str})
+        key = csv.stem
+        demo = schema.read(TICKS / key.split("__")[0] / key.split("__")[1] / "demo.parquet")
+        map_name = str(demo["map"].iloc[0])
+        for _, r in table.iterrows():
+            if r["player"] not in vectors.get(key, {}):
+                continue
+            rows.append({"player": r["player"], "name": r["name"], "team": r["team"],
+                         "match": r["match"], "map": map_name, "demo": key})
+            base.append(r[[c for c in table.columns if c.startswith(("habits.", "buy."))]])
+    obs = pd.DataFrame(rows)
+    tick = [vectors[o.demo][o.player] for o in obs.itertuples()]
+    return obs, pd.DataFrame(base).reset_index(drop=True).astype(float), tick
+
+
+# ---------- pair distances ----------
+
+def js(p: np.ndarray, q: np.ndarray) -> float:
+    """Jensen-Shannon distance (base 2, in [0, 1]) of two count vectors; NaN if one is empty."""
+    p, q = np.asarray(p, float).ravel(), np.asarray(q, float).ravel()
+    if p.sum() == 0 or q.sum() == 0:
+        return np.nan
+    p, q = p / p.sum(), q / q.sum()
+    m = (p + q) / 2
+
+    def kl(x: np.ndarray) -> float:
+        keep = x > 0
+        return float((x[keep] * np.log2(x[keep] / m[keep])).sum())
+    return float(np.sqrt(max(kl(p) + kl(q), 0.0) / 2))
+
+
+def route_distance(a: dict, b: dict) -> float:
+    """Mean over the sides both have: median nearest-template distance of a's routes to b's templates and
+    of b's routes to a's, averaged. Callers only pass observations on the same map."""
+    sides = [s for s in ("T", "CT") if s in a and s in b]
+    if not sides:
+        return np.nan
+    per_side = []
+    for s in sides:
+        (paths_a, tmpl_a), (paths_b, tmpl_b) = a[s], b[s]
+        ab = np.median([f.nearest_template_distance(p, tmpl_b)[0] for p in paths_a])
+        ba = np.median([f.nearest_template_distance(p, tmpl_a)[0] for p in paths_b])
+        per_side.append((ab + ba) / 2)
+    return float(np.mean(per_side))
+
+
+def tick_distance(group: str, a: dict, b: dict, same_map: bool) -> float:
+    if group == "movement":
+        if a["movement"].sum() == 0 or b["movement"].sum() == 0:
+            return np.nan
+        return (f.transition_divergence(a["movement"], b["movement"])
+                + f.transition_divergence(b["movement"], a["movement"])) / 2
+    if group == "routes":
+        return route_distance(a["routes"], b["routes"]) if same_map else np.nan
+    return js(a[group], b[group])
+
+
+class Baseline:
+    """habits,buy pair distance with z-scores and pooled variance fitted on training players only."""
+
+    def __init__(self, features: pd.DataFrame, player: np.ndarray):
+        self.features, self.player, self.cache = features, player, {}
+
+    def fit(self, train: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        key = train.tobytes()
+        if key not in self.cache:
+            rows = self.features[train]
+            mean, std = rows.mean(), rows.std()
+            usable = std > 0
+            z_train = ((rows.loc[:, usable] - mean[usable]) / std[usable]).fillna(0)
+            pooled = z_train.groupby(self.player[train]).var().mean().to_numpy()
+            keep = pooled > 0
+            cols = usable[usable].index[keep]
+            z = ((self.features[cols] - mean[cols]) / std[cols]).fillna(0).to_numpy()
+            self.cache[key] = (z, pooled[keep])
+        return self.cache[key]
+
+    def distance(self, a: int, b: int, train: np.ndarray) -> float:
+        z, pooled = self.fit(train)
+        return float(np.sqrt(np.minimum((z[a] - z[b]) ** 2 / (2 * pooled), GAP_CAP).sum()))
+
+
+# ---------- pairs ----------
+
+def sample_pairs(obs: pd.DataFrame, rng: np.random.Generator, cross_match: bool) -> pd.DataFrame:
+    """Every same-player pair and 9 different-player pairs per positive (zhang.sample_pairs: 25% of the
+    negatives from the same demo). cross_match: only pairs from two different matches, no same-demo quota."""
+    i, j = np.triu_indices(len(obs), 1)
+    player, demo, match = (obs[c].to_numpy() for c in ("player", "demo", "match"))
+    same = player[i] == player[j]
+    ok = match[i] != match[j] if cross_match else np.ones(len(i), bool)
+    same_demo = ~same & (demo[i] == demo[j]) & ok
+    other = ~same & ~same_demo & ok
+    wanted = NEGATIVES_PER_POSITIVE * (same & ok).sum()
+    quota = 0 if cross_match else round(SAME_DEMO_SHARE * wanted)
+    demo_taken = rng.permutation(np.flatnonzero(same_demo))[:quota]
+    other_taken = rng.permutation(np.flatnonzero(other))[:wanted - len(demo_taken)]
+    picked = np.r_[np.flatnonzero(same & ok), demo_taken, other_taken].astype(int)
+    return pd.DataFrame({"a": i[picked], "b": j[picked], "same": same[picked]})
+
+
+def transfer_pairs(obs: pd.DataFrame) -> pd.DataFrame:
+    """Each transfer player's after-maps (query, column a) against his before-maps and every other
+    player's maps outside the query's match."""
+    rows = []
+    for name, (before, after) in TRANSFERS.items():
+        mine = obs["name"].str.lower() == name.lower()
+        queries = np.flatnonzero(mine & obs["match"].str.startswith(after))
+        own = np.flatnonzero(mine & obs["match"].str.startswith(before))
+        for q in queries:
+            others = np.flatnonzero(~mine & (obs["match"] != obs["match"].iloc[q]))
+            rows += [{"a": q, "b": b, "same": True, "transfer": name} for b in own]
+            rows += [{"a": q, "b": b, "same": False, "transfer": name} for b in others]
+    return pd.DataFrame(rows)
+
+
+# ---------- scoring ----------
+
+def group_distances(pairs: pd.DataFrame, obs: pd.DataFrame, tick: list[dict], base: Baseline,
+                    fold: np.ndarray) -> pd.DataFrame:
+    """Raw distance of every group for every pair (NaN where a group is undefined)."""
+    same_map = obs["map"].to_numpy()
+    out = {g: np.full(len(pairs), np.nan) for g in (BASELINE, *TICK_GROUPS)}
+    for k, (a, b) in enumerate(zip(pairs["a"], pairs["b"], strict=True)):
+        train = (fold != fold[a]) & (fold != fold[b])
+        out[BASELINE][k] = base.distance(a, b, train)
+        for g in TICK_GROUPS:
+            out[g][k] = tick_distance(g, tick[a], tick[b], same_map[a] == same_map[b])
+    return pd.DataFrame(out, index=pairs.index)
+
+
+def standardised(dist: pd.DataFrame, pairs: pd.DataFrame, reference: pd.DataFrame, ref_dist: pd.DataFrame,
+                 fold: np.ndarray) -> pd.DataFrame:
+    """Each group's distance in units of its mean / std over the reference pairs whose players are all
+    outside the folds of the pair's two players (identity-disjoint)."""
+    ref_folds = np.c_[fold[reference["a"]], fold[reference["b"]]]
+    out = pd.DataFrame(np.nan, index=dist.index, columns=dist.columns)
+    pair_folds = np.c_[fold[pairs["a"]], fold[pairs["b"]]]
+    for fa, fb in {tuple(sorted(x)) for x in pair_folds.tolist()}:
+        rows = (np.sort(pair_folds, axis=1) == [fa, fb]).all(axis=1)
+        train = ~np.isin(ref_folds, [fa, fb]).any(axis=1)
+        mean, std = ref_dist[train].mean(), ref_dist[train].std()
+        out.loc[rows] = ((dist.loc[rows] - mean) / std).to_numpy()
+    return out
+
+
+def set_distance(z: pd.DataFrame, groups: list[str]) -> np.ndarray:
+    """Mean of the standardised groups available for each pair (NaN if none)."""
+    return z[groups].mean(axis=1, skipna=True).to_numpy()
+
+
+class Ranked:
+    """Copied from feature/benchmark ml/metrics.py: pairs sorted once, weighted AUC / detect@5% per pass."""
+
+    def __init__(self, similarity: np.ndarray, same: np.ndarray):
+        self.order = np.argsort(-similarity, kind="stable")
+        self.similarity, self.same = similarity[self.order], same[self.order]
+        self.starts = np.flatnonzero(np.r_[True, self.similarity[1:] != self.similarity[:-1]])
+
+    def metrics(self, weights: np.ndarray) -> tuple[float, float]:
+        w = weights[self.order]
+        positive = np.add.reduceat(w * self.same, self.starts)
+        negative = np.add.reduceat(w * ~self.same, self.starts)
+        p, n = positive.sum(), negative.sum()
+        if p == 0 or n == 0:
+            return np.nan, np.nan
+        tp = np.cumsum(positive)
+        area = (negative * (tp - positive / 2)).sum() / (p * n)
+        return area, self.detection(w, n)
+
+    def detection(self, w: np.ndarray, negatives: float) -> float:
+        genuine = w[self.same] > 0
+        distance, count = -self.similarity[self.same][genuine], np.cumsum(w[self.same][genuine])
+        position = (count[-1] - 1) * (1 - FALSE_ALARMS)
+        low = int(position)
+        at = np.minimum(np.searchsorted(count, [low, low + 1], side="right"), len(count) - 1)
+        threshold = distance[at[0]] + (position - low) * (distance[at[1]] - distance[at[0]])
+        return w[~self.same & (-self.similarity > threshold)].sum() / negatives
+
+
+def replicates(distance: np.ndarray, keep: np.ndarray, *, same: np.ndarray, pa: np.ndarray,
+               pb: np.ndarray, draws: np.ndarray) -> tuple[tuple[float, float], np.ndarray]:
+    """Point (AUC, detect@5%) and one row per bootstrap draw (NaN when a draw has no positive), with the
+    identity weighting of feature/benchmark ml/zhang.py measure(): a positive weighs m[a], a negative
+    m[a] * m[b], negatives rescaled to the sample's ratio."""
+    d, s, a, b = distance[keep], same[keep], pa[keep], pb[keep]
+    ranked = Ranked(-d, s)
+    ratio = (~s).sum() / max(s.sum(), 1)
+    reps = np.full((len(draws), 2), np.nan)
+    for r, m in enumerate(draws):
+        w = m[a] * np.where(s, 1.0, m[b])
+        neg = w[~s].sum()
+        if neg > 0 and w[s].sum() > 0:
+            w[~s] *= ratio * w[s].sum() / neg
+            reps[r] = ranked.metrics(w)
+    return ranked.metrics(np.ones(len(d))), reps
+
+
+def measure(distance: np.ndarray, *, same: np.ndarray, pa: np.ndarray, pb: np.ndarray,
+            draws: np.ndarray) -> dict:
+    """AUC and detect@5% with 95% identity-bootstrap intervals, on the pairs where `distance` exists."""
+    keep = np.isfinite(distance)
+    point, reps = replicates(distance, keep, same=same, pa=pa, pb=pb, draws=draws)
+    lo, hi = np.nanpercentile(reps, [2.5, 97.5], axis=0)
+    s, a = same[keep], pa[keep]
+    return {"auc": point[0], "auc_lo": lo[0], "auc_hi": hi[0], "detect": point[1], "detect_lo": lo[1],
+            "detect_hi": hi[1], "pos": int(s.sum()), "neg": int((~s).sum()),
+            "pos_players": len(np.unique(a[s])), "players": len(np.unique(np.r_[a, pb[keep]]))}
+
+
+def paired(distance: np.ndarray, reference: np.ndarray, *, same: np.ndarray, pa: np.ndarray,
+           pb: np.ndarray, draws: np.ndarray) -> dict:
+    """Difference (set minus reference) in AUC and detect@5% on the pairs both score, with its 95%
+    interval from the same bootstrap draws: overlapping marginal intervals can hide a consistent gain."""
+    keep = np.isfinite(distance) & np.isfinite(reference)
+    p1, r1 = replicates(distance, keep, same=same, pa=pa, pb=pb, draws=draws)
+    p0, r0 = replicates(reference, keep, same=same, pa=pa, pb=pb, draws=draws)
+    lo, hi = np.nanpercentile(r1 - r0, [2.5, 97.5], axis=0)
+    return {"d_auc": p1[0] - p0[0], "d_auc_lo": lo[0], "d_auc_hi": hi[0],
+            "d_detect": p1[1] - p0[1], "d_detect_lo": lo[1], "d_detect_hi": hi[1]}
+
+
+def transfer_ranks(pairs: pd.DataFrame, distance: np.ndarray, obs: pd.DataFrame) -> pd.DataFrame:
+    """Rank of the true player (1 = closest) among all candidates, per query map: a candidate's distance
+    is the mean of the pair distances from the query to its maps (undefined pairs skipped)."""
+    frame = pairs.assign(d=distance, candidate=obs["player"].to_numpy()[pairs["b"]]).dropna(subset=["d"])
+    rows = []
+    for (name, q), g in frame.groupby(["transfer", "a"]):
+        per = g.groupby("candidate")["d"].mean()
+        truth = obs["player"].iloc[q]
+        if truth not in per.index:
+            continue
+        rows.append({"player": name, "query": obs["demo"].iloc[q].split("__")[1],
+                     "rank": int((per < per[truth]).sum() + 1), "candidates": len(per)})
+    return pd.DataFrame(rows)
+
+
+def main(resamples: int) -> None:
+    obs, features, tick = load_observations()
+    ids, player = np.unique(obs["player"], return_inverse=True)
+    fold_of = np.random.default_rng([SEED, 1]).permutation(len(ids)) % FOLDS
+    fold = fold_of[player]
+    base = Baseline(features, player)
+    rng = np.random.default_rng(SEED)
+    draws = rng.multinomial(len(ids), np.full(len(ids), 1 / len(ids)), resamples).astype(float)
+    print(f"{len(obs)} observations, {len(ids)} players, {obs['demo'].nunique()} maps, "
+          f"{obs.groupby('player').size().value_counts().sort_index().to_dict()} (maps per player: players)")
+
+    tests = {"all": sample_pairs(obs, rng, cross_match=False),
+             "cross-match": sample_pairs(obs, rng, cross_match=True),
+             "transfer": transfer_pairs(obs)}
+    raw = {name: group_distances(p, obs, tick, base, fold) for name, p in tests.items()}
+    results, ranks, groups = [], [], []
+    for name, pairs in tests.items():
+        # standardisation reference: the test's own pairs, except for transfer (its pairs all involve the
+        # 4 query players): the 'all' pairs.
+        ref = "all" if name == "transfer" else name
+        z = standardised(raw[name], pairs, tests[ref], raw[ref], fold)
+        a, b, same = (pairs[c].to_numpy() for c in ("a", "b", "same"))
+        on = {"same": same, "pa": player[a], "pb": player[b], "draws": draws}
+        reference = raw[name][BASELINE].to_numpy()
+        for label, members in FEATURE_SETS.items():
+            distance = set_distance(z, members) if len(members) > 1 else raw[name][members[0]].to_numpy()
+            delta = {} if label == BASELINE else paired(distance, reference, **on)
+            results.append({"test": name, "features": label, **measure(distance, **on), **delta})
+            if name == "transfer":
+                ranks.append(transfer_ranks(pairs, distance, obs).assign(features=label))
+        # the baseline on the pairs where routes exist (same map), to read the routes row fairly
+        routes_ok = raw[name]["routes"].notna().to_numpy()
+        for label in (BASELINE, "routes"):
+            distance = np.where(routes_ok, raw[name][label].to_numpy(), np.nan)
+            results.append({"test": name, "features": f"{label} [same-map pairs]",
+                            **measure(distance, **on)})
+        groups.append(raw[name].assign(test=name, same=same, same_match=(obs["match"].to_numpy()[a]
+                                                                          == obs["match"].to_numpy()[b])))
+    table = pd.DataFrame(results)
+    rank_table = pd.concat(ranks, ignore_index=True)
+    OUT.mkdir(parents=True, exist_ok=True)
+    table.round(4).to_csv(OUT / "results.csv", index=False)
+    rank_table.to_csv(OUT / "transfer_ranks.csv", index=False)
+    pd.concat(groups).to_pickle(CACHE / "pair_distances.pkl")  # per-pair data stays in data/
+
+    show = table.assign(
+        AUC=lambda t: t.apply(lambda r: f"{r.auc:.3f} ({r.auc_lo:.3f}-{r.auc_hi:.3f})", axis=1),
+        detect=lambda t: t.apply(lambda r: f"{r.detect:.0%} ({r.detect_lo:.0%}-{r.detect_hi:.0%})", axis=1))
+    print(show.pivot(index="features", columns="test", values="AUC").reindex(
+        [*FEATURE_SETS, f"{BASELINE} [same-map pairs]", "routes [same-map pairs]"]).to_string())
+    print(show.pivot(index="features", columns="test", values="detect").reindex(
+        [*FEATURE_SETS, f"{BASELINE} [same-map pairs]", "routes [same-map pairs]"]).to_string())
+    print(table.groupby("test")[["pos", "neg", "pos_players", "players"]].max().to_string())
+    print(table.dropna(subset=["d_auc"]).assign(
+        delta=lambda t: t.apply(lambda r: f"AUC {r.d_auc:+.3f} ({r.d_auc_lo:+.3f} to {r.d_auc_hi:+.3f}), "
+                                f"detect {r.d_detect:+.0%} ({r.d_detect_lo:+.0%} to {r.d_detect_hi:+.0%})",
+                                axis=1)).pivot(index="features", columns="test", values="delta").to_string())
+    print(table[table["features"].str.contains("routes")][["test", "features", "pos", "neg", "pos_players"]]
+          .to_string(index=False))
+    summary = rank_table.groupby(["features", "player"])["rank"].mean().unstack()
+    summary["mean rank"] = rank_table.groupby("features")["rank"].mean()
+    summary["candidates"] = rank_table.groupby("features")["candidates"].median()
+    print(summary.reindex(list(FEATURE_SETS)).round(1).to_string())
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description="Tick features vs habits,buy on the extracted maps.")
+    cli.add_argument("--resamples", type=int, default=RESAMPLES)
+    main(cli.parse_args().resamples)
