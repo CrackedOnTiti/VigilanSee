@@ -1,7 +1,7 @@
 ---
 title: Architecture decision records
 status: current
-last_reviewed: 2026-10-13
+last_reviewed: 2026-12-04
 ---
 
 # Architecture decision records
@@ -13,6 +13,10 @@ One short file per decision that would be expensive to rediscover. Numbered, nev
 | [0001](0001-shared-team-memory.md) | Shared team memory via `CLAUDE.md` | accepted |
 | [0002](0002-ci-and-branch-protection.md) | CI checks and branch protection | accepted |
 | [0003](0003-demo-ingestion.md) | Demo ingestion for the beta phase | proposed |
+| [0004](0004-two-level-fingerprints.md) | Two-level fingerprints now, population level later | accepted (amendment proposed) |
+| [0005](0005-server-side-service-workspace.md) | Server-side service with an api / db / parser workspace (reversal) | accepted |
+| [0006](0006-benchmark-before-ml-review.md) | A full benchmark run before every ML review | proposed |
+| [0007](0007-tick-tables-with-demoparser2.md) | Tick-level tables extracted once with demoparser2 (pinned) | proposed |
 
 ## Template
 
