@@ -1,0 +1,10 @@
+[package]
+name = "vigilansee-sandbox"
+version = "0.1.0"
+edition = "2024"
+description = "Runs one quarantined demo through the parser in a throwaway Podman container (ADR 0004)"
+
+[dependencies]
+
+[dev-dependencies]
+tempfile = "3"
