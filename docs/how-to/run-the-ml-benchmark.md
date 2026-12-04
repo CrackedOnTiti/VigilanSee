@@ -10,7 +10,7 @@ Do this for every ML change, before asking for review. Why the protocol looks th
 
 ## Before you start
 - `uv` is installed. The scripts pin their own dependencies in inline metadata, so there's no environment to set up.
-- The fingerprints are in `data/fingerprints/`, as flat `<match>__<demo>.csv` files (one per map). They are not in git. Get them from the team, or regenerate them from demos in `data/demos/` with `uv run ml/extract.py`.
+- The fingerprints are in `data/fingerprints/`, as flat `<match>__<demo>.csv` files (one per map). They are not in git. Get them from the team. Regenerating them from demos with `ml/extract.py` doesn't work as is yet (issue #97), see [known issues](../reference/ml-suite.md#known-issues).
 
 ## Steps
 1. From the repo root, on your branch, run the full benchmark:

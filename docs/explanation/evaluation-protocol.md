@@ -6,7 +6,7 @@ last_reviewed: 2026-12-04
 
 # How we measure player identification
 
-Every ML result in this repo (the benchmark, the experiments, the [research log](research-log/README.md)) uses the same protocol. This page explains why it is built that way. How to run it: [Run the ML benchmark](../how-to/run-the-ml-benchmark.md). Options and output files: [`experiments/benchmark/README.md`](../../experiments/benchmark/README.md).
+Every ML result in this repo (the benchmark, the experiments, the [research log](research-log/README.md)) uses the same protocol. This page explains why it is built that way. How to run it: [Run the ML benchmark](../how-to/run-the-ml-benchmark.md). Options and output files: [`experiments/benchmark/README.md`](../../experiments/benchmark/README.md). The scripts and data behind it: [ML research suite](../reference/ml-suite.md).
 
 ## The question
 VigilanSee has to tell whether the person playing an account is the account's usual player. So we measure verification: one new map from a player, compared with candidate profiles. The real player's profile should be the closest one, and impostors (other players' maps) should be far.
