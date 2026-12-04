@@ -22,6 +22,7 @@ The tick-level extractor (`ml/ticks/`, issue #36) was written against fakes and 
   - Round boundaries: the round counter increments on `round_end`, there is a winnerless `round_end` at match start, a match-end freeze flag and a voided pre-match round.
   - Coaches sit on team slots and are dropped (never alive); crouch reads `ducked`, since `ducking` is the transition.
 - **Volumes:** 16.6 to 24.4 MB of Parquet per 40 minutes, against a synthetic estimate of 57 MB; 341 MB for all 14 maps.
+- **Time and memory:** 29 to 65 s per map, 358 s for all 14 with 2 maps at a time; peak memory about 2.8 GiB per worker, on a 6-core laptop ([TIMINGS.md](https://github.com/CrackedOnTiti/VigilanSee/blob/feature/tick-parser/ml/ticks/TIMINGS.md)).
 - **Cross-check:** correlation 0.9998 to 1.0 with the fingerprints on old-patch maps.
 - 43 tests pass on fakes reshaped to the real output.
 
@@ -34,4 +35,4 @@ The tick-level extractor (`ml/ticks/`, issue #36) was written against fakes and 
 
 ## Links
 - Branch: `feature/tick-parser`, PR #91 (part of #36)
-- Full write-up: <https://github.com/CrackedOnTiti/VigilanSee/blob/feature/tick-parser/ml/ticks/README.md> (checklist) and <https://github.com/CrackedOnTiti/VigilanSee/blob/feature/tick-parser/ml/ticks/SCHEMA.md> (fields and volumes)
+- Full write-up: <https://github.com/CrackedOnTiti/VigilanSee/blob/feature/tick-parser/ml/ticks/README.md> (checklist), <https://github.com/CrackedOnTiti/VigilanSee/blob/feature/tick-parser/ml/ticks/SCHEMA.md> (fields and volumes) and <https://github.com/CrackedOnTiti/VigilanSee/blob/feature/tick-parser/ml/ticks/TIMINGS.md> (time and memory)
