@@ -1,7 +1,7 @@
 ---
 title: Workspace crates
 status: draft
-last_reviewed: 2026-10-13
+last_reviewed: 2026-12-04
 ---
 
 # Workspace crates
@@ -27,5 +27,7 @@ last_reviewed: 2026-10-13
 - `DemFile`: metadata for a demo in the bucket (name, size, last modified, e-tag).
 - `R2Client`: wraps the bucket. `list_bucket` lists files, `download_dem` and `download_all_dem` write them to `dem/`.
 - Reads credentials from the environment (see [environment variables](environment-variables.md)).
-- **(verify)** Bucket name and endpoint are hardcoded in `R2Client::new`. They would be better as configuration.
+- Storage is Cloudflare R2, chosen over Backblaze B2 because R2 has no egress fees. The bucket is `VigilanSee-Dem`, region `auto`, reached through the account's R2 endpoint.
+- Bucket name and endpoint are hardcoded in `R2Client::new`. They would be better as configuration.
+- Client: `rust-s3` 0.37 with default features off and `tokio-rustls-tls`, so it needs no system OpenSSL. Create one `R2Client` with `R2Client::new()` and reuse it across calls.
 - Contains the one test currently in the project (`test_impl_r2_client`).

@@ -24,6 +24,7 @@ Tutorials (guided first run of the stack) will be added once the application sta
 - [Devlog format](reference/devlog-format.md)
 
 ## How-to
+- [Run the stack locally](how-to/run-the-stack-locally.md)
 - [Fix a failing CI check](how-to/fix-a-failing-ci-check.md)
 
 ## Explanation
