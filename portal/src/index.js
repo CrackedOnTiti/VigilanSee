@@ -4,7 +4,7 @@ import "./style.css";
 
 const patch = init([attributesModule]);
 
-const DOCS_URL = "https://crackedontiti.github.io/VigilanSee/";
+const DOCS_URL = "https://github.com/CrackedOnTiti/VigilanSee/tree/main/docs";
 const REPO_URL = "https://github.com/CrackedOnTiti/VigilanSee";
 
 const principles = [
