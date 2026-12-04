@@ -8,7 +8,7 @@ import pytest
 from conftest import P1, P2, P3
 
 import schema
-from transform import DemoId, buttons, transform
+from transform import DemoId, buttons, phases, transform
 
 IDENT = DemoId.of(Path("data/demos/some-match/team-a-vs-team-b-m1-mirage-p2.dem"))
 
@@ -55,13 +55,53 @@ def test_ticks_columns_values_and_sides(tables):
     assert ticks.loc[(P3, 10), "side"] == "CT"
     assert ticks.loc[(P1, 10), "side"] == "T"
     assert not ticks.loc[(P3, 30), "alive"]
+    assert ticks.loc[(P2, 12), "btn_scroll_jump"]  # from usercmd_buttonstate_3, not from buttons
+    assert not ticks.loc[(P2, 12), "btn_jump"]
     assert ticks.loc[(P1, 30), "round"] == 1
 
 
+def test_post_ticks_belong_to_the_round_that_just_ended(tables):
+    rounds = tables["ticks"].drop_duplicates("tick").set_index("tick")["round"]
+    assert set(rounds.loc[5:29]) == {0}  # total_rounds_played is already 1 from tick 25 on
+    assert set(rounds.loc[30:39]) == {1}
+
+
+def test_voided_round_before_the_last_match_start_is_dropped(raw_ticks, raw_events):
+    # a match restarted after its first round: announced again at the freeze end of round 1 (tick 35)
+    events = {**raw_events, "round_announce_match_start": pd.DataFrame({"tick": [10, 35]})}
+    tables = transform(raw_ticks, events, {}, IDENT, None)
+    assert tables["ticks"]["tick"].min() == 30  # start of the freeze time that ends at 35
+    assert "round_end" not in set(tables["events"]["type"])
+    assert set(tables["ticks"].query("tick < 35")["phase"]) == {"freeze"}
+
+
+def test_match_end_freeze_flag_stays_post():
+    # last round ends at tick 6 and the server sets the freeze flag on that same tick (intermission)
+    raw = pd.DataFrame({"tick": range(10), "is_freeze_period": [True, True] + [False] * 4 + [True] * 4})
+    phase = phases(raw, np.array([6]))
+    assert phase.tolist() == ["freeze"] * 2 + ["live"] * 4 + ["post"] * 4
+
+
+def test_winnerless_round_end_at_match_start_is_ignored(tables):
+    phase = tables["ticks"].drop_duplicates("tick").set_index("tick")["phase"]
+    assert set(phase.loc[10:24]) == {"live"}
+    assert tables["events"].query("type == 'round_end'")["tick"].tolist() == [25]
+
+
+def test_held_buttons_fall_back_to_usercmd_state_on_new_patches(raw_ticks):
+    held, missing = buttons(raw_ticks.drop(columns=["buttons"]))  # patch 14172+: no `buttons` prop
+    assert missing == []
+    jump_ticks = raw_ticks.loc[held["jump"], ["tick", "steamid"]].to_numpy().tolist()
+    assert jump_ticks == [[t, int(P1)] for t in (16, 18, 20)]
+
+
 def test_missing_button_sources_are_reported_and_false(raw_ticks):
-    held, missing = buttons(raw_ticks.drop(columns=["buttons", "FIRE"]))
-    assert set(missing) == {"jump", "duck", "attack"}
+    held, missing = buttons(raw_ticks.drop(columns=["buttons", "usercmd_buttonstate_1", "FIRE"]))
+    assert set(missing) == {"jump", "duck", "attack", "walk"}
     assert not held["jump"].any()
+    held, missing = buttons(raw_ticks.drop(columns=["usercmd_buttonstate_3"]))
+    assert missing == ["scroll_jump"]
+    assert not held["scroll_jump"].any()
 
 
 def test_events_from_game_events_and_ticks(tables):
@@ -77,8 +117,11 @@ def test_events_from_game_events_and_ticks(tables):
     assert switch[columns].to_numpy().tolist() == [[14, P1, "AK-47", "Glock-18"]]
     assert sorted(events[events["type"] == "inspect"]["tick"]) == [15, 31]
     assert sorted(events[events["type"] == "jump"]["tick"]) == [16, 18, 20]
+    scroll = events[events["type"] == "scroll_jump"]
+    assert scroll["tick"].tolist() == [11, 12, 13] and set(scroll["steamid"]) == {P2}
+    assert events.query("type == 'takeoff'")[["tick", "steamid"]].to_numpy().tolist() == [[36, P2]]
     end = events[events["type"] == "round_end"].iloc[0]
-    assert end["detail"] == "winner=2;reason=9" and end["round"] == 0
+    assert end["detail"] == "winner=T;reason=ct_killed" and end["round"] == 0
     assert events[events["type"] == "bomb_planted"].iloc[0]["round"] == 1
 
 
@@ -127,5 +170,5 @@ def test_empty_event_kinds_are_fine(raw_ticks):
     tables = transform(raw_ticks, {}, {}, IDENT, None)
     for name, table in tables.items():
         schema.to_arrow(table, name)
-    assert set(tables["events"]["type"]) <= {"weapon_switch", "inspect", "jump"}
+    assert set(tables["events"]["type"]) <= {"weapon_switch", "inspect", "jump", "scroll_jump", "takeoff"}
     assert P2 in set(tables["demo"]["steamid"])

@@ -1,1 +1,5 @@
 /target
+
+# Demos, tick tables, fingerprints and local scratch: never committed
+/data/
+/tmp/

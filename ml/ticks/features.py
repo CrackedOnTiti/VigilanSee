@@ -10,7 +10,7 @@ import re
 import numpy as np
 import pandas as pd
 
-TICKRATE = 64  # UNVERIFIED per demo, see transform.TICKRATE
+TICKRATE = 64  # checked on real demos, see transform.TICKRATE
 
 
 # ---------- small helpers ----------
@@ -40,9 +40,8 @@ def player_rows(ticks: pd.DataFrame, steamid: str) -> pd.DataFrame:
 
 def round_bounds(ticks: pd.DataFrame) -> pd.DataFrame:
     """Per round: first freeze tick (round start) and first live tick (freeze end), indexed by round.
-    Read from the ticks table (phase comes from is_freeze_period, verified) rather than from the
-    round_start / round_freeze_end events (unverified). The first freeze tick, not the round's first
-    tick, because 'post' ticks may already carry the next round number (unverified increment timing).
+    Read from the ticks table (phase comes from is_freeze_period); on real demos the first freeze tick
+    equals the round_start event tick and the first live tick the round_freeze_end event tick.
     A round without freeze time falls back to its first tick."""
     phase = ticks["phase"].astype(str)
     first = ticks.groupby("round")["tick"].min()
@@ -162,8 +161,9 @@ TURNS = ("straight", "slight", "sharp")
 DIRECTIONS = ("forward", "strafe", "back")
 N_STATES = len(SPEEDS) * len(TURNS) * len(DIRECTIONS)  # 27; state = 9 * speed + 3 * turn + direction
 
-# Defaults in game units per second / degrees per tick. CS2 run speed is ~215-250 u/s (weapon
-# dependent), shift-walk ~52% of it. UNVERIFIED as good cut points: tune on real demos.
+# Defaults in game units per second / degrees per tick. Measured on a real demo (alive, on the ground):
+# shift-walk tops out at 112-130 u/s, running at 215-250 u/s (weapon dependent); |yaw change| per tick
+# has median 0, 90th percentile 0.6, 99th 9.9 deg. The cut points fit these; still tunable.
 STILL_SPEED, WALK_SPEED = 20.0, 150.0
 SLIGHT_TURN, SHARP_TURN = 1.0, 5.0  # deg / tick; at 64 tick: 64 and 320 deg / s
 
@@ -261,7 +261,7 @@ def inspect_rhythm(inspect_ticks: np.ndarray, round_starts: np.ndarray, *, tickr
     round_starts = np.sort(np.asarray(round_starts, dtype=np.int64))
     rnd = np.searchsorted(round_starts, inspect_ticks, side="right") - 1
     inspect_ticks, rnd = inspect_ticks[rnd >= 0], rnd[rnd >= 0]
-    new_round = np.r_[True, rnd[1:] != rnd[:-1]]
+    new_round = np.r_[True, rnd[1:] != rnd[:-1]] if len(rnd) else np.zeros(0, dtype=bool)
     first = (inspect_ticks[new_round] - round_starts[rnd[new_round]]) / tickrate
     intervals = np.diff(inspect_ticks)[~new_round[1:]] / tickrate
     return {"first": histogram(first, first_edges), "interval": histogram(intervals, interval_edges),
@@ -282,12 +282,14 @@ def press_groups(press_ticks: np.ndarray, window: int) -> np.ndarray:
 
 def jump_bursts(press_ticks: np.ndarray, window: int = 8, min_presses: int = 3, max_len: int = 16
                 ) -> dict[str, np.ndarray]:
-    """Scroll-wheel jump signature from jump-button press ticks (rising edges of btn_jump).
+    """Scroll-wheel jump signature from the ticks carrying a scroll jump input (`scroll_jump` events,
+    i.e. ticks with btn_scroll_jump).
 
-    A burst = `min_presses` or more presses within `window` ticks (a scroll notch sends one jump input
-    each). Returns 'n_bursts', 'n_presses' and 'length_hist' (group sizes 1..max_len, last bin open,
-    singles included). UNVERIFIED: whether scroll inputs show up in the per-tick button state at all
-    (they may only exist as sub-tick inputs, or merge into one held press across ticks)."""
+    A burst = `min_presses` or more scroll ticks within `window` ticks. Returns 'n_bursts', 'n_presses'
+    and 'length_hist' (group sizes 1..max_len, last bin open, singles included).
+    Checked on a real demo: scroll jumps never show in btn_jump (the held-key state), only in
+    btn_scroll_jump, and come in runs 1-3 ticks apart. Several notches inside one tick count once.
+    Spacebar jumps (rising edges of btn_jump) are a separate habit: some players never scroll."""
     sizes = press_groups(press_ticks, window)
     return {"n_bursts": np.int64((sizes >= min_presses).sum()), "n_presses": np.int64(sizes.sum()),
             "length_hist": histogram(sizes, np.arange(1, max_len + 2) - 0.5)}
@@ -301,8 +303,8 @@ PISTOLS = re.compile(r"glock|usp|p2000|p250|five-seven|fiveseven|tec-9|tec9|cz75
 
 def weapon_slot(name: object) -> int:
     """Inventory slot of a weapon name: 1 primary, 2 pistol, 3 knife / zeus, 4 grenade, 5 C4, 0 unknown.
-    UNVERIFIED: the exact active_weapon_name strings (only 'AK-47', 'M4A4' and knife names are seen
-    in our code), and Zeus placement."""
+    Checked against every active_weapon_name of 14 real maps (e.g. 'USP-S', 'Five-SeveN', 'C4 Explosive',
+    'High Explosive Grenade', 'Karambit', 'M9 Bayonet'). Zeus placement (slot 3, as in CS2) not seen."""
     if not isinstance(name, str) or not name:
         return 0
     if re.search(r"\bc4\b", name, re.IGNORECASE):
@@ -324,10 +326,12 @@ def switch_signature(switch_ticks: np.ndarray, from_weapons: list, to_weapons: l
     'scroll'. A lone switch skipping a slot (|slot step| >= 2, e.g. 1 -> 3) is a 'direct' jump
     (number key); a lone switch to an adjacent slot is ambiguous ('adjacent').
 
-    CAVEAT, needs real demos: this only works if the player has CS2's fast weapon switch ON. With it
-    off, scrolling only moves the selection HUD and a single switch happens on confirm, so a scroll
-    user looks like a number-key user. Scrolling also skips empty slots (inventory not checked) and
-    wraps around the wheel (not modelled), and auto-switches (grenade thrown, pickup) add noise."""
+    CAVEAT: this only works if the player has CS2's fast weapon switch ON. With it off, scrolling only
+    moves the selection HUD and a single switch happens on confirm, so a scroll user looks like a
+    number-key user. Scrolling also skips empty slots (inventory not checked) and wraps around the wheel
+    (not modelled). On a real demo, scroll chains were rare (3-22 per player per map, under 2% of
+    switches): either pros use number keys / quick switch, or fast switch is off; the demo can't tell.
+    Auto-switches are rare: 96% of switches have a client weapon-select command on the same tick."""
     ticks = np.asarray(switch_ticks, dtype=np.int64)
     order = np.argsort(ticks, kind="stable")
     ticks = ticks[order]
@@ -399,8 +403,9 @@ def player_timeline(ticks: pd.DataFrame, events: pd.DataFrame, steamid: str,
     """(triggers, actions) tick arrays for one player, read from the schema tables.
 
     Triggers are kept only while the player is alive. round_start / freeze_end come from the ticks
-    table (phase), not from events. crouch = `ducking` state turning on (verified prop) and jump =
-    `airborne` turning on (an actual jump, verified) rather than the unverified duck / jump buttons."""
+    table (phase), not from events. crouch = `ducking` (crouched state, from demoparser2's `ducked`)
+    turning on and jump = `airborne` turning on (take-off or ledge drop), which covers spacebar and
+    scroll-wheel jumps alike."""
     rows = player_rows(ticks, steamid)
     tick = rows["tick"].to_numpy()
     alive_at = set(tick[rows["alive"].to_numpy(bool)].tolist())

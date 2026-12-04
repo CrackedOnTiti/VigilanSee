@@ -148,6 +148,13 @@ def test_inspect_rhythm_first_delay_and_intervals():
     assert out["rounds"] == 3 and out["rounds_with_inspect"] == 1
 
 
+def test_inspect_rhythm_handles_a_player_who_never_inspects():
+    # seen on a real demo: a player with no inspect key press in a whole map
+    out = f.inspect_rhythm([], [0, 1000, 2000])
+    assert out["first"].sum() == 0 and out["interval"].sum() == 0
+    assert out["rounds"] == 3 and out["rounds_with_inspect"] == 0
+
+
 def test_jump_bursts_find_scroll_bursts():
     presses = [100, 102, 103, 105, 107,  # scroll: 5 presses in 7 ticks
                500,  # a normal jump

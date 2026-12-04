@@ -12,7 +12,7 @@ PHASES = ("freeze", "live", "post")
 SIDES = ("T", "CT")
 # Schema field -> held flag, one boolean column per button (Parquet bit-packs them, ~free on disk).
 BUTTONS = ("forward", "back", "left", "right", "jump", "duck", "walk",
-           "attack", "attack2", "reload", "use", "inspect")
+           "attack", "attack2", "reload", "use", "inspect", "scroll_jump")
 
 _DICT = pa.dictionary(pa.int32(), pa.string())  # low-cardinality strings: ids, names, phases
 
@@ -36,7 +36,7 @@ TICKS = pa.schema([
 EVENT_TYPES = (
     "round_start", "freeze_end", "round_end",
     "shot", "hurt", "kill",
-    "weapon_switch", "inspect", "jump", "jump_event",
+    "weapon_switch", "inspect", "jump", "scroll_jump", "takeoff",
     "bomb_beginplant", "bomb_planted", "bomb_begindefuse", "bomb_defused", "bomb_exploded",
     "bomb_dropped", "bomb_pickup",
 )

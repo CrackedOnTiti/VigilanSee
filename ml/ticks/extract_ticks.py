@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12,<3.14"
-# dependencies = ["demoparser2", "pandas", "numpy", "pyarrow"]
+# dependencies = ["demoparser2==0.42.2", "pandas==3.1.1", "numpy==2.5.5", "pyarrow==26.0.1"]
 # ///
 """Turn demos into tick-level Parquet tables (ticks, events, demo), see SCHEMA.md.
 
@@ -10,8 +10,8 @@ Writes data/ticks/<match_folder>/<map_game>/{ticks,events,demo}[-pN].parquet. A 
 (-p1 / -p2, same convention as ml/extract.py) lands in the same folder with the part as suffix.
 Demos already extracted are skipped unless --force.
 
-UNVERIFIED end to end: written without a demo file. parse_demo() is the only function touching
-demoparser2; everything it returns goes through transform.py, which is tested on fake frames.
+parse_demo() is the only function touching demoparser2; everything it returns goes through
+transform.py, which is tested on fake frames. Checked end to end on 14 real HLTV maps (README.md).
 """
 import argparse
 import datetime as dt
@@ -22,7 +22,7 @@ from pathlib import Path
 import pandas as pd
 
 import schema
-from transform import GAME_EVENTS, OPTIONAL_PROPS, VERIFIED_PROPS, DemoId, transform
+from transform import GAME_EVENTS, MATCH_START, OPTIONAL_PROPS, VERIFIED_PROPS, DemoId, transform
 
 WORKERS = 2  # a full-tick parse of every prop is heavier than ml/extract.py's (~2 GB per worker there)
 
@@ -32,17 +32,13 @@ def parse_demo(path: Path) -> tuple[pd.DataFrame, dict[str, pd.DataFrame], dict]
     from demoparser2 import DemoParser  # noqa: PLC0415  lazy: the rest of the module runs without it
 
     parser = DemoParser(str(path))
-    try:
-        raw_ticks = parser.parse_ticks(VERIFIED_PROPS + OPTIONAL_PROPS)
-    except Exception as err:  # UNVERIFIED: demoparser2 raises on an unknown prop name
-        print(f"WARNING {path.name}: optional props refused ({err}); parsing verified props only")
-        raw_ticks = parser.parse_ticks(VERIFIED_PROPS)
-    raw_events = {}
-    for name in GAME_EVENTS:
-        try:
-            raw_events[name] = parser.parse_event(name)
-        except Exception as err:  # UNVERIFIED: behaviour for an event absent from the demo
-            print(f"WARNING {path.name}: event {name} not parsed ({err})")
+    raw_ticks = parser.parse_ticks(VERIFIED_PROPS + OPTIONAL_PROPS)
+    # demoparser2 silently drops a prop it doesn't know instead of raising: check what came back.
+    absent = [p for p in VERIFIED_PROPS if p not in raw_ticks]
+    if absent:
+        raise RuntimeError(f"{path.name}: demoparser2 returned no column for {absent}")
+    # An event absent from the demo comes back as an empty list; transform.clean_events() drops it.
+    raw_events = {name: parser.parse_event(name) for name in [*GAME_EVENTS, MATCH_START]}
     return raw_ticks, raw_events, parser.parse_header()
 
 
