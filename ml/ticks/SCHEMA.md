@@ -149,8 +149,9 @@ Rows: 10 players x 64 ticks/s x 40 min = **1.54 M rows** per demo (a full 40 min
 **Measured on 14 real maps** (37 to 65 minutes, 1.43 to 2.48 M rows each): `ticks` is 18.8 to 36.6 MB
 per map, **16.6 to 24.4 MB per 40 minutes** (median about 20), 341 MB for all 14. That is 2.5 to 3
 times below the synthetic estimate below: real velocities are often exactly 0 or a constant max speed,
-and dead players repeat their last values. `events` is 0.1 to 0.2 MB per map. Extraction takes 24 to
-57 s per map with a peak of about 1.5 GB of RAM per worker.
+and dead players repeat their last values. `events` is 0.1 to 0.2 MB per map. Extraction takes **29 to
+65 s per map** (2 maps at a time) with a peak of about 2.8 GiB of RAM per worker; machine and per-map
+figures in [TIMINGS.md](TIMINGS.md).
 
 The synthetic estimate made before the first real demo, kept for reference. Measured on a synthetic 1.54 M-row table with realistic shapes (smooth random-walk positions and view
 angles, sparse button presses, weapon and round runs), zstd, via `schema.write()`:

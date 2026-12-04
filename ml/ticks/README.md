@@ -7,6 +7,7 @@ demos actually contain.
 | File | What | Verified? |
 |---|---|---|
 | `SCHEMA.md` | the three tables (`ticks`, `events`, `demo`), sources, size per demo | per-field status in the doc |
+| `TIMINGS.md` | extraction time per map and peak memory, with the machine | measured on 14 real maps |
 | `schema.py` | pyarrow schemas, validation, Parquet write / read | tested |
 | `transform.py` | demoparser2-shaped DataFrames -> schema tables (pure) | tested on fakes shaped like the real output |
 | `extract_ticks.py` | CLI + `parse_demo()`, the only code calling demoparser2 | run on 14 real maps |
