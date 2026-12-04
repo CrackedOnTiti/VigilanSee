@@ -1,7 +1,7 @@
 ---
 title: VigilanSee documentation
 status: current
-last_reviewed: 2026-10-13
+last_reviewed: 2026-12-04
 ---
 
 # VigilanSee documentation
@@ -30,6 +30,7 @@ Tutorials (guided first run of the stack) will be added once the application sta
 - [Contributing workflow](explanation/contributing-workflow.md)
 - [Architecture overview](explanation/architecture.md)
 - [Architecture decision records](explanation/decisions/README.md)
+- [Research log](explanation/research-log/README.md): one dated entry per research finding
 
 ## Keeping these docs honest
 - Every page has `last_reviewed` in its front matter. If a page looks old, treat it with suspicion and fix it.
