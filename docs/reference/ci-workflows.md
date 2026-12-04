@@ -61,19 +61,6 @@ Notes:
 - **No tag or release:** the workflow doesn't tag the version or create a GitHub release.
 - **Strip scope:** `STRIP_PATHS` only matches paths at the repository root.
 
-## `deployMD.yml`: jobs `build` and `deploy`
-
-Publishes the mdBook in `documents/mdbook/` to GitHub Pages: <https://crackedontiti.github.io/VigilanSee/>.
-
-| Trigger | What it does |
-|---------|--------------|
-| push to `main`, or started by hand | `build`: installs the latest mdBook, runs `mdbook build` in `documents/mdbook`, uploads `documents/mdbook/build` as the Pages artifact. `deploy`: publishes it to the `github-pages` environment. |
-
-Notes:
-- **What is published:** the mdBook pages under `documents/mdbook/src/`, as they are on `main`. The `docs/` tree is not published.
-- **Unpinned:** `mdbook-version: 'latest'`, so a new mdBook release can change or break the build.
-- **One deployment at a time:** the `pages` concurrency group, and a running deployment is not cancelled.
-
 ## `mirror.yml`: job `mirror`
 
 Mirrors the repository to the Epitech school repository (`EpitechPGE3-2025/G-EIP-600-TLS-6-1-eip-8`).

@@ -9,23 +9,27 @@ last_reviewed: 2026-12-04
 `main` only receives promotions from `dev`. The `release.yml` workflow prepares each one as a pull request, without the AI context files (`CLAUDE.md`, `.claude/`), which stay on `dev` ([ADR 0001](../explanation/decisions/0001-shared-team-memory.md)). What the workflow does step by step: [CI workflows](../reference/ci-workflows.md#releaseyml-job-release-pr).
 
 ## The first promotion (once)
-`release.yml` is on `dev` but not on `main`. A manually started workflow can only run from the default branch, which is `main`, so the button doesn't exist yet. The first promotion is a plain pull request:
+`release.yml` is on `dev` but not on `main`. A manually started workflow can only run from the default branch, which is `main`, so the button doesn't exist yet. The first promotion is done by hand, the way `release.yml` does it: on a branch made from `main`, never by merging `main` into `dev`.
 
 1. Check that `CLAUDE.md` and `.claude/` are not on `dev`: nothing strips them in this first promotion.
    ```bash
    git fetch origin && git ls-tree --name-only origin/dev CLAUDE.md .claude
    ```
    The command must print nothing.
-2. Open a pull request from `dev` into `main`. `ci.yml` and `docker.yml` run on it.
-3. Check the files that exist on `main` but not on `dev`. The merge keeps them, unless the pull request deletes them. Check each one before merging:
-   - `.github/workflows/rust.yml`: an older build check that runs on pushes to `main` and on pull requests into it
-   - `documents/deployment.md`, `documents/technology_environment.md`, `documents/testing_policy.md`
-   - `documents/Pdf/VigilanSee Pitch.pdf`
+2. Make the promotion branch and merge `dev` into it:
+   ```bash
+   git switch -c release/<version> origin/main
+   git merge --no-ff --no-commit origin/dev
+   ```
+3. Deal with the files that exist on `main` but not on `dev`: the merge keeps them unless you delete them.
+   - `documents/deployment.md`, `documents/technology_environment.md`, `documents/testing_policy.md`: delete them (`git rm`). `dev` dropped `documents/` and the mdBook. Git may report them as `CONFLICT (file location)`, suggesting a move to `docs/`, because the logo moved from `documents/assets/` to `docs/assets/`. Deleting them resolves it.
+   - `.github/workflows/rust.yml`: an older build check that runs on pushes to `main` and on pull requests into it. Check it.
+   - `documents/Pdf/VigilanSee Pitch.pdf`: check it.
 
-   To list them again: `git diff --name-only --diff-filter=A origin/dev...origin/main`.
+   To list them again: `git diff --name-only --diff-filter=A origin/dev...origin/main`. Then commit (`Release <version>`), push the branch and open a pull request into `main`. `ci.yml` and `docker.yml` run on it.
 4. Get one approval, then merge with **Create a merge commit**. A squash or rebase gives `main` commits that `dev` doesn't have, and the next promotion then conflicts.
 
-The merge also triggers `deployMD.yml` (the mdBook on GitHub Pages is rebuilt from `main`) and `mirror.yml`. From then on, `release.yml` is on `main` and every later promotion uses it.
+The merge also triggers `mirror.yml`. Then turn GitHub Pages off (**Settings**, then **Pages**): the mdBook is no longer built, but its last version stays online until Pages is off. From then on, `release.yml` is on `main` and every later promotion uses it.
 
 ## Every later promotion
 1. On GitHub, open **Actions**, then **Release dev to main**, then **Run workflow**. Enter the version, for example `v0.1.0`. The workflow accepts `vMAJOR.MINOR.PATCH` with an optional suffix such as `v0.1.0-beta.1`, and stops on anything else.
