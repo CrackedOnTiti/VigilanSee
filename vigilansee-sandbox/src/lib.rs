@@ -16,6 +16,10 @@
 //! Exit codes 125 to 127 normally come from Podman itself and are reported as
 //! [`SandboxError::Podman`], not as a fault of the demo. A malicious parser can fake them, so
 //! a caller retrying on `Podman` errors must cap the number of retries.
+//!
+//! The [`scan`] module runs ClamAV in the same kind of container (ADR 0004, point 4).
+
+pub mod scan;
 
 use std::ffi::OsString;
 use std::fmt;
@@ -64,7 +68,7 @@ impl Default for Limits {
 /// Why the run counts against the demo.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failure {
-    /// The parser exited with this non-zero code.
+    /// The program in the container exited with this non-zero code.
     Exited(i32),
     /// Exit code 137: killed by SIGKILL, in practice the memory limit.
     Killed,
@@ -74,23 +78,32 @@ pub enum Failure {
     OutputTooLarge {
         limit: usize,
     },
+    /// The malware scanner matched this signature (sanitised, at most 128 characters).
+    Infected {
+        signature: String,
+    },
+    /// The scanner could not vouch for the file: over its size limits, outdated signatures,
+    /// or an unexpected answer. ADR 0004 treats "not scanned" as a rejection.
+    NotScanned,
 }
 
 impl fmt::Display for Failure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Failure::Exited(code) => write!(f, "parser exited with code {code}"),
-            Failure::Killed => write!(f, "parser killed (memory limit)"),
-            Failure::Signalled(signal) => write!(f, "parser ended by signal {signal}"),
-            Failure::TimedOut => write!(f, "parser timed out"),
+            Failure::Exited(code) => write!(f, "exited with code {code}"),
+            Failure::Killed => write!(f, "killed (memory limit)"),
+            Failure::Signalled(signal) => write!(f, "ended by signal {signal}"),
+            Failure::TimedOut => write!(f, "timed out"),
             Failure::OutputTooLarge { limit } => write!(f, "output larger than {limit} bytes"),
+            Failure::Infected { signature } => write!(f, "malware signature {signature}"),
+            Failure::NotScanned => write!(f, "could not be scanned"),
         }
     }
 }
 
 #[derive(Debug)]
 pub enum SandboxError {
-    /// The demo made the parser fail. Reject the demo.
+    /// The demo made the parser or the scanner fail. Reject the demo.
     Rejected(Failure),
     /// Podman failed (missing image, bad configuration...). Not the demo's fault.
     /// `code` is `None` when the `podman` process itself was killed by a signal.
@@ -136,8 +149,16 @@ fn invalid(message: &'static str) -> io::Error {
 pub struct Sandbox {
     podman: PathBuf,
     image: String,
+    entrypoint: Option<String>,
     command: Vec<String>,
     limits: Limits,
+}
+
+/// A container that ran to completion: its raw exit code and capped standard output.
+pub(crate) struct Finished {
+    pub(crate) code: Option<i32>,
+    pub(crate) stdout: Vec<u8>,
+    pub(crate) elapsed: Duration,
 }
 
 impl Sandbox {
@@ -166,9 +187,16 @@ impl Sandbox {
         Ok(Sandbox {
             podman: PathBuf::from("podman"),
             image,
+            entrypoint: None,
             command,
             limits,
         })
+    }
+
+    /// Replace the image's entrypoint, for images that start with a setup script.
+    pub fn with_entrypoint(mut self, entrypoint: impl Into<String>) -> Self {
+        self.entrypoint = Some(entrypoint.into());
+        self
     }
 
     /// Use another `podman` executable than the one on `PATH`.
@@ -213,11 +241,14 @@ impl Sandbox {
             "--log-driver=none".to_string(),
             format!("--timeout={podman_timeout}"),
             format!("--mount=type=bind,src={demo},dst={DEMO_PATH},ro=true"),
-            self.image.clone(),
         ]
         .into_iter()
         .map(OsString::from)
         .collect();
+        if let Some(entrypoint) = &self.entrypoint {
+            args.push(format!("--entrypoint={entrypoint}").into());
+        }
+        args.push(OsString::from(&self.image));
         args.extend(self.command.iter().map(OsString::from));
         Ok(args)
     }
@@ -227,6 +258,13 @@ impl Sandbox {
     /// On a timeout or an output overflow the container is removed by name, because
     /// stopping the `podman` client alone leaves it running.
     pub fn run(&self, demo: &Path) -> Result<Vec<u8>, SandboxError> {
+        let finished = self.execute(demo)?;
+        classify(finished.code, finished.elapsed, self.limits.timeout).map(|()| finished.stdout)
+    }
+
+    /// Runs the container and returns its exit code and output without judging them.
+    /// Timeouts and oversized output are still errors, and the container is removed.
+    pub(crate) fn execute(&self, demo: &Path) -> Result<Finished, SandboxError> {
         let name = unique_container_name();
         let args = self.podman_args(&name, demo)?;
         let mut child = Command::new(&self.podman)
@@ -268,7 +306,11 @@ impl Sandbox {
                 limit: self.limits.max_output,
             }));
         }
-        classify(status.code(), started.elapsed(), self.limits.timeout).map(|()| output)
+        Ok(Finished {
+            code: status.code(),
+            stdout: output,
+            elapsed: started.elapsed(),
+        })
     }
 
     /// Stops the client, then removes the container. If removal fails, Podman's own
@@ -304,7 +346,11 @@ fn spawn_capped_reader(
 
 /// Turns Podman's exit code into a result. `elapsed` separates Podman's own timeout (which
 /// exits with 127) from a missing command (also 127).
-fn classify(code: Option<i32>, elapsed: Duration, timeout: Duration) -> Result<(), SandboxError> {
+pub(crate) fn classify(
+    code: Option<i32>,
+    elapsed: Duration,
+    timeout: Duration,
+) -> Result<(), SandboxError> {
     let failure = match code {
         Some(0) => return Ok(()),
         Some(126 | 127) if elapsed >= timeout => Failure::TimedOut,

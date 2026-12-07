@@ -1,11 +1,13 @@
 //! Runs real containers, with busybox standing in for a misbehaving parser.
 //!
-//! Ignored by default because they need Podman and the image below:
+//! Ignored by default because they need Podman. The pinned busybox image is pulled on first
+//! use. Run them with:
 //!
 //! ```text
-//! podman pull docker.io/library/busybox@sha256:66a6306db78bf2dbf3487f293aa8d6990d8e506fdffab9cc43fe422becf886e4
-//! cargo test -p vigilansee-sandbox -- --ignored
+//! cargo test -p vigilansee-sandbox --test podman -- --ignored
 //! ```
+
+mod common;
 
 use std::io::Write;
 use std::process::Command;
@@ -36,6 +38,7 @@ fn demo() -> NamedTempFile {
 
 /// Runs `script` with `sh -c` in the sandbox, on a small fake demo.
 fn run_with(limits: Limits, script: &str) -> Result<String, SandboxError> {
+    common::ensure_image(BUSYBOX);
     let sandbox = Sandbox::new(
         BUSYBOX,
         vec!["sh".into(), "-c".into(), script.into()],
