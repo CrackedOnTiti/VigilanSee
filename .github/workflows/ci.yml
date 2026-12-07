@@ -37,3 +37,22 @@ jobs:
 
       - name: Test
         run: cargo test --workspace --all-features --locked
+
+  # Tests that start real containers (demo sandbox and ClamAV scan, issue #88).
+  # Not a required check yet: make it required once it has proven stable.
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Podman version
+        run: podman version
+
+      # The tests pull their pinned images (busybox, ClamAV) on first use.
+      - name: Container tests
+        run: cargo test -p vigilansee-sandbox --locked -- --ignored
