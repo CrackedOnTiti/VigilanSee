@@ -1,7 +1,7 @@
 ---
 title: VigilanSee documentation
 status: current
-last_reviewed: 2026-11-24
+last_reviewed: 2026-12-08
 ---
 
 # VigilanSee documentation
@@ -22,9 +22,11 @@ Tutorials (guided first run of the stack) will be added once the application sta
 - [Workspace crates](reference/crates.md)
 - [Environment variables](reference/environment-variables.md)
 - [Devlog format](reference/devlog-format.md)
+- [Demo intake](reference/demo-intake.md)
 
 ## How-to
 - [Fix a failing CI check](how-to/fix-a-failing-ci-check.md)
+- [Run the demo intake tests](how-to/run-the-demo-intake-tests.md)
 
 ## Explanation
 - [Contributing workflow](explanation/contributing-workflow.md)

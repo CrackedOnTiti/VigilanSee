@@ -1,7 +1,7 @@
 ---
 title: Fix a failing CI check
 status: current
-last_reviewed: 2026-10-13
+last_reviewed: 2026-12-08
 ---
 
 # Fix a failing CI check
@@ -20,9 +20,9 @@ Run the same commands as `ci.yml`, in order. The first one that fails is your pr
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features --locked -- -D warnings
-cargo build --all-targets --locked
-cargo test --all-features --locked
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo build --workspace --all-targets --locked
+cargo test --workspace --all-features --locked
 ```
 
 ## 3. Fix by step
@@ -34,6 +34,7 @@ cargo test --all-features --locked
 | Build, "lock file needs to be updated" | `Cargo.lock` out of sync | run `cargo build` (without `--locked`), commit `Cargo.lock` |
 | Build, missing system library | native dependency not on the runner | add an `apt-get install` step to `ci.yml`, and tell a maintainer |
 | Test | real failure, or a dependency on your machine (env vars, database, files) | run the test locally; see [environment variables](../reference/environment-variables.md) |
+| `containers` job | a container test failed, or the runner's Podman behaves differently | see [Run the demo intake tests](run-the-demo-intake-tests.md#3-when-a-test-fails) |
 
 ## 4. Push
 Commit and push to the same branch. The PR re-runs automatically.
