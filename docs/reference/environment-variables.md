@@ -6,14 +6,14 @@ last_reviewed: 2026-12-04
 
 # Environment variables
 
-> Draft. Built from what the code reads. Confirm the R2 variable names against the `rust-s3` version in `Cargo.lock` **(verify)**.
+> Draft. Built from what the code reads. R2 variable names checked against `aws-creds` 0.39.1 in `Cargo.lock` on 2026-12-04.
 
 Never commit real values. `.env` files must stay in `.gitignore`. The parser loads a local `.env` through `dotenvy` if one exists.
 
 | Variable                  | Used by              | Purpose                                   | Required for        |
 |---------------------------|----------------------|-------------------------------------------|---------------------|
 | `DATABASE_URL`            | root binary, `vigilansee-db` | Postgres connection string        | running the app     |
-| R2 credentials **(verify)** | `vigilansee-parser` | Access key and secret for the R2 bucket, read by `Credentials::default()`. With `rust-s3` these are normally `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. | anything that lists or downloads demos |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `vigilansee-parser` | R2 access key and secret, read by `Credentials::default()` (environment first, then an AWS profile file). Template in `.env.example`. | anything that lists or downloads demos |
 
 ## In CI
 The test workflows (`ci.yml`, `docker.yml`) set only `CARGO_TERM_COLOR=always` and get no secrets, so any test that needs the database or the bucket cannot rely on them. Options when that changes: a Postgres `services:` block for the database, and GitHub Actions secrets for R2 (or mark the test `#[ignore]`).
