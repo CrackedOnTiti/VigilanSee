@@ -30,10 +30,10 @@ jobs:
 
       # Remove "-- -D warnings" if existing warnings make the first run fail
       - name: Clippy
-        run: cargo clippy --all-targets --all-features --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
       - name: Build
-        run: cargo build --all-targets --locked
+        run: cargo build --workspace --all-targets --locked
 
       - name: Test
-        run: cargo test --all-features --locked
+        run: cargo test --workspace --all-features --locked

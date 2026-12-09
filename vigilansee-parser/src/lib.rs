@@ -12,7 +12,7 @@ pub struct DemFile {
 }
 
 /// R2Client is the bucket struc that allows easier sharing of set bucket
-struct R2Client {
+pub struct R2Client {
     bucket: Box<Bucket>,
 }
 
@@ -57,14 +57,12 @@ impl R2Client {
             }
         }
 
-        let mut val = 1;
-        for dem in &dem_files {
-            println!("Dem file n{}:\n", val);
+        for (i, dem) in dem_files.iter().enumerate() {
+            println!("Dem file n{}:\n", i + 1);
             println!(
                 "name {}\nsize {}\nlast modified {}\ne tag {}\n",
                 dem.name, dem.size, dem.last_modified, dem.e_tag
             );
-            val += 1;
         }
         Ok(dem_files)
     }
@@ -86,7 +84,7 @@ impl R2Client {
         let target_data = bucket.get_object(&target.name).await?;
         let target_bytes = &target_data.bytes();
         tokio::fs::create_dir_all("dem").await.unwrap();
-        tokio::fs::write(format!("dem/{}", &target.name), &target_bytes)
+        tokio::fs::write(format!("dem/{}", target.name), &target_bytes)
             .await
             .unwrap();
 
@@ -101,14 +99,17 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    #[ignore = "needs R2 credentials"]
     async fn test_impl_r2_client() {
         R2Client::new().unwrap();
     }
     #[tokio::test]
+    #[ignore = "needs R2 credentials"]
     async fn test_list_bucket() {
         R2Client::new().unwrap().list_bucket().await.unwrap();
     }
     #[tokio::test]
+    #[ignore = "needs R2 credentials"]
     async fn test_download_all_dem() {
         let client = R2Client::new().unwrap();
         let files = client.list_bucket().await.unwrap();
