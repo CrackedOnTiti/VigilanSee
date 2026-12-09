@@ -1,7 +1,7 @@
 ---
 title: Repository rules
 status: current
-last_reviewed: 2026-10-13
+last_reviewed: 2026-12-04
 ---
 
 # Repository rules
@@ -12,9 +12,17 @@ Configured in GitHub under Settings → Rules → Rulesets. This page records th
 
 | Branch | Role                                   | Who pushes                               |
 |--------|----------------------------------------|------------------------------------------|
-| `main` | production-ready code                  | PRs from `dev` only                      |
+| `main` | production-ready code                  | promotion PRs only: `dev` directly the first time, then `release/<version>` branches opened by `release.yml` ([how-to](../how-to/release-dev-to-main.md)) |
 | `dev`  | integration branch                     | PRs from feature branches                |
 | other  | short-lived feature, fix and CI branches | their author                           |
+
+## Current state (checked 2026-12-04)
+
+The live rulesets differ from the intended state below:
+- **`protect-dev` exists, but its enforcement is `disabled`:** none of its rules apply.
+- **`protect-main` doesn't exist:** `main` has no protection.
+
+This is deliberate: protection stays off until the pull request fixing CI is merged. Until enforcement is switched to Active and `protect-main` is created, the rules below rely on discipline alone.
 
 ## Ruleset `protect-dev`
 
