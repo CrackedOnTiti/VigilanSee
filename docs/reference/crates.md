@@ -1,7 +1,7 @@
 ---
 title: Workspace crates
 status: current
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-10
 ---
 
 # Workspace crates
@@ -37,4 +37,4 @@ All crates use Rust edition 2024.
 - Tests: three `tokio` tests. All need R2 credentials, and two call the bucket over the network. `test_download_all_dem` downloads every demo in the bucket into `dem/`. Run them only on purpose, with credentials set.
 
 ## Tests in CI
-`ci.yml` runs `cargo test --all-features --locked` at the workspace root. Without `--workspace`, that tests only the root package, which has no tests, so none of the member crates' tests run in CI. Adding `--workspace` would run the parser tests, which fail without R2 credentials and download the whole bucket: they need `#[ignore]` or a credentials check first.
+`ci.yml` runs `cargo test --workspace --all-features --locked`, so every member crate's tests run in CI. The 3 parser tests are marked `#[ignore]` because they need R2 credentials; run them with `cargo test -p vigilansee-parser -- --ignored`, credentials set.
