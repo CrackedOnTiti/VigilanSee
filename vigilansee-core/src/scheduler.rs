@@ -1,0 +1,382 @@
+//! Takes each demo dropped in `incoming/` through four stages: admit, parse, store, score.
+//!
+//! The scheduler lists `incoming/` on a timer. Every file found is admitted, which gives it a
+//! demo id (its hash). A demo id is processed once per session. Admitted demos wait in a queue
+//! for one of N parse workers. A parsed demo is stored, then sent to scoring through a channel,
+//! so scoring runs while other demos are still being parsed. A demo that fails at any stage is
+//! logged with its reason and does not stop the others.
+
+use std::collections::HashSet;
+use std::ffi::{OsStr, OsString};
+use std::fmt;
+use std::future::Future;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::sync::{Mutex, mpsc};
+use tokio::task::{JoinSet, spawn_blocking};
+use tokio::time::{MissedTickBehavior, interval};
+use tracing::{debug, error, info, warn};
+
+/// Identifies a demo by the hash of its content.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct DemoId(pub String);
+
+impl fmt::Display for DemoId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// A demo that passed admission.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Admitted {
+    pub id: DemoId,
+    /// Where the admitted copy is. This is what gets parsed.
+    pub path: PathBuf,
+}
+
+/// The output of parsing one demo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Parsed {
+    pub id: DemoId,
+    pub output: Vec<u8>,
+}
+
+/// Why a stage refused or failed on a demo. Only logged.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure(pub String);
+
+impl fmt::Display for Failure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// Turns a file in `incoming/` into an admitted demo, or rejects it. Blocking.
+///
+/// Admit consumes the file: when it returns, the file is no longer in `incoming/`. An
+/// admitted file is moved to quarantine. A rejected file is moved to `rejected/` with the
+/// reason. The scheduler never deletes or moves files itself.
+pub trait Admit: Send + Sync + 'static {
+    /// `name` is the file name inside `incoming/`.
+    fn admit(&self, name: &OsStr) -> Result<Admitted, Failure>;
+}
+
+/// Parses one admitted demo. Blocking: the scheduler runs it with `spawn_blocking`.
+pub trait Parse: Send + Sync + 'static {
+    fn parse(&self, demo: &Admitted) -> Result<Vec<u8>, Failure>;
+}
+
+/// Writes the parsed output of one demo.
+pub trait Store: Send + Sync + 'static {
+    fn store(&self, parsed: Parsed) -> impl Future<Output = Result<(), Failure>> + Send;
+}
+
+/// Scores the players of one stored demo.
+pub trait Score: Send + Sync + 'static {
+    fn score(&self, id: &DemoId) -> impl Future<Output = Result<(), Failure>> + Send;
+}
+
+/// Scheduler settings.
+#[derive(Debug, Clone)]
+pub struct Config {
+    /// Directory where demos are dropped.
+    pub incoming: PathBuf,
+    /// Time between two listings of `incoming/`.
+    pub scan_interval: Duration,
+    /// Memory one parse job needs, in bytes. Must not be zero.
+    pub memory_per_job: u64,
+    /// CPU cores one parse job needs. Must not be zero.
+    pub cpus_per_job: usize,
+}
+
+/// What the machine has, read once at startup.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Resources {
+    /// Available memory, in bytes.
+    pub free_memory: u64,
+    pub cores: usize,
+}
+
+impl Resources {
+    /// Reads `MemAvailable` from `/proc/meminfo` and the number of cores the process may use.
+    pub fn detect() -> io::Result<Self> {
+        let meminfo = std::fs::read_to_string("/proc/meminfo")?;
+        let free_memory = meminfo
+            .lines()
+            .find_map(|line| line.strip_prefix("MemAvailable:"))
+            .and_then(|rest| rest.trim().strip_suffix("kB"))
+            .and_then(|kb| kb.trim().parse::<u64>().ok())
+            .map(|kb| kb * 1024)
+            .ok_or_else(|| io::Error::other("MemAvailable not found in /proc/meminfo"))?;
+        let cores = std::thread::available_parallelism()?.get();
+        Ok(Resources { free_memory, cores })
+    }
+}
+
+/// A configuration the scheduler cannot run with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConfigError {
+    ZeroMemoryPerJob,
+    ZeroCpusPerJob,
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ConfigError::ZeroMemoryPerJob => f.write_str("memory_per_job must not be zero"),
+            ConfigError::ZeroCpusPerJob => f.write_str("cpus_per_job must not be zero"),
+        }
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+/// `N = max(1, min(free_memory / memory_per_job, cores / cpus_per_job))`.
+pub fn pool_size(config: &Config, resources: &Resources) -> Result<usize, ConfigError> {
+    let by_memory = resources
+        .free_memory
+        .checked_div(config.memory_per_job)
+        .ok_or(ConfigError::ZeroMemoryPerJob)?;
+    let by_cpu = resources
+        .cores
+        .checked_div(config.cpus_per_job)
+        .ok_or(ConfigError::ZeroCpusPerJob)?;
+    let by_memory = usize::try_from(by_memory).unwrap_or(usize::MAX);
+    Ok(by_memory.min(by_cpu).max(1))
+}
+
+/// Owns the queue of demos and the parse worker pool.
+pub struct Scheduler<A, P, S, C> {
+    config: Config,
+    pool_size: usize,
+    admit: Arc<A>,
+    parse: Arc<P>,
+    store: Arc<S>,
+    score: Arc<C>,
+}
+
+impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
+    /// Computes the pool size once and logs it.
+    pub fn new(
+        config: Config,
+        resources: Resources,
+        admit: A,
+        parse: P,
+        store: S,
+        score: C,
+    ) -> Result<Self, ConfigError> {
+        let pool_size = pool_size(&config, &resources)?;
+        info!(
+            pool_size,
+            free_memory = resources.free_memory,
+            cores = resources.cores,
+            memory_per_job = config.memory_per_job,
+            cpus_per_job = config.cpus_per_job,
+            "parse pool size"
+        );
+        Ok(Scheduler {
+            config,
+            pool_size,
+            admit: Arc::new(admit),
+            parse: Arc::new(parse),
+            store: Arc::new(store),
+            score: Arc::new(score),
+        })
+    }
+
+    pub fn pool_size(&self) -> usize {
+        self.pool_size
+    }
+
+    /// Scans `incoming/` until `shutdown` completes. Then stops scanning, lets the demos
+    /// already admitted finish parsing, storing and scoring, and returns.
+    pub async fn run(self, shutdown: impl Future<Output = ()>) {
+        let (parse_tx, parse_rx) = mpsc::unbounded_channel::<Admitted>();
+        let parse_rx = Arc::new(Mutex::new(parse_rx));
+        let (score_tx, score_rx) = mpsc::unbounded_channel::<DemoId>();
+
+        let mut workers = JoinSet::new();
+        for _ in 0..self.pool_size {
+            workers.spawn(parse_worker(
+                parse_rx.clone(),
+                score_tx.clone(),
+                self.parse.clone(),
+                self.store.clone(),
+            ));
+        }
+        drop(score_tx);
+        let scorer = tokio::spawn(score_loop(score_rx, self.score.clone()));
+
+        let mut seen = HashSet::new();
+        let mut ticker = interval(self.config.scan_interval);
+        ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        tokio::pin!(shutdown);
+        loop {
+            tokio::select! {
+                _ = &mut shutdown => break,
+                _ = ticker.tick() => self.scan(&mut seen, &parse_tx).await,
+            }
+        }
+
+        drop(parse_tx);
+        while let Some(result) = workers.join_next().await {
+            if let Err(err) = result {
+                error!(%err, "parse worker stopped");
+            }
+        }
+        if let Err(err) = scorer.await {
+            error!(%err, "scoring stopped");
+        }
+    }
+
+    /// Lists `incoming/` once and queues every demo not seen before in this session.
+    async fn scan(&self, seen: &mut HashSet<DemoId>, parse_tx: &mpsc::UnboundedSender<Admitted>) {
+        let names = match list_files(&self.config.incoming) {
+            Ok(names) => names,
+            Err(err) => {
+                warn!(%err, dir = %self.config.incoming.display(), "cannot list incoming");
+                return;
+            }
+        };
+        if !names.is_empty() {
+            info!(waiting = names.len(), "files in incoming");
+        }
+
+        for name in names {
+            let admit = self.admit.clone();
+            let file = name.clone();
+            match spawn_blocking(move || admit.admit(&file)).await {
+                Ok(Ok(demo)) => {
+                    if seen.insert(demo.id.clone()) {
+                        info!(demo = %demo.id, file = ?name, "admitted");
+                        // Workers only stop after `parse_tx` is dropped, so this cannot fail.
+                        let _ = parse_tx.send(demo);
+                    } else {
+                        debug!(demo = %demo.id, file = ?name, "already processed");
+                    }
+                }
+                Ok(Err(reason)) => warn!(file = ?name, %reason, "rejected"),
+                Err(err) => error!(file = ?name, %err, "admission panicked"),
+            }
+        }
+    }
+}
+
+/// Regular files directly in `dir`, sorted by name.
+fn list_files(dir: &Path) -> io::Result<Vec<OsString>> {
+    let mut names = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry.file_type()?.is_file() {
+            names.push(entry.file_name());
+        }
+    }
+    names.sort();
+    Ok(names)
+}
+
+/// Takes admitted demos from the shared queue, parses and stores each, then sends it to scoring.
+async fn parse_worker<P: Parse, S: Store>(
+    queue: Arc<Mutex<mpsc::UnboundedReceiver<Admitted>>>,
+    score_tx: mpsc::UnboundedSender<DemoId>,
+    parse: Arc<P>,
+    store: Arc<S>,
+) {
+    loop {
+        let Some(demo) = queue.lock().await.recv().await else {
+            return;
+        };
+        let id = demo.id.clone();
+
+        let parser = parse.clone();
+        let output = match spawn_blocking(move || parser.parse(&demo)).await {
+            Ok(Ok(output)) => output,
+            Ok(Err(reason)) => {
+                warn!(demo = %id, %reason, "parse failed");
+                continue;
+            }
+            Err(err) => {
+                error!(demo = %id, %err, "parse panicked");
+                continue;
+            }
+        };
+
+        let parsed = Parsed {
+            id: id.clone(),
+            output,
+        };
+        if let Err(reason) = store.store(parsed).await {
+            warn!(demo = %id, %reason, "store failed");
+            continue;
+        }
+
+        if score_tx.send(id).is_err() {
+            error!("scoring is gone, parse worker stops");
+            return;
+        }
+    }
+}
+
+/// Scores stored demos one by one, as they arrive.
+async fn score_loop<C: Score>(mut rx: mpsc::UnboundedReceiver<DemoId>, score: Arc<C>) {
+    while let Some(id) = rx.recv().await {
+        match score.score(&id).await {
+            Ok(()) => info!(demo = %id, "scored"),
+            Err(reason) => warn!(demo = %id, %reason, "scoring failed"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GIB: u64 = 1024 * 1024 * 1024;
+
+    fn config(memory_per_job: u64, cpus_per_job: usize) -> Config {
+        Config {
+            incoming: PathBuf::from("incoming"),
+            scan_interval: Duration::from_secs(1),
+            memory_per_job,
+            cpus_per_job,
+        }
+    }
+
+    fn resources(free_memory: u64, cores: usize) -> Resources {
+        Resources { free_memory, cores }
+    }
+
+    #[test]
+    fn memory_can_limit_the_pool() {
+        assert_eq!(
+            pool_size(&config(2 * GIB, 1), &resources(5 * GIB, 8)),
+            Ok(2)
+        );
+    }
+
+    #[test]
+    fn cores_can_limit_the_pool() {
+        assert_eq!(pool_size(&config(GIB, 2), &resources(16 * GIB, 6)), Ok(3));
+    }
+
+    #[test]
+    fn pool_has_at_least_one_worker() {
+        assert_eq!(pool_size(&config(4 * GIB, 4), &resources(GIB, 2)), Ok(1));
+    }
+
+    #[test]
+    fn zero_per_job_values_are_refused() {
+        assert_eq!(
+            pool_size(&config(0, 1), &resources(GIB, 2)),
+            Err(ConfigError::ZeroMemoryPerJob)
+        );
+        assert_eq!(
+            pool_size(&config(GIB, 0), &resources(GIB, 2)),
+            Err(ConfigError::ZeroCpusPerJob)
+        );
+    }
+}
