@@ -4,6 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-rust-s3 = { version = "0.37.1", default-features = false, features = ["tokio-rustls-tls"] }
+rust-s3 = { version = "0.39.0", default-features = false, features = ["tokio-rustls-tls"] }
 dotenvy = { workspace = true }
 tokio = { version = "1.50.0", features = ["full"] }
