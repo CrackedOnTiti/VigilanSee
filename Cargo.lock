@@ -2417,6 +2417,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vigilansee-core"
+version = "0.1.0"
+dependencies = [
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "vigilansee-db"
 version = "0.1.0"
 dependencies = [
