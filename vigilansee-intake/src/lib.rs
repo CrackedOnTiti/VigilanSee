@@ -1,12 +1,10 @@
 //! Intake: moves one untrusted file from `incoming/` into quarantine.
 //!
-//! First step of the pipeline in ADR 0004 (`docs/explanation/decisions/0004-secure-demo-intake.md`).
-//! It never parses the demo. It only checks that the file is a regular file of an acceptable
-//! size starting with the CS2 demo signature, and copies it into quarantine under its SHA-256.
+//! It claims each submission with a rename, then validates and publishes a separate
+//! read-only copy under its SHA-256. Refusals go to a private rejected directory.
 //!
 //! What this crate does **not** do, on purpose:
-//! - It does not delete or move the source file. The caller decides what happens to it.
-//! - It does not make quarantine `noexec`. That is a property of the volume (ADR 0004, point 2).
+//! - It does not make quarantine `noexec`. That is a property of the volume.
 //! - It does not apply per-tester quotas (they need the submitter identity, still undecided).
 //! - The signature check filters accidents, not attackers (threat model T1). The sandbox is
 //!   the real control.
@@ -20,6 +18,9 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
+#[cfg(unix)]
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+
 use sha2::{Digest, Sha256};
 
 /// First eight bytes of an uncompressed CS2 demo.
@@ -30,6 +31,7 @@ const SOURCE1_MAGIC: &[u8; 8] = b"HL2DEMO\0";
 pub const PARTIAL_PREFIX: &str = ".partial-";
 
 const COPY_BUFFER: usize = 64 * 1024;
+const CLAIM_PREFIX: &str = "claim-";
 
 /// Why a file was refused. None of these say anything about the file name.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,7 +48,7 @@ pub enum Reason {
     NotCs2Demo,
     /// A Source 1 demo (`HL2DEMO`), not supported in v1.
     Source1Demo,
-    /// A compressed archive. v1 accepts uncompressed demos only (ADR 0004, point 3).
+    /// A compressed archive. v1 accepts uncompressed demos only.
     Compressed(&'static str),
     /// The source changed (size, date or identity) while it was being copied.
     ChangedDuringCopy,
@@ -117,55 +119,163 @@ pub struct Admitted {
     pub path: PathBuf,
 }
 
-/// The two directories and the size limit. Build it once, call [`Intake::admit`] per file.
+/// The spool directories and size limit. The caller owns their permissions and retention.
 #[derive(Debug, Clone)]
 pub struct Intake {
     incoming: PathBuf,
     quarantine: PathBuf,
+    rejected: PathBuf,
+    pending: PathBuf,
     max_size: u64,
 }
 
 impl Intake {
-    /// Both directories must exist and be different.
+    /// Directories must exist and be disjoint. Incoming and rejected must be on the
+    /// same filesystem. Only the intake service should be able to modify rejected or quarantine.
     pub fn new(
         incoming: impl Into<PathBuf>,
         quarantine: impl Into<PathBuf>,
+        rejected: impl Into<PathBuf>,
         max_size: u64,
     ) -> io::Result<Self> {
-        let incoming = incoming.into();
-        let quarantine = quarantine.into();
-        for dir in [&incoming, &quarantine] {
-            if !fs::metadata(dir)?.is_dir() {
+        let incoming = incoming.into().canonicalize()?;
+        let quarantine = quarantine.into().canonicalize()?;
+        let rejected = rejected.into().canonicalize()?;
+        let directories = [&incoming, &quarantine, &rejected];
+        for (index, dir) in directories.iter().enumerate() {
+            if !dir.is_dir() {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidInput,
                     "intake directories must be directories",
                 ));
             }
+            if directories[..index]
+                .iter()
+                .any(|other| dir.starts_with(other) || other.starts_with(dir))
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "intake directories must be disjoint",
+                ));
+            }
         }
-        if fs::canonicalize(&incoming)? == fs::canonicalize(&quarantine)? {
+        #[cfg(unix)]
+        if incoming.metadata()?.dev() != rejected.metadata()?.dev() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                "incoming and quarantine must be different directories",
+                "incoming and rejected must be on the same filesystem",
             ));
+        }
+        let pending = rejected.join(".pending");
+        let mut builder = fs::DirBuilder::new();
+        #[cfg(unix)]
+        builder.mode(0o700);
+        match builder.create(&pending) {
+            Ok(()) => sync_directory(&rejected)?,
+            Err(error)
+                if error.kind() == io::ErrorKind::AlreadyExists
+                    && fs::symlink_metadata(&pending)?.is_dir() => {}
+            Err(error) => return Err(error),
         }
         Ok(Intake {
             incoming,
             quarantine,
+            rejected,
+            pending,
             max_size,
         })
     }
 
-    /// Copies `incoming/<name>` into `quarantine/<sha256>`.
+    /// Claims `incoming/<name>`. Success publishes `quarantine/<sha256>` and discards
+    /// the claimed original. A refused submission is kept in `rejected/<claim>/` with
+    /// its reason. An unfinished claim can be retried from `.pending/`.
     ///
-    /// `name` is untrusted: it must be one plain file name. Only the copy is checked, so a
-    /// source changed after the copy cannot affect what was admitted. Nothing is left in
-    /// quarantine when this returns an error.
+    /// `name` must be a single non-hidden component. Producers publish complete
+    /// submissions by renaming a hidden temporary file into place.
     pub fn admit(&self, name: &OsStr) -> Result<Admitted, IntakeError> {
         if !is_plain_name(name) {
             return reject(Reason::InvalidName);
         }
-        let source_path = self.incoming.join(name);
-        let (source, opened) = open_regular_file(&source_path)?;
+        let mut builder = tempfile::Builder::new();
+        builder.prefix(CLAIM_PREFIX).rand_bytes(16);
+        #[cfg(unix)]
+        builder.permissions(fs::Permissions::from_mode(0o700));
+        let slot = builder.tempdir_in(&self.pending)?;
+        // Sync the new directory entry before moving the input into it.
+        sync_directory(&self.pending)?;
+        fs::rename(self.incoming.join(name), slot.path().join("input"))?;
+        let slot = slot.keep();
+        sync_directory(&slot)?;
+        sync_directory(&self.incoming)?;
+        self.finish_claim(&slot)
+    }
+
+    /// Retry claims that still have an input in `.pending/`. Call at startup
+    /// while no intake worker is running. An I/O error on one claim is returned
+    /// alongside the other claims' results.
+    pub fn recover_pending(&self) -> io::Result<Vec<Result<Admitted, IntakeError>>> {
+        let entries = fs::read_dir(&self.pending)?.collect::<io::Result<Vec<_>>>()?;
+        let mut results = Vec::new();
+        for entry in entries {
+            if !entry
+                .file_name()
+                .as_encoded_bytes()
+                .starts_with(CLAIM_PREFIX.as_bytes())
+            {
+                continue;
+            }
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() => {}
+                Ok(_) => continue,
+                Err(error) => {
+                    results.push(Err(error.into()));
+                    continue;
+                }
+            }
+            let slot = entry.path();
+            match fs::symlink_metadata(slot.join("input")) {
+                Ok(_) => results.push(self.finish_claim(&slot)),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    if let Err(error) =
+                        fs::remove_dir(slot).and_then(|()| sync_directory(&self.pending))
+                    {
+                        results.push(Err(error.into()));
+                    }
+                }
+                Err(error) => results.push(Err(error.into())),
+            }
+        }
+        Ok(results)
+    }
+
+    fn finish_claim(&self, slot: &Path) -> Result<Admitted, IntakeError> {
+        let input = slot.join("input");
+        match self.quarantine_copy(&input) {
+            Ok(admitted) => {
+                fs::remove_file(input)?;
+                fs::remove_dir(slot)?;
+                sync_directory(&self.pending)?;
+                Ok(admitted)
+            }
+            Err(IntakeError::Rejected(reason)) => {
+                let mut record = File::create(slot.join("reason.txt"))?;
+                writeln!(record, "{reason}")?;
+                record.sync_all()?;
+                sync_directory(slot)?;
+                let name = slot.file_name().ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidInput, "missing intake claim name")
+                })?;
+                fs::rename(slot, self.rejected.join(name))?;
+                sync_directory(&self.rejected)?;
+                sync_directory(&self.pending)?;
+                reject(reason)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    fn quarantine_copy(&self, input: &Path) -> Result<Admitted, IntakeError> {
+        let (source, opened) = open_regular_file(input)?;
 
         let declared = opened.len();
         if declared == 0 {
@@ -197,7 +307,6 @@ impl Intake {
         }
         check_signature(&copied.head[..copied.head_len])?;
 
-        partial.as_file().sync_all()?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -205,6 +314,7 @@ impl Intake {
                 .as_file()
                 .set_permissions(fs::Permissions::from_mode(0o400))?;
         }
+        partial.as_file().sync_all()?;
 
         let sha256 = to_hex(&copied.sha256);
         let path = self.quarantine.join(&sha256);
@@ -215,8 +325,7 @@ impl Intake {
             }
             Err(err) => return Err(IntakeError::Io(err.error)),
         }
-        #[cfg(unix)]
-        File::open(&self.quarantine)?.sync_all()?;
+        sync_directory(&self.quarantine)?;
 
         Ok(Admitted {
             sha256,
@@ -224,6 +333,14 @@ impl Intake {
             path,
         })
     }
+}
+
+fn sync_directory(path: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    File::open(path)?.sync_all()?;
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
 }
 
 /// One normal path component, not hidden. `..`, `a/b`, `/x`, `C:\x` and `.partial` all fail.
@@ -363,6 +480,7 @@ mod tests {
         _root: TempDir,
         incoming: PathBuf,
         quarantine: PathBuf,
+        rejected: PathBuf,
         intake: Intake,
     }
 
@@ -370,13 +488,16 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let incoming = root.path().join("incoming");
         let quarantine = root.path().join("quarantine");
+        let rejected = root.path().join("rejected");
         fs::create_dir(&incoming).unwrap();
         fs::create_dir(&quarantine).unwrap();
-        let intake = Intake::new(&incoming, &quarantine, LIMIT).unwrap();
+        fs::create_dir(&rejected).unwrap();
+        let intake = Intake::new(&incoming, &quarantine, &rejected, LIMIT).unwrap();
         Dirs {
             _root: root,
             incoming,
             quarantine,
+            rejected,
             intake,
         }
     }
@@ -427,10 +548,86 @@ mod tests {
         assert_eq!(admitted.path, dirs.quarantine.join(&expected));
         assert_eq!(fs::read(&admitted.path).unwrap(), bytes);
         assert_eq!(dirs.quarantine_names(), vec![expected]);
-        assert!(
-            dirs.incoming.join("match.dem").exists(),
-            "source is left to the caller"
+        assert!(fs::read_dir(&dirs.incoming).unwrap().next().is_none());
+    }
+
+    #[test]
+    fn rejected_input_and_reason_are_published_together() {
+        let dirs = setup();
+        dirs.put("bad.dem", b"invalid input");
+        assert_eq!(reason(dirs.admit("bad.dem")), Reason::NotCs2Demo);
+        assert!(fs::read_dir(&dirs.incoming).unwrap().next().is_none());
+        let rejected: Vec<_> = fs::read_dir(&dirs.rejected)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.file_name().unwrap() != ".pending")
+            .collect();
+        assert_eq!(rejected.len(), 1);
+        assert_eq!(
+            fs::read(rejected[0].join("input")).unwrap(),
+            b"invalid input"
         );
+        assert_eq!(
+            fs::read_to_string(rejected[0].join("reason.txt")).unwrap(),
+            "not a CS2 demo\n"
+        );
+    }
+
+    #[test]
+    fn infrastructure_error_retains_claim_for_recovery() {
+        let dirs = setup();
+        let bytes = demo(13);
+        dirs.put("original.dem", &bytes);
+        fs::remove_dir(&dirs.quarantine).unwrap();
+        assert!(matches!(
+            dirs.admit("original.dem"),
+            Err(IntakeError::Io(_))
+        ));
+        assert!(fs::read_dir(&dirs.incoming).unwrap().next().is_none());
+        fs::create_dir(&dirs.quarantine).unwrap();
+        let results = dirs.intake.recover_pending().unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(fs::read(&results[0].as_ref().unwrap().path).unwrap(), bytes);
+        assert!(dirs.intake.recover_pending().unwrap().is_empty());
+    }
+
+    #[test]
+    fn recovery_reports_a_failed_claim_alongside_a_successful_one() {
+        let dirs = setup();
+        let ready = dirs.intake.pending.join("claim-ready");
+        fs::create_dir(&ready).unwrap();
+        let bytes = demo(13);
+        fs::write(ready.join("input"), &bytes).unwrap();
+        let incomplete = dirs.intake.pending.join("claim-incomplete");
+        fs::create_dir(&incomplete).unwrap();
+        fs::write(incomplete.join("marker"), b"").unwrap();
+
+        let results = dirs.intake.recover_pending().unwrap();
+        assert_eq!(results.len(), 2);
+        let admitted = results
+            .iter()
+            .find_map(|result| result.as_ref().ok())
+            .unwrap();
+        assert_eq!(fs::read(&admitted.path).unwrap(), bytes);
+        assert!(
+            results
+                .iter()
+                .any(|result| matches!(result, Err(IntakeError::Io(_))))
+        );
+        assert!(incomplete.is_dir());
+    }
+
+    #[test]
+    fn two_workers_cannot_claim_the_same_submission() {
+        let dirs = setup();
+        dirs.put("match.dem", &demo(64));
+        let (one, two) = std::thread::scope(|scope| {
+            let one = scope.spawn(|| dirs.admit("match.dem"));
+            let two = scope.spawn(|| dirs.admit("match.dem"));
+            (one.join().unwrap(), two.join().unwrap())
+        });
+        assert_eq!([one, two].iter().filter(|result| result.is_ok()).count(), 1);
+        assert_eq!(dirs.quarantine_names().len(), 1);
     }
 
     #[test]
@@ -548,6 +745,7 @@ mod tests {
             }
         );
         assert_eq!(dirs.quarantine_names(), vec![first.sha256]);
+        assert!(fs::read_dir(&dirs.incoming).unwrap().next().is_none());
     }
 
     #[test]
@@ -561,12 +759,31 @@ mod tests {
     }
 
     #[test]
-    fn intake_needs_two_distinct_existing_directories() {
+    fn intake_needs_three_disjoint_existing_directories() {
         let dirs = setup();
-        assert!(Intake::new(&dirs.incoming, &dirs.incoming, LIMIT).is_err());
-        assert!(Intake::new(dirs.incoming.join("nope"), &dirs.quarantine, LIMIT).is_err());
+        assert!(Intake::new(&dirs.incoming, &dirs.incoming, &dirs.rejected, LIMIT).is_err());
+        assert!(
+            Intake::new(
+                dirs.incoming.join("nope"),
+                &dirs.quarantine,
+                &dirs.rejected,
+                LIMIT
+            )
+            .is_err()
+        );
         dirs.put("file.dem", &demo(1));
-        assert!(Intake::new(dirs.incoming.join("file.dem"), &dirs.quarantine, LIMIT).is_err());
+        assert!(
+            Intake::new(
+                dirs.incoming.join("file.dem"),
+                &dirs.quarantine,
+                &dirs.rejected,
+                LIMIT
+            )
+            .is_err()
+        );
+        let nested = dirs.incoming.join("nested");
+        fs::create_dir(&nested).unwrap();
+        assert!(Intake::new(&dirs.incoming, &nested, &dirs.rejected, LIMIT).is_err());
     }
 
     #[test]
@@ -614,12 +831,10 @@ mod tests {
 
         #[test]
         fn rejects_a_device() {
-            let quarantine = tempfile::tempdir().unwrap();
-            let intake = Intake::new("/dev", quarantine.path(), LIMIT).unwrap();
-            assert_eq!(
-                reason(intake.admit(OsStr::new("zero"))),
-                Reason::NotRegularFile
-            );
+            assert!(matches!(
+                open_regular_file(Path::new("/dev/zero")),
+                Err(IntakeError::Rejected(Reason::NotRegularFile))
+            ));
         }
 
         #[test]
