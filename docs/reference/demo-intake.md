@@ -104,9 +104,10 @@ The launcher runs on the host and calls the `podman` command line. No container 
 | `--pull=never` | the image must already be present; nothing is downloaded at run time | T2 |
 | image pinned by `@sha256:` | a re-tagged image cannot replace the program; `Sandbox::new` refuses unpinned images | T2 |
 | `--network=none` | only a loopback interface | T2, T7 |
-| `--read-only`, `--read-only-tmpfs=false` | nothing writable, not even `/tmp` | T2 |
+| `--read-only`, `--read-only-tmpfs=false`, `--image-volume=ignore` | read-only root filesystem without writable temporary mounts or image-declared volumes | T2 |
 | `--cap-drop=all`, `--security-opt=no-new-privileges` | no capabilities, no way to gain any | T2 |
-| `--user=65534:65534` | runs as `nobody` | T2 |
+| `--userns=keep-id:uid=65534,gid=65534`, `--user=65534:65534` | rootless Podman maps the service account to `nobody` so it can read the single owner-only bind mount | T2, T4 |
+| `--http-proxy=false` | Podman does not automatically pass host proxy variables into the container | T7 |
 | `--memory`, `--memory-swap` (same value) | memory limit, no swap | T2, T3 |
 | `--cpus`, `--pids-limit` | CPU and process limits (fork bombs) | T2 |
 | `--timeout` | Podman's own time limit, 10 s after the launcher's | T2 |
@@ -114,11 +115,11 @@ The launcher runs on the host and calls the `podman` command line. No container 
 | `--mount=type=bind,...,dst=/input/demo,ro=true` | the demo is the only mount, read-only. Paths with a comma are refused, since they would add mount options | T4 |
 | default seccomp profile | kept: not overridden | T2 |
 
-The environment is not passed in, standard input is empty, and standard error is discarded (it may contain identifiers).
+Standard input stays empty. The parser drops stderr. The scanner adds a 64 MiB memory-backed workspace at `/tmp` with execution, devices and setuid disabled. Scanner diagnostics are read with the same cap as stdout and checked in memory. The launcher waits for the client and output readers under the same processing deadline. On timeout or output overflow, it gives the client and container removal a shared cleanup budget of ten seconds. Podman's own container deadline remains the fallback if cleanup fails.
 
 ### `Limits`
 
-| Field | Default (`Limits::default`) | Scanner (`scan::scanner_limits`) |
+| Field | Default | Scanner (`scan::scanner_limits`) |
 |---|---|---|
 | `memory_bytes` | 4 GiB | 2 GiB |
 | `cpus` | 2 | 2 |
@@ -135,8 +136,8 @@ A full map takes about 2 GB of RAM to parse (architecture page in PR #104), so t
 | `Exited(code)` | non-zero exit |
 | `Killed` | exit 137, in practice the memory limit |
 | `Signalled(signal)` | exit 128 + signal, for example 11 for a segmentation fault |
-| `TimedOut` | the launcher's timer ran out; the container is removed |
-| `OutputTooLarge { limit }` | more than `max_output` bytes; the container is removed |
+| `TimedOut` | the launcher deadline expired and cleanup was requested |
+| `OutputTooLarge { limit }` | more than `max_output` bytes; the launcher requests container removal |
 | `Infected { signature }` | ClamAV matched a signature (name sanitised, at most 128 characters) |
 | `NotScanned` | ClamAV could not vouch for the file |
 
@@ -162,7 +163,7 @@ Command: `clamscan --no-summary --stdout --max-filesize=N --max-scansize=N --ale
 
 | `clamscan` answer | Result |
 |---|---|
-| exit 0 and exactly `/input/demo: OK` | clean |
+| exit 0, exactly `/input/demo: OK` and no unexpected stderr | clean |
 | exit 0 with anything else | `NotScanned` (fail closed) |
 | exit 1, `/input/demo: <signature> FOUND` | `Infected { signature }` |
 | exit 2: over the size limit, outdated signatures, any error | `NotScanned` |

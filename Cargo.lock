@@ -2473,6 +2473,7 @@ name = "vigilansee-sandbox"
 version = "0.1.0"
 dependencies = [
  "tempfile",
+ "vigilansee-intake",
 ]
 
 [[package]]

@@ -1,7 +1,7 @@
 ---
 title: Run the demo intake tests
 status: current
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-12
 ---
 
 # Run the demo intake tests
@@ -18,7 +18,15 @@ cargo test -p vigilansee-intake -p vigilansee-sandbox
 On Windows, the intake tests that need Unix features (links, named pipes, devices, permissions) are skipped; CI runs them on Linux.
 
 ## 2. Tests with containers
-They are marked `#[ignore]` so that `cargo test` works without Podman. You need Podman, rootless.
+They are marked `#[ignore]` so that `cargo test` works without Podman. Run them with
+rootless Podman and cgroup v2 with CPU, memory and process controllers available.
+
+```bash
+podman info --format '{{.Host.Security.Rootless}} {{.Host.CgroupsVersion}} {{.Host.CgroupManager}}'
+```
+
+The first two fields should be `true v2`. The sandbox suite checks that Podman
+applies the CPU, memory and process limits inside a container.
 
 On Windows, start the Podman machine first:
 
@@ -29,12 +37,12 @@ podman machine start podman-machine-default
 Then:
 
 ```bash
-# the 12 sandbox tests, about 15 s
-cargo test -p vigilansee-sandbox --test podman -- --ignored
+# sandbox tests, including the owner-only file produced by the real intake
+cargo test -p vigilansee-sandbox --locked --test podman -- --ignored --test-threads=1
 # the ClamAV tests, one at a time, about 1 min each
-cargo test -p vigilansee-sandbox --test clamav -- --ignored
+cargo test -p vigilansee-sandbox --locked --test clamav -- --ignored --test-threads=1
 # or both
-cargo test -p vigilansee-sandbox -- --ignored
+cargo test -p vigilansee-sandbox --locked -- --ignored --test-threads=1
 ```
 
 The first run downloads the pinned images: busybox (a few MB) and ClamAV (about 250 MB). The ClamAV tests need about 2 GB of free memory in the Podman machine.
@@ -48,11 +56,11 @@ Stop the machine when you are done, it holds memory: `podman machine stop podman
 | `podman must be installed to run the container tests` | `podman` is not on `PATH` | install Podman, or open a new terminal |
 | `Podman { code: Some(125) }` everywhere | the Podman machine is stopped, or the image is missing | start the machine; check `podman image ls` |
 | `could not pull ...` | no network, or the digest no longer exists on the registry | check the connection; see [update a pinned image](#update-a-pinned-image) |
-| `TimedOut` on tests that should pass | container start-up is counted in the time limit, and many containers starting at once on a small machine are slow | close other heavy programs, or run one test file at a time |
+| `TimedOut` on tests that should pass | container start-up is counted in the time limit, and many containers starting at once on a small machine are slow | close other heavy programs and use `--test-threads=1` |
 | `Killed` in ClamAV tests | the Podman machine has less than about 2 GB free | stop other containers, or give the machine more memory (`podman machine set --memory`) |
 | ClamAV tests report `NotScanned` for a clean file | `max_database_age_days` set below the image's age | the pinned signatures are old: update the image |
-| `container_is_locked_down` fails on the limits | the host cannot apply memory or process limits to rootless containers (cgroup v1, or controllers not delegated) | do not run demos on that host: the limits are part of the security design |
-| A test names a leftover container | a run was stopped halfway | remove it: `podman rm -f <name>`. All sandbox containers start with `vigilansee-sandbox-` |
+| `container_is_locked_down` fails on the limits | the host cannot apply CPU, memory or process limits to rootless containers (cgroup v1, or controllers not delegated) | use a host that can apply all three limits to run demos |
+| A test names a leftover container | the run was interrupted or cleanup did not finish | remove it with `podman rm -f <name>`. All sandbox containers start with `vigilansee-sandbox-` |
 
 `eicar_test_file_is_detected` does not run on Windows: Windows Defender removes the test file before ClamAV can see it. It runs in CI.
 
