@@ -1,6 +1,6 @@
 //! Sandbox launcher: runs one quarantined demo through the parser in a throwaway container.
 //!
-//! Point 5 and 6 of ADR 0004 (`docs/explanation/decisions/0004-secure-demo-intake.md`).
+//! See `docs/explanation/threat-model-demo-intake.md`.
 //! The launcher runs on the host and calls the `podman` command line. It never gives a
 //! container the Podman socket, never passes secrets or environment variables, and never
 //! parses demo bytes itself.
@@ -11,13 +11,13 @@
 //!
 //! The result is the container's standard output, capped at [`Limits::max_output`]. It is
 //! **untrusted**: a compromised parser can print anything. Checking it is the caller's job.
-//! Standard error is discarded, since it may contain player identifiers (threat model T7).
+//! Parser standard error is discarded. Scanner diagnostics are bounded and checked in memory.
 //!
 //! Exit codes 125 to 127 normally come from Podman itself and are reported as
 //! [`SandboxError::Podman`], not as a fault of the demo. A malicious parser can fake them, so
 //! a caller retrying on `Podman` errors must cap the number of retries.
 //!
-//! The [`scan`] module runs ClamAV in the same kind of container (ADR 0004, point 4).
+//! The [`scan`] module runs ClamAV in the same kind of container (threat model T10).
 
 pub mod scan;
 
@@ -39,9 +39,10 @@ pub const CONTAINER_PREFIX: &str = "vigilansee-sandbox-";
 /// Extra time given to Podman's own `--timeout`, which only backs up the launcher's timer.
 const PODMAN_TIMEOUT_GRACE: Duration = Duration::from_secs(10);
 const POLL_INTERVAL: Duration = Duration::from_millis(25);
+// Rootless Podman can contend for storage locks when several containers exit at once.
+const CLEANUP_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Resource limits for one container. Defaults are the proposals of ADR 0004, to tune on
-/// real demos.
+/// Resource limits for one container. Tune the defaults on representative demos.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Limits {
     /// Memory limit. Swap is set to the same value, so the container cannot swap.
@@ -83,7 +84,7 @@ pub enum Failure {
         signature: String,
     },
     /// The scanner could not vouch for the file: over its size limits, outdated signatures,
-    /// or an unexpected answer. ADR 0004 treats "not scanned" as a rejection.
+    /// or an unexpected answer.
     NotScanned,
 }
 
@@ -150,6 +151,7 @@ pub struct Sandbox {
     podman: PathBuf,
     image: String,
     entrypoint: Option<String>,
+    scan_workspace: bool,
     command: Vec<String>,
     limits: Limits,
 }
@@ -158,6 +160,7 @@ pub struct Sandbox {
 pub(crate) struct Finished {
     pub(crate) code: Option<i32>,
     pub(crate) stdout: Vec<u8>,
+    pub(crate) diagnostics: Vec<u8>,
     pub(crate) elapsed: Duration,
 }
 
@@ -188,6 +191,7 @@ impl Sandbox {
             podman: PathBuf::from("podman"),
             image,
             entrypoint: None,
+            scan_workspace: false,
             command,
             limits,
         })
@@ -202,6 +206,11 @@ impl Sandbox {
     /// Use another `podman` executable than the one on `PATH`.
     pub fn with_podman(mut self, podman: impl Into<PathBuf>) -> Self {
         self.podman = podman.into();
+        self
+    }
+
+    fn with_scan_workspace(mut self) -> Self {
+        self.scan_workspace = true;
         self
     }
 
@@ -221,17 +230,26 @@ impl Sandbox {
             return Err(invalid("demo path must not contain a comma"));
         }
         let limits = &self.limits;
-        let podman_timeout = (limits.timeout + PODMAN_TIMEOUT_GRACE).as_secs().max(1);
+        let podman_timeout = limits
+            .timeout
+            .saturating_add(PODMAN_TIMEOUT_GRACE)
+            .as_secs()
+            .max(1);
         let mut args: Vec<OsString> = [
             "run".to_string(),
             "--rm".to_string(),
             format!("--name={container_name}"),
             "--pull=never".to_string(),
             "--network=none".to_string(),
+            "--http-proxy=false".to_string(),
             "--read-only".to_string(),
             "--read-only-tmpfs=false".to_string(),
+            "--image-volume=ignore".to_string(),
             "--cap-drop=all".to_string(),
             "--security-opt=no-new-privileges".to_string(),
+            // Map the service user to nobody inside the rootless container, so a private
+            // owner-read-only quarantine file can be read through the single bind mount.
+            "--userns=keep-id:uid=65534,gid=65534".to_string(),
             "--user=65534:65534".to_string(),
             format!("--memory={}", limits.memory_bytes),
             format!("--memory-swap={}", limits.memory_bytes),
@@ -245,6 +263,9 @@ impl Sandbox {
         .into_iter()
         .map(OsString::from)
         .collect();
+        if self.scan_workspace {
+            args.push("--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777".into());
+        }
         if let Some(entrypoint) = &self.entrypoint {
             args.push(format!("--entrypoint={entrypoint}").into());
         }
@@ -271,37 +292,60 @@ impl Sandbox {
             .args(&args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(if self.scan_workspace {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
             .spawn()?;
 
         let stdout = child.stdout.take().expect("stdout is piped");
         let overflow = Arc::new(AtomicBool::new(false));
         let reader = spawn_capped_reader(stdout, self.limits.max_output, Arc::clone(&overflow));
+        let diagnostics = child.stderr.take().map(|stderr| {
+            spawn_capped_reader(stderr, self.limits.max_output, Arc::clone(&overflow))
+        });
 
         let started = Instant::now();
+        let mut status = None;
         let status = loop {
-            if let Some(status) = child.try_wait()? {
-                break status;
-            }
             if overflow.load(Ordering::SeqCst) {
-                self.stop(&mut child, &name);
-                let _ = reader.join();
+                self.stop(child, &name);
                 return Err(SandboxError::Rejected(Failure::OutputTooLarge {
                     limit: self.limits.max_output,
                 }));
             }
+            if status.is_none() {
+                status = match child.try_wait() {
+                    Ok(status) => status,
+                    Err(error) => {
+                        self.stop(child, &name);
+                        return Err(error.into());
+                    }
+                };
+            }
             if started.elapsed() >= self.limits.timeout {
-                self.stop(&mut child, &name);
-                let _ = reader.join();
+                self.stop(child, &name);
                 return Err(SandboxError::Rejected(Failure::TimedOut));
+            }
+            if let Some(status) = status
+                && reader.is_finished()
+                && diagnostics
+                    .as_ref()
+                    .is_none_or(|reader| reader.is_finished())
+            {
+                break status;
             }
             thread::sleep(POLL_INTERVAL);
         };
 
-        let output = reader
-            .join()
-            .map_err(|_| io::Error::other("output reader panicked"))??;
+        let output = finish_reader(reader)?;
+        let diagnostics = diagnostics
+            .map(finish_reader)
+            .transpose()?
+            .unwrap_or_default();
         if overflow.load(Ordering::SeqCst) {
+            self.stop(child, &name);
             return Err(SandboxError::Rejected(Failure::OutputTooLarge {
                 limit: self.limits.max_output,
             }));
@@ -309,22 +353,49 @@ impl Sandbox {
         Ok(Finished {
             code: status.code(),
             stdout: output,
+            diagnostics,
             elapsed: started.elapsed(),
         })
     }
 
     /// Stops the client, then removes the container. If removal fails, Podman's own
     /// `--timeout` still ends the container later.
-    fn stop(&self, child: &mut Child, name: &str) {
+    fn stop(&self, mut child: Child, name: &str) {
+        let deadline = Instant::now() + CLEANUP_TIMEOUT;
         let _ = child.kill();
-        let _ = Command::new(&self.podman)
+        reap_before(child, deadline);
+        let cleanup = Command::new(&self.podman)
             .args(["rm", "--force", "--ignore", "--time=0", name])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
-            .status();
-        let _ = child.wait();
+            .spawn();
+        if let Ok(cleanup) = cleanup {
+            reap_before(cleanup, deadline);
+        }
     }
+}
+
+fn reap_before(mut child: Child, deadline: Instant) {
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => return,
+            Ok(None) if Instant::now() < deadline => thread::sleep(POLL_INTERVAL),
+            _ => break,
+        }
+    }
+
+    let _ = child.kill();
+    // A slow runtime must not block the caller or leave a child unreaped.
+    thread::spawn(move || {
+        let _ = child.wait();
+    });
+}
+
+fn finish_reader(reader: thread::JoinHandle<io::Result<Vec<u8>>>) -> io::Result<Vec<u8>> {
+    reader
+        .join()
+        .map_err(|_| io::Error::other("output reader panicked"))?
 }
 
 /// Reads at most `limit + 1` bytes, then raises `overflow` and stops reading.
@@ -335,7 +406,9 @@ fn spawn_capped_reader(
 ) -> thread::JoinHandle<io::Result<Vec<u8>>> {
     thread::spawn(move || {
         let mut output = Vec::new();
-        let read = source.take(limit as u64 + 1).read_to_end(&mut output);
+        let read = source
+            .take((limit as u64).saturating_add(1))
+            .read_to_end(&mut output);
         if output.len() > limit {
             overflow.store(true, Ordering::SeqCst);
             output.clear();
@@ -417,10 +490,13 @@ mod tests {
             "--name=box",
             "--pull=never",
             "--network=none",
+            "--http-proxy=false",
             "--read-only",
             "--read-only-tmpfs=false",
+            "--image-volume=ignore",
             "--cap-drop=all",
             "--security-opt=no-new-privileges",
+            "--userns=keep-id:uid=65534,gid=65534",
             "--user=65534:65534",
             "--memory=4294967296",
             "--memory-swap=4294967296",
@@ -527,6 +603,35 @@ mod tests {
                 "{code:?}"
             );
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn client_exit_does_not_finish_the_job_while_stdout_is_still_open() {
+        use std::{fs, os::unix::fs::PermissionsExt};
+
+        let test_dir = tempfile::tempdir().unwrap();
+        let runtime = test_dir.path().join("runtime");
+        fs::write(
+            &runtime,
+            "#!/bin/sh\nif [ \"$1\" = run ]; then sleep 0.5 & fi\n",
+        )
+        .unwrap();
+        fs::set_permissions(&runtime, fs::Permissions::from_mode(0o700)).unwrap();
+        let launcher = Sandbox::new(
+            IMAGE,
+            vec!["parse".into()],
+            Limits {
+                timeout: Duration::from_millis(100),
+                ..Limits::default()
+            },
+        )
+        .unwrap()
+        .with_podman(runtime);
+        assert!(matches!(
+            launcher.run(&test_dir.path().join("demo")),
+            Err(SandboxError::Rejected(Failure::TimedOut))
+        ));
     }
 
     #[test]

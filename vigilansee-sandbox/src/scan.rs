@@ -1,6 +1,6 @@
-//! Malware scan with ClamAV, in the same throwaway container as the parser.
+//! Malware scan with ClamAV in a separate throwaway container.
 //!
-//! ADR 0004, point 4, and threat model T10. `clamscan` runs once per demo with the same
+//! See threat model T10. `clamscan` runs once per demo with the same
 //! restrictions as the parser (no network, read-only, `nobody`, limits). Its signatures come
 //! from the image, so pinning the image by digest also pins the signatures: refreshing them
 //! means moving to a newer digest, on purpose.
@@ -35,8 +35,8 @@ pub struct ScanOptions {
 }
 
 impl Default for ScanOptions {
-    /// 600 MB, above the 500 MB intake limit proposed in ADR 0004. No age check by default,
-    /// because the image is pinned: see [`ScanOptions::max_database_age_days`].
+    /// Allow up to 600 MB. Use [`ScanOptions::max_database_age_days`] to limit
+    /// the age of the signatures bundled with the pinned image.
     fn default() -> Self {
         ScanOptions {
             max_file_size: 600_000_000,
@@ -89,7 +89,9 @@ impl Scanner {
             command.push(format!("--fail-if-cvd-older-than={days}"));
         }
         command.push(DEMO_PATH.to_string());
-        let sandbox = Sandbox::new(image, command, limits)?.with_entrypoint("clamscan");
+        let sandbox = Sandbox::new(image, command, limits)?
+            .with_entrypoint("clamscan")
+            .with_scan_workspace();
         Ok(Scanner { sandbox })
     }
 
@@ -110,6 +112,7 @@ impl Scanner {
         interpret(
             finished.code,
             &finished.stdout,
+            &finished.diagnostics,
             finished.elapsed,
             self.sandbox.limits().timeout,
         )
@@ -120,6 +123,7 @@ impl Scanner {
 fn interpret(
     code: Option<i32>,
     stdout: &[u8],
+    diagnostics: &[u8],
     elapsed: Duration,
     timeout: Duration,
 ) -> Result<(), SandboxError> {
@@ -128,20 +132,40 @@ fn interpret(
     let rejected = |failure| Err(SandboxError::Rejected(failure));
     match code {
         Some(0) => {
-            let lines: Vec<&str> = output.lines().filter(|l| !l.trim().is_empty()).collect();
-            if lines == [clean_line.as_str()] {
+            let lines = output.lines().filter(|line| !line.trim().is_empty());
+            if lines.eq([clean_line.as_str()]) && diagnostics_allow_clean(diagnostics) {
                 Ok(())
             } else {
                 rejected(Failure::NotScanned)
             }
         }
-        Some(1) => rejected(Failure::Infected {
-            signature: found_signature(&output).unwrap_or_else(|| "unknown".to_string()),
-        }),
+        Some(1) => match found_signature(&output) {
+            Some(signature) if signature.starts_with("Heuristics.Limits.Exceeded") => {
+                rejected(Failure::NotScanned)
+            }
+            signature => rejected(Failure::Infected {
+                signature: signature.unwrap_or_else(|| "unknown".to_string()),
+            }),
+        },
         Some(2) => rejected(Failure::NotScanned),
         // Memory limit, signals, Podman errors and Podman's own timeout.
         other => classify(other, elapsed, timeout).and_then(|()| rejected(Failure::NotScanned)),
     }
+}
+
+// The age banner is advisory unless ScanOptions configures a hard age limit.
+fn diagnostics_allow_clean(diagnostics: &[u8]) -> bool {
+    String::from_utf8_lossy(diagnostics)
+        .lines()
+        .map(str::trim)
+        .all(|line| {
+            matches!(
+                line,
+                "" | "LibClamAV Warning: **************************************************"
+                    | "LibClamAV Warning: ***  The virus database is older than 7 days!  ***"
+                    | "LibClamAV Warning: ***   Please update it as soon as possible.    ***"
+            )
+        })
 }
 
 /// The signature in `/input/demo: <signature> FOUND`, keeping only safe characters.
@@ -167,7 +191,7 @@ mod tests {
     const TIMEOUT: Duration = Duration::from_secs(300);
 
     fn verdict(code: i32, stdout: &str) -> Result<(), SandboxError> {
-        interpret(Some(code), stdout.as_bytes(), EARLY, TIMEOUT)
+        interpret(Some(code), stdout.as_bytes(), b"", EARLY, TIMEOUT)
     }
 
     fn failure(result: Result<(), SandboxError>) -> Failure {
@@ -243,20 +267,48 @@ mod tests {
     #[test]
     fn sandbox_failures_keep_their_meaning() {
         assert_eq!(
-            failure(interpret(Some(137), b"", EARLY, TIMEOUT)),
+            failure(interpret(Some(137), b"", b"", EARLY, TIMEOUT)),
             Failure::Killed
         );
         assert!(matches!(
-            interpret(Some(125), b"", EARLY, TIMEOUT),
+            interpret(Some(125), b"", b"", EARLY, TIMEOUT),
             Err(SandboxError::Podman { code: Some(125) })
         ));
         assert_eq!(
-            failure(interpret(Some(127), b"", TIMEOUT, TIMEOUT)),
+            failure(interpret(Some(127), b"", b"", TIMEOUT, TIMEOUT)),
             Failure::TimedOut
         );
         assert_eq!(
-            failure(interpret(Some(3), b"", EARLY, TIMEOUT)),
+            failure(interpret(Some(3), b"", b"", EARLY, TIMEOUT)),
             Failure::Exited(3)
+        );
+    }
+
+    #[test]
+    fn clean_line_with_scanner_io_error_is_not_a_clean_scan() {
+        assert_eq!(
+            failure(interpret(
+                Some(0),
+                b"/input/demo: OK\n",
+                b"LibClamAV Error: could not create scan workspace\n",
+                EARLY,
+                TIMEOUT,
+            )),
+            Failure::NotScanned
+        );
+    }
+
+    #[test]
+    fn limit_alert_is_not_a_malware_signature() {
+        assert_eq!(
+            failure(interpret(
+                Some(1),
+                b"/input/demo: Heuristics.Limits.Exceeded.MaxFileSize FOUND\n",
+                b"",
+                EARLY,
+                TIMEOUT,
+            )),
+            Failure::NotScanned
         );
     }
 
