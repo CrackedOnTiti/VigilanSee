@@ -1,7 +1,7 @@
 ---
 title: CI workflows
 status: current
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-10
 ---
 
 # CI workflows
@@ -19,14 +19,14 @@ A new push to the same branch cancels the previous run (`concurrency` group per 
 | Step   | Command                                                              | Fails when                                   |
 |--------|----------------------------------------------------------------------|----------------------------------------------|
 | Format | `cargo fmt --all -- --check`                                         | code is not rustfmt-clean                    |
-| Clippy | `cargo clippy --all-targets --all-features --locked -- -D warnings`  | any lint warning                             |
-| Build  | `cargo build --all-targets --locked`                                 | compile error, or `Cargo.lock` out of sync   |
-| Test   | `cargo test --all-features --locked`                                 | any test fails                               |
+| Clippy | `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` | any lint warning                  |
+| Build  | `cargo build --workspace --all-targets --locked`                     | compile error, or `Cargo.lock` out of sync   |
+| Test   | `cargo test --workspace --all-features --locked`                     | any test fails                               |
 
 Notes:
 - Runs on `ubuntu-latest` with the stable toolchain and a cargo cache (`Swatinem/rust-cache`).
 - Steps run in order and stop at the first failure, so later steps may not have run yet.
-- Tests that need a database or external credentials are not set up in CI yet.
+- Tests that need a database or external credentials are not set up in CI yet. The 3 `vigilansee-parser` tests are `#[ignore]`d because they need R2 credentials.
 
 ## `docker.yml`: job `build (<name>)`
 
@@ -56,7 +56,6 @@ Promotes `dev` to `main` as a pull request, without the AI context files. Starte
 | Open PR | opens **Release \<version\>** from `release/<version>` into `main` | the token can't open pull requests |
 
 Notes:
-- **Not runnable yet:** a `workflow_dispatch` workflow runs from the default branch, `main`, and `release.yml` is only on `dev`. The first promotion is a plain pull request ([ADR 0001](../explanation/decisions/0001-shared-team-memory.md)).
 - **Personal token:** `RELEASE_TOKEN` is a personal access token, so the pull request triggers `ci.yml` and `docker.yml`. One opened with the workflow's own `GITHUB_TOKEN` would not.
 - **No tag or release:** the workflow doesn't tag the version or create a GitHub release.
 - **Strip scope:** `STRIP_PATHS` only matches paths at the repository root.
@@ -80,12 +79,11 @@ Config: `.github/dependabot.yml` (not in `workflows/`). Weekly update PRs for `c
 
 ## Required checks
 
-`check` and `build (vigilansee)`. See [repo rules](repo-rules.md).
-
-`build (portal)` runs but is not required yet: it becomes required once it is added to the ruleset (step 3 of [adding a service](#adding-a-service)).
+`check`, `build (vigilansee)` and `build (portal)`. See [repo rules](repo-rules.md).
 
 ## Not covered (yet)
 - Python linting and tests (no Python code yet)
 - Postgres-backed tests
+- Tests that need R2 credentials (the `vigilansee-parser` tests, ignored)
 - Dependency/licence auditing (`cargo-deny`)
-- Publishing: no image is pushed, and no tag or GitHub release is created
+- Publishing: no image is pushed, and no workflow creates a tag or GitHub release
