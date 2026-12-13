@@ -1,7 +1,7 @@
 ---
 title: Demo intake
 status: draft
-last_reviewed: 2026-12-12
+last_reviewed: 2026-12-13
 ---
 
 # Demo intake
@@ -165,9 +165,12 @@ Command: `clamscan --no-summary --stdout --max-filesize=N --max-scansize=N --ale
 |---|---|
 | exit 0, exactly `/input/demo: OK` and no unexpected stderr | clean |
 | exit 0 with anything else | `NotScanned` (fail closed) |
-| exit 1, `/input/demo: <signature> FOUND` | `Infected { signature }` |
+| exit 1, only `/input/demo: <signature> FOUND` with a usable signature and no unexpected stderr | `Infected { signature }` |
+| exit 1 with a scan limit or any other result | `NotScanned` |
 | exit 2: over the size limit, outdated signatures, any error | `NotScanned` |
 | killed, timed out, Podman error | as for the parser |
+
+The [scanner](../../vigilansee-sandbox/src/scan.rs) ignores blank lines and the advisory database age warning on stderr. Extra verdicts or unexpected diagnostics make the result inconclusive. On `NotScanned`, the caller must keep the file in quarantine for a retry.
 
 | `ScanOptions` | Default | Note |
 |---|---|---|

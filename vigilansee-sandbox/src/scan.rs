@@ -127,26 +127,31 @@ fn interpret(
     elapsed: Duration,
     timeout: Duration,
 ) -> Result<(), SandboxError> {
-    let output = String::from_utf8_lossy(stdout);
-    let clean_line = format!("{DEMO_PATH}: OK");
     let rejected = |failure| Err(SandboxError::Rejected(failure));
     match code {
-        Some(0) => {
-            let lines = output.lines().filter(|line| !line.trim().is_empty());
-            if lines.eq([clean_line.as_str()]) && diagnostics_allow_clean(diagnostics) {
-                Ok(())
-            } else {
-                rejected(Failure::NotScanned)
+        Some(0 | 1) => {
+            // Only a single, unambiguous verdict can allow parsing or end retries.
+            let Ok(output) = std::str::from_utf8(stdout) else {
+                return rejected(Failure::NotScanned);
+            };
+            let mut lines = output.lines().filter(|line| !line.trim().is_empty());
+            let Some(line) = lines.next() else {
+                return rejected(Failure::NotScanned);
+            };
+            if lines.next().is_some() || !diagnostics_allow_verdict(diagnostics) {
+                return rejected(Failure::NotScanned);
             }
+            if code == Some(0) && line == format!("{DEMO_PATH}: OK") {
+                return Ok(());
+            }
+            if code == Some(1)
+                && let Some(signature) = found_signature(line)
+                && !signature.starts_with("Heuristics.Limits.Exceeded")
+            {
+                return rejected(Failure::Infected { signature });
+            }
+            rejected(Failure::NotScanned)
         }
-        Some(1) => match found_signature(&output) {
-            Some(signature) if signature.starts_with("Heuristics.Limits.Exceeded") => {
-                rejected(Failure::NotScanned)
-            }
-            signature => rejected(Failure::Infected {
-                signature: signature.unwrap_or_else(|| "unknown".to_string()),
-            }),
-        },
         Some(2) => rejected(Failure::NotScanned),
         // Memory limit, signals, Podman errors and Podman's own timeout.
         other => classify(other, elapsed, timeout).and_then(|()| rejected(Failure::NotScanned)),
@@ -154,7 +159,7 @@ fn interpret(
 }
 
 // The age banner is advisory unless ScanOptions configures a hard age limit.
-fn diagnostics_allow_clean(diagnostics: &[u8]) -> bool {
+fn diagnostics_allow_verdict(diagnostics: &[u8]) -> bool {
     String::from_utf8_lossy(diagnostics)
         .lines()
         .map(str::trim)
@@ -169,17 +174,15 @@ fn diagnostics_allow_clean(diagnostics: &[u8]) -> bool {
 }
 
 /// The signature in `/input/demo: <signature> FOUND`, keeping only safe characters.
-fn found_signature(output: &str) -> Option<String> {
+fn found_signature(line: &str) -> Option<String> {
     let prefix = format!("{DEMO_PATH}: ");
-    output.lines().find_map(|line| {
-        let name = line.strip_prefix(&prefix)?.strip_suffix(" FOUND")?;
-        let clean: String = name
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
-            .take(MAX_SIGNATURE_LEN)
-            .collect();
-        (!clean.is_empty()).then_some(clean)
-    })
+    let name = line.strip_prefix(&prefix)?.strip_suffix(" FOUND")?;
+    let clean: String = name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+        .take(MAX_SIGNATURE_LEN)
+        .collect();
+    (!clean.is_empty()).then_some(clean)
 }
 
 #[cfg(test)]
@@ -248,6 +251,29 @@ mod tests {
     }
 
     #[test]
+    fn ambiguous_detections_are_not_terminal() {
+        let cases: &[(&[u8], &[u8])] = &[
+            (b"", b""),
+            (b"garbage", b""),
+            (b"/input/demo: OK\n", b""),
+            (b"/input/demo: Bad\xffName FOUND\n", b""),
+            (b"/input/demo: OK\n/input/demo: Test FOUND\n", b""),
+            (b"/input/demo: Test FOUND\n/input/demo: read ERROR\n", b""),
+            (
+                b"/input/demo: Test FOUND\n",
+                b"LibClamAV Error: read failed\n",
+            ),
+        ];
+        for &(output, diagnostics) in cases {
+            assert_eq!(
+                failure(interpret(Some(1), output, diagnostics, EARLY, TIMEOUT)),
+                Failure::NotScanned,
+                "{output:?} {diagnostics:?}"
+            );
+        }
+    }
+
+    #[test]
     fn signature_names_are_sanitised_and_capped() {
         let long = format!("/input/demo: {} FOUND", "A".repeat(500));
         assert_eq!(found_signature(&long).unwrap().len(), MAX_SIGNATURE_LEN);
@@ -256,12 +282,6 @@ mod tests {
             "Bad31mNamerm-rf"
         );
         assert_eq!(found_signature("/input/demo:  FOUND"), None);
-        assert_eq!(
-            failure(verdict(1, "garbage")),
-            Failure::Infected {
-                signature: "unknown".into()
-            }
-        );
     }
 
     #[test]
