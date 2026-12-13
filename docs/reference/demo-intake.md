@@ -1,7 +1,7 @@
 ---
 title: Demo intake
 status: draft
-last_reviewed: 2026-12-12
+last_reviewed: 2026-12-13
 ---
 
 # Demo intake
@@ -77,6 +77,8 @@ Checks, in order:
 | `Duplicate { sha256 }` | the same bytes are already in quarantine |
 
 Publish complete uploads by renaming them from a hidden temporary name. `incoming/` and `rejected/` must be on the same filesystem. All three directories must be disjoint. Only the intake service should have write access to `quarantine/` and `rejected/`.
+
+On Unix, [intake](../../vigilansee-intake/src/lib.rs) syncs the quarantine directory even when the hash already exists. If the sync fails, the claim stays in `.pending/`. A retry reports a duplicate only after the sync succeeds.
 
 When intake refuses a claimed file, it publishes `input` and `reason.txt` together under `rejected/<claim>/`. On startup, `recover_pending()` can retry claims that remain in `.pending/`. Run it before starting intake workers. Resuming work after publication to quarantine needs a separate record of which demos still need processing.
 
