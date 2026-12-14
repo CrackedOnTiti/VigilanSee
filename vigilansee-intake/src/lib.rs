@@ -1,12 +1,12 @@
 //! Intake: moves one untrusted file from `incoming/` into quarantine.
 //!
-//! First step of the pipeline in ADR 0004 (`docs/explanation/decisions/0004-secure-demo-intake.md`).
+//! First step of the secure demo intake (`docs/reference/demo-intake.md`).
 //! It never parses the demo. It only checks that the file is a regular file of an acceptable
 //! size starting with the CS2 demo signature, and copies it into quarantine under its SHA-256.
 //!
 //! What this crate does **not** do, on purpose:
 //! - It does not delete or move the source file. The caller decides what happens to it.
-//! - It does not make quarantine `noexec`. That is a property of the volume (ADR 0004, point 2).
+//! - It does not make quarantine `noexec`. That is a property of the volume.
 //! - It does not apply per-tester quotas (they need the submitter identity, still undecided).
 //! - The signature check filters accidents, not attackers (threat model T1). The sandbox is
 //!   the real control.
@@ -46,7 +46,7 @@ pub enum Reason {
     NotCs2Demo,
     /// A Source 1 demo (`HL2DEMO`), not supported in v1.
     Source1Demo,
-    /// A compressed archive. v1 accepts uncompressed demos only (ADR 0004, point 3).
+    /// A compressed archive. v1 accepts uncompressed demos only (threat model T3).
     Compressed(&'static str),
     /// The source changed (size, date or identity) while it was being copied.
     ChangedDuringCopy,

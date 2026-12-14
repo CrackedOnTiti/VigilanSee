@@ -1,6 +1,6 @@
 //! Sandbox launcher: runs one quarantined demo through the parser in a throwaway container.
 //!
-//! Point 5 and 6 of ADR 0004 (`docs/explanation/decisions/0004-secure-demo-intake.md`).
+//! Part of the secure demo intake (`docs/reference/demo-intake.md`).
 //! The launcher runs on the host and calls the `podman` command line. It never gives a
 //! container the Podman socket, never passes secrets or environment variables, and never
 //! parses demo bytes itself.
@@ -17,7 +17,7 @@
 //! [`SandboxError::Podman`], not as a fault of the demo. A malicious parser can fake them, so
 //! a caller retrying on `Podman` errors must cap the number of retries.
 //!
-//! The [`scan`] module runs ClamAV in the same kind of container (ADR 0004, point 4).
+//! The [`scan`] module runs ClamAV in the same kind of container (threat model T10).
 
 pub mod scan;
 
@@ -40,7 +40,7 @@ pub const CONTAINER_PREFIX: &str = "vigilansee-sandbox-";
 const PODMAN_TIMEOUT_GRACE: Duration = Duration::from_secs(10);
 const POLL_INTERVAL: Duration = Duration::from_millis(25);
 
-/// Resource limits for one container. Defaults are the proposals of ADR 0004, to tune on
+/// Resource limits for one container. Defaults are proposals, to tune on
 /// real demos.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Limits {
@@ -83,7 +83,7 @@ pub enum Failure {
         signature: String,
     },
     /// The scanner could not vouch for the file: over its size limits, outdated signatures,
-    /// or an unexpected answer. ADR 0004 treats "not scanned" as a rejection.
+    /// or an unexpected answer. "Not scanned" counts as a rejection (threat model T10).
     NotScanned,
 }
 

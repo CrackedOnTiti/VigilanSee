@@ -1,12 +1,12 @@
 ---
 title: Demo intake
 status: draft
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-14
 ---
 
 # Demo intake
 
-> Draft, written while issue #88 is in progress. Describes what is **built**; the reasons are in the [threat model](../explanation/threat-model-demo-intake.md) and the choices in [ADR 0004](../explanation/decisions/0004-secure-demo-intake.md). Update this page in the same PR as any change to `vigilansee-intake` or `vigilansee-sandbox`. To run the tests: [Run the demo intake tests](../how-to/run-the-demo-intake-tests.md).
+> Draft, written while issue #88 is in progress. Describes what is **built**; the reasons and the team's open questions are in the [threat model](../explanation/threat-model-demo-intake.md), and the decision is ADR 0008 in the [decision record](../explanation/decisions/README.md). Update this page in the same PR as any change to `vigilansee-intake` or `vigilansee-sandbox`. To run the tests: [Run the demo intake tests](../how-to/run-the-demo-intake-tests.md).
 
 Every demo, ours included, enters through one folder, `incoming/`, and is treated as hostile until it has been copied, scanned and parsed in isolation. Nothing here is wired into the service yet: the scheduler that calls these steps is still to be written (architecture page in PR #104).
 
@@ -14,7 +14,7 @@ Every demo, ours included, enters through one folder, `incoming/`, and is treate
 
 | Step | What | Where | Status |
 |---|---|---|---|
-| 0 | Threat model and ADR 0004 | `docs/explanation/` | Draft, waiting for team review |
+| 0 | Threat model; decision record ADR 0008 | `docs/explanation/` | Threat model: draft, for team review. ADR 0008: written with the team (#121) |
 | 1 | CI checks and tests every crate | PR #108 | Open |
 | 2 | Copy into quarantine, validation | `vigilansee-intake` | Built |
 | 3 | One throwaway container per demo | `vigilansee-sandbox` | Built |
@@ -115,7 +115,7 @@ The environment is not passed in, standard input is empty, and standard error is
 
 ### `Limits`
 
-| Field | Default (ADR 0004 proposal) | Scanner (`scan::scanner_limits`) |
+| Field | Default (proposal) | Scanner (`scan::scanner_limits`) |
 |---|---|---|
 | `memory_bytes` | 4 GiB | 2 GiB |
 | `cpus` | 2 | 2 |
