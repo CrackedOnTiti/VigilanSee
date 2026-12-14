@@ -144,7 +144,7 @@ A full map takes about 2 GB of RAM to parse (architecture page in PR #104), so t
 - **Stopping the `podman` client does not stop the container.** On a timeout or oversized output the launcher removes the container by name.
 - **The time limit includes start-up:** about 2 s for one container, more than 5 s when 12 start at once on a 2 GB Podman machine.
 - `busybox sh` exits with code 2 when it cannot fork, which is how the fork bomb test sees the process limit work.
-- Not tested yet: a host with SELinux enforcing (the mount may need relabelling), and the launcher running on Linux directly rather than through the Windows Podman machine. The CI job covers the second.
+- Not tested yet: a host with SELinux enforcing (the mount may need relabelling), and the launcher running on Linux directly rather than through the Windows Podman machine. The container tests are not run in CI, so both stay to check by hand.
 
 ## `vigilansee-sandbox::scan`
 

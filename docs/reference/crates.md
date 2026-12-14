@@ -31,12 +31,12 @@ All crates use Rust edition 2024.
 
 ## `vigilansee-parser`
 - `DemFile`: metadata for a demo in the bucket (name, size, last modified, e-tag).
-- `R2Client` wraps the bucket. `list_bucket` lists the files; `download_dem` and `download_all_dem` write them to `dem/`, relative to the current directory. `R2Client` is private to the crate (no `pub`), so nothing outside it can call it yet.
+- `R2Client` wraps the bucket. `list_bucket` lists the files; `download_dem` and `download_all_dem` write them to `dem/`, relative to the current directory. `R2Client` is public, but nothing in the workspace calls it yet.
 - Storage is Cloudflare R2, chosen over Backblaze B2 because R2 has no egress fees. The bucket is `VigilanSee-Dem`, region `auto`, reached through the account's R2 endpoint.
 - Bucket name and endpoint are hardcoded in `R2Client::new`. They would be better as configuration.
-- Client: `rust-s3` 0.37 with default features off and `tokio-rustls-tls`, so it needs no system OpenSSL.
+- Client: `rust-s3` 0.39 with default features off and `tokio-rustls-tls`, so it needs no system OpenSSL.
 - Credentials: `R2Client::new` loads a local `.env` (`dotenvy`), then calls `Credentials::default()` (`aws-creds` 0.39). That reads `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` from the environment, then falls back to an AWS profile file and instance metadata. It panics if none is found ([environment variables](environment-variables.md)).
-- Tests: three `tokio` tests. All need R2 credentials, and two call the bucket over the network. `test_download_all_dem` downloads every demo in the bucket into `dem/`. Run them only on purpose, with credentials set.
+- Tests: three `tokio` tests, all `#[ignore]` because they need R2 credentials; two call the bucket over the network. `test_download_all_dem` downloads every demo in the bucket into `dem/`. Run them only on purpose, with credentials set: `cargo test -p vigilansee-parser -- --ignored`.
 
 ## Tests in CI
-`ci.yml` runs `cargo test --all-features --locked` at the workspace root. Without `--workspace`, that tests only the root package, which has no tests, so none of the member crates' tests run in CI. Adding `--workspace` would run the parser tests, which fail without R2 credentials and download the whole bucket: they need `#[ignore]` or a credentials check first.
+`ci.yml` runs Clippy, the build and the tests with `--workspace`, so every crate is checked. Tests that need R2 credentials or Podman are `#[ignore]` and skipped there; see [CI workflows](ci-workflows.md).
