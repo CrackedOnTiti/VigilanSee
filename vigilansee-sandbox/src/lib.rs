@@ -324,19 +324,21 @@ impl Sandbox {
                     }
                 };
             }
-            if started.elapsed() >= self.limits.timeout {
+            let finished = status.filter(|_| {
+                reader.is_finished()
+                    && diagnostics
+                        .as_ref()
+                        .is_none_or(|reader| reader.is_finished())
+            });
+            let remaining = self.limits.timeout.saturating_sub(started.elapsed());
+            if remaining.is_zero() {
                 self.stop(child, &name);
                 return Err(SandboxError::Rejected(Failure::TimedOut));
             }
-            if let Some(status) = status
-                && reader.is_finished()
-                && diagnostics
-                    .as_ref()
-                    .is_none_or(|reader| reader.is_finished())
-            {
+            if let Some(status) = finished {
                 break status;
             }
-            thread::sleep(POLL_INTERVAL);
+            thread::sleep(poll_delay(remaining));
         };
 
         let output = finish_reader(reader)?;
@@ -374,6 +376,13 @@ impl Sandbox {
             reap_before(cleanup, deadline);
         }
     }
+}
+
+// Leave time to observe completion before the deadline. A late poll cannot
+// tell whether the client and both readers actually finished in time.
+fn poll_delay(remaining: Duration) -> Duration {
+    let half = (remaining / 2).clamp(Duration::from_millis(1), POLL_INTERVAL);
+    remaining.min(half)
 }
 
 fn reap_before(mut child: Child, deadline: Instant) {
@@ -603,6 +612,23 @@ mod tests {
                 "{code:?}"
             );
         }
+    }
+
+    #[test]
+    fn polls_again_before_the_deadline() {
+        // Simulate the clock so scheduler delays cannot affect this test.
+        let timeout = Duration::from_millis(117);
+        let finished = Duration::from_millis(106);
+        let mut elapsed = Duration::ZERO;
+        while elapsed < finished {
+            let delay = poll_delay(timeout - elapsed);
+            assert!(!delay.is_zero() && delay <= POLL_INTERVAL);
+            elapsed += delay;
+        }
+        assert!(elapsed < timeout);
+        assert_eq!(poll_delay(Duration::from_secs(1)), POLL_INTERVAL);
+        let last = Duration::from_micros(300);
+        assert_eq!(poll_delay(last), last);
     }
 
     #[cfg(unix)]

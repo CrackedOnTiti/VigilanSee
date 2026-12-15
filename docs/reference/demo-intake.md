@@ -120,7 +120,7 @@ The launcher runs on the host and calls the `podman` command line. No container 
 | `--mount=type=bind,...,dst=/input/demo,ro=true` | the demo is the only mount, read-only. Paths with a comma are refused, since they would add mount options | T4 |
 | default seccomp profile | kept: not overridden | T2 |
 
-Standard input stays empty. The parser drops stderr. The scanner adds a 64 MiB memory-backed workspace at `/tmp` with execution, devices and setuid disabled. Scanner diagnostics are read with the same cap as stdout and checked in memory. The launcher waits for the client and output readers under the same processing deadline. On timeout or output overflow, it gives the client and container removal a shared cleanup budget of ten seconds. Podman's own container deadline remains the fallback if cleanup fails.
+Standard input stays empty. The parser drops stderr. The scanner adds a 64 MiB memory-backed workspace at `/tmp` with execution, devices and setuid disabled. Scanner diagnostics are read with the same cap as stdout and checked in memory. Before the deadline, the launcher must confirm that the client has exited and all output readers have finished. It polls more often near the deadline. A late wake-up can still cause a timeout. On timeout or output overflow, it gives the client and container removal a shared cleanup budget of ten seconds. Podman's own container deadline remains the fallback if cleanup fails.
 
 ### `Limits`
 
@@ -146,9 +146,12 @@ A full map takes about 2 GB of RAM to parse (architecture page in PR #104), so t
 | `Infected { signature }` | ClamAV matched a signature (name sanitised, at most 128 characters) |
 | `NotScanned` | Keep the file in quarantine and retry the scan. |
 
-### Found while testing (Podman 5.6.1, rootless, cgroup v2)
+### Found while testing (rootless Podman, cgroup v2)
 
-- The [Podman tests](../../vigilansee-sandbox/tests/podman.rs) check the CPU, memory and process limits inside the container. They also read a file published by intake with mode `0400` on Unix.
+The [Podman tests](../../vigilansee-sandbox/tests/podman.rs) check the CPU, memory and process limits inside the container. On Podman 4.9.3, BusyBox and ClamAV both read the same file published by intake with mode `0400`. This check still needs to run on 5.6.1.
+
+#### Earlier observations on Podman 5.6.1
+
 - **Podman's `--timeout` exits with 127**, the same code as "command not found". The launcher therefore keeps its own timer and uses Podman's only as a backup.
 - **Stopping the `podman` client does not stop the container.** On a timeout or oversized output the launcher removes the container by name.
 - **The time limit includes start-up:** about 2 s for one container, more than 5 s when 12 start at once on a 2 GB Podman machine.
