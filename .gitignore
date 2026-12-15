@@ -2,3 +2,5 @@
 dem/
 .env
 venv/
+/data/
+/tmp/

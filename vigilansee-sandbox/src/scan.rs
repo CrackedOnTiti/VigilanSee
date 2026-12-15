@@ -1,6 +1,6 @@
 //! Malware scan with ClamAV, in the same throwaway container as the parser.
 //!
-//! ADR 0004, point 4, and threat model T10. `clamscan` runs once per demo with the same
+//! Threat model T10. `clamscan` runs once per demo with the same
 //! restrictions as the parser (no network, read-only, `nobody`, limits). Its signatures come
 //! from the image, so pinning the image by digest also pins the signatures: refreshing them
 //! means moving to a newer digest, on purpose.
@@ -35,7 +35,7 @@ pub struct ScanOptions {
 }
 
 impl Default for ScanOptions {
-    /// 600 MB, above the 500 MB intake limit proposed in ADR 0004. No age check by default,
+    /// 600 MB, above the proposed 500 MB intake limit. No age check by default,
     /// because the image is pinned: see [`ScanOptions::max_database_age_days`].
     fn default() -> Self {
         ScanOptions {

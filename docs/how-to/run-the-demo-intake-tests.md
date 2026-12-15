@@ -1,7 +1,7 @@
 ---
 title: Run the demo intake tests
 status: current
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-14
 ---
 
 # Run the demo intake tests
@@ -54,10 +54,10 @@ Stop the machine when you are done, it holds memory: `podman machine stop podman
 | `container_is_locked_down` fails on the limits | the host cannot apply memory or process limits to rootless containers (cgroup v1, or controllers not delegated) | do not run demos on that host: the limits are part of the security design |
 | A test names a leftover container | a run was stopped halfway | remove it: `podman rm -f <name>`. All sandbox containers start with `vigilansee-sandbox-` |
 
-`eicar_test_file_is_detected` does not run on Windows: Windows Defender removes the test file before ClamAV can see it. It runs in CI.
+`eicar_test_file_is_detected` does not run on Windows: Windows Defender removes the test file before ClamAV can see it. Run it on a Linux machine to check malware detection end to end.
 
-## 4. In CI
-The `containers` job in `ci.yml` runs `cargo test -p vigilansee-sandbox --locked -- --ignored` on `ubuntu-latest`, which ships Podman. It is not a required check. See [CI workflows](../reference/ci-workflows.md).
+## 4. Not in CI
+CI runs the tests of section 1 only. The container tests stay `#[ignore]`: they need Podman and download about 250 MB of images. Run them by hand whenever you change `vigilansee-sandbox`, and say in the pull request that you did. See [CI workflows](../reference/ci-workflows.md).
 
 ## Update a pinned image
 Images are pinned by digest so that nothing changes without a commit. To move to a newer version:

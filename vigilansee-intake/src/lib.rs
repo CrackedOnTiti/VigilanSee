@@ -1,5 +1,6 @@
 //! Intake: moves one untrusted file from `incoming/` into quarantine.
 //!
+//! First step of the secure demo intake (`docs/reference/demo-intake.md`).
 //! It claims each submission with a rename, then validates and publishes a separate
 //! read-only copy under its SHA-256. Refusals go to a private rejected directory.
 //!
@@ -48,7 +49,7 @@ pub enum Reason {
     NotCs2Demo,
     /// A Source 1 demo (`HL2DEMO`), not supported in v1.
     Source1Demo,
-    /// A compressed archive. v1 accepts uncompressed demos only.
+    /// A compressed archive. v1 accepts uncompressed demos only (threat model T3).
     Compressed(&'static str),
     /// The source changed (size, date or identity) while it was being copied.
     ChangedDuringCopy,

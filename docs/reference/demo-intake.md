@@ -1,12 +1,12 @@
 ---
 title: Demo intake
 status: draft
-last_reviewed: 2026-12-13
+last_reviewed: 2026-12-15
 ---
 
 # Demo intake
 
-> Draft, written while issue #88 is in progress. See the [threat model](../explanation/threat-model-demo-intake.md), [draft ADR 0008](../explanation/decisions/0008-secure-demo-intake-other.md) and [test guide](../how-to/run-the-demo-intake-tests.md).
+> Draft, written while issue #88 is in progress. Describes what is **built**; the reasons and the team's open questions are in the [threat model](../explanation/threat-model-demo-intake.md), and the decision is ADR 0008 in the [decision record](../explanation/decisions/README.md). Update this page in the same PR as any change to `vigilansee-intake` or `vigilansee-sandbox`. To run the tests: [Run the demo intake tests](../how-to/run-the-demo-intake-tests.md).
 
 The intake starts at `incoming/`. The service still needs to call these steps. The first scheduler implementation is under review in PR #124.
 
@@ -14,7 +14,7 @@ The intake starts at `incoming/`. The service still needs to call these steps. T
 
 | Step | What | Where | Status |
 |---|---|---|---|
-| 0 | Threat model and ADR 0008 | `docs/explanation/` | Draft, waiting for team review |
+| 0 | Threat model; decision record ADR 0008 | `docs/explanation/` | Threat model: draft, for team review. ADR 0008: written with the team (#121) |
 | 1 | CI checks and tests every crate | PR #108 | Merged into `dev` |
 | 2 | Claim the file, validate it and publish it to quarantine | `vigilansee-intake` | Built |
 | 3 | One throwaway container per demo | `vigilansee-sandbox` | Built |
@@ -120,7 +120,7 @@ The environment is not passed in, standard input is empty, and standard error is
 
 ### `Limits`
 
-| Field | Default (`Limits::default`) | Scanner (`scan::scanner_limits`) |
+| Field | Default (proposal) | Scanner (`scan::scanner_limits`) |
 |---|---|---|
 | `memory_bytes` | 4 GiB | 2 GiB |
 | `cpus` | 2 | 2 |
@@ -149,7 +149,7 @@ A full map takes about 2 GB of RAM to parse (architecture page in PR #104), so t
 - **Stopping the `podman` client does not stop the container.** On a timeout or oversized output the launcher removes the container by name.
 - **The time limit includes start-up:** about 2 s for one container, more than 5 s when 12 start at once on a 2 GB Podman machine.
 - `busybox sh` exits with code 2 when it cannot fork, which is how the fork bomb test sees the process limit work.
-- Not tested yet: a host with SELinux enforcing (the mount may need relabelling), and the launcher running on Linux directly rather than through the Windows Podman machine. The CI job covers the second.
+- Not tested yet: a host with SELinux enforcing (the mount may need relabelling), and the launcher running on Linux directly rather than through the Windows Podman machine. The container tests are not run in CI, so both stay to check by hand.
 
 ## `vigilansee-sandbox::scan`
 
