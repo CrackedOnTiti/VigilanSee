@@ -58,7 +58,7 @@ Stop the machine when you are done, it holds memory: `podman machine stop podman
 | `could not pull ...` | no network, or the digest no longer exists on the registry | check the connection; see [update a pinned image](#update-a-pinned-image) |
 | `TimedOut` on tests that should pass | container start-up is counted in the time limit, and many containers starting at once on a small machine are slow | close other heavy programs and use `--test-threads=1` |
 | `Killed` in ClamAV tests | the Podman machine has less than about 2 GB free | stop other containers, or give the machine more memory (`podman machine set --memory`) |
-| ClamAV tests report `NotScanned` for a clean file | `max_database_age_days` set below the image's age | the pinned signatures are old: update the image |
+| ClamAV returns `NotScanned` for a clean file | the scanner cannot read the file, reports an error or fails a configured age check | run `reads_the_owner_only_copy_published_by_intake` first. Check the scanner diagnostics and any age limit. The default has no age limit. |
 | `container_is_locked_down` fails on the limits | the host cannot apply CPU, memory or process limits to rootless containers (cgroup v1, or controllers not delegated) | use a host that can apply all three limits to run demos |
 | A test names a leftover container | the run was interrupted or cleanup did not finish | remove it with `podman rm -f <name>`. All sandbox containers start with `vigilansee-sandbox-` |
 

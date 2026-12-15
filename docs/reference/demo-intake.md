@@ -6,7 +6,7 @@ last_reviewed: 2026-12-15
 
 # Demo intake
 
-> Draft, written while issue #88 is in progress. Describes what is **built**; the reasons and the team's open questions are in the [threat model](../explanation/threat-model-demo-intake.md), and the decision is ADR 0008 in the [decision record](../explanation/decisions/README.md). Update this page in the same PR as any change to `vigilansee-intake` or `vigilansee-sandbox`. To run the tests: [Run the demo intake tests](../how-to/run-the-demo-intake-tests.md).
+> This draft covers the parts of #88 that are in place. See the [threat model](../explanation/threat-model-demo-intake.md) for the risks. The team is preparing ADR 0008 in [#121](https://github.com/CrackedOnTiti/VigilanSee/issues/121). See the [decision record](../explanation/decisions/README.md) for published decisions. Update this page when you change intake or the sandbox. See [Run the demo intake tests](../how-to/run-the-demo-intake-tests.md).
 
 The intake starts at `incoming/`. The service still needs to call these steps. The first scheduler implementation is under review in PR #124.
 
@@ -14,7 +14,7 @@ The intake starts at `incoming/`. The service still needs to call these steps. T
 
 | Step | What | Where | Status |
 |---|---|---|---|
-| 0 | Threat model; decision record ADR 0008 | `docs/explanation/` | Threat model: draft, for team review. ADR 0008: written with the team (#121) |
+| 0 | Threat model; decision record ADR 0008 | `docs/explanation/` | The team is reviewing the threat model and preparing ADR 0008 (#121). |
 | 1 | CI checks and tests every crate | PR #108 | Merged into `dev` |
 | 2 | Claim the file, validate it and publish it to quarantine | `vigilansee-intake` | Built |
 | 3 | One throwaway container per demo | `vigilansee-sandbox` | Built |
@@ -132,7 +132,7 @@ Standard input stays empty. The parser drops stderr. The scanner adds a 64 MiB m
 
 A full map takes about 2 GB of RAM to parse (architecture page in PR #104), so the 4 GiB default leaves room. To tune on real demos.
 
-### `Failure` (reasons to reject the demo)
+### `Failure` (why processing stopped)
 
 | `Failure` | When |
 |---|---|
@@ -142,7 +142,7 @@ A full map takes about 2 GB of RAM to parse (architecture page in PR #104), so t
 | `TimedOut` | the launcher deadline expired and cleanup was requested |
 | `OutputTooLarge { limit }` | more than `max_output` bytes; the launcher requests container removal |
 | `Infected { signature }` | ClamAV matched a signature (name sanitised, at most 128 characters) |
-| `NotScanned` | ClamAV could not vouch for the file |
+| `NotScanned` | Keep the file in quarantine and retry the scan. |
 
 ### Found while testing (Podman 5.6.1, rootless, cgroup v2)
 
@@ -150,7 +150,7 @@ A full map takes about 2 GB of RAM to parse (architecture page in PR #104), so t
 - **Podman's `--timeout` exits with 127**, the same code as "command not found". The launcher therefore keeps its own timer and uses Podman's only as a backup.
 - **Stopping the `podman` client does not stop the container.** On a timeout or oversized output the launcher removes the container by name.
 - **The time limit includes start-up:** about 2 s for one container, more than 5 s when 12 start at once on a 2 GB Podman machine.
-- `busybox sh` exits with code 2 when it cannot fork, which is how the fork bomb test sees the process limit work.
+- `busybox sh` exits with code 2 when it cannot fork, which is how the process limit test checks that the limit holds.
 - Run the container tests by hand. CI skips them. A host with SELinux enforcing still needs testing and may require mount relabelling.
 
 ## `vigilansee-sandbox::scan`
@@ -206,12 +206,13 @@ The parser image does not exist yet (step 4). Updating a digest: [Run the demo i
 | Quota exceeded | needs submitters | Step 5 |
 | `../../x.dem`, symlink, special file | `rejects_names_that_are_not_a_single_plain_name`, `rejects_a_symlink_even_to_a_valid_demo`, `rejects_a_fifo_without_blocking`, `rejects_a_device`, `rejects_a_hard_linked_file`, `rejects_a_directory` | Done (link, pipe and device tests run on Linux only) |
 | File changing during copy | code checks it; no test can force the timing | Not tested |
-| Fake parser: crash, hang, memory, fork, network | `crash_is_rejected_with_its_code`, `segfault_is_rejected`, `hang_times_out_and_the_container_is_removed`, `memory_limit_kills_the_parser`, `process_limit_stops_a_fork_bomb`, `no_network`, `container_is_locked_down`, `demo_is_readable_but_nothing_is_writable` | Done |
+| Fake parser: crash, hang, memory, fork, network | `crash_is_rejected_with_its_code`, `segfault_is_rejected`, `hang_times_out_and_the_container_is_removed`, `memory_limit_kills_the_parser`, `process_limit_refuses_excess_children`, `no_network`, `container_is_locked_down`, `demo_is_readable_but_nothing_is_writable` | Done |
 | Fake parser: huge output | `endless_output_is_cut_off_and_the_container_is_removed`, `output_at_the_limit_is_accepted` | Done |
 | Fake parser: invalid output | needs the output format | Step 4 |
 | File above the scanner limit | `file_above_the_scanner_limit_is_not_scanned` | Done |
+| Inconclusive scan | `ambiguous_detections_are_not_terminal` | Done |
 | Malware detected | `eicar_test_file_is_detected` (not on Windows), `infected_file_gives_the_signature` | Done |
-| Exact duplicate | `exact_duplicate_is_reported_once` | Done |
+| Exact duplicate and retry after a failed sync | `exact_duplicate_is_reported_once`, `recovery_keeps_the_claim_until_quarantine_can_be_synced` | Done on Unix |
 | Near duplicate | needs the parsed match | Step 4 |
 | Known Steam ID and name absent from logs | `errors_do_not_contain_the_file_name`, `returns_standard_output_and_discards_standard_error` | Partly; database and dataset: steps 5-6 |
 | Purge of a demo and of a tester | | Step 5 |
