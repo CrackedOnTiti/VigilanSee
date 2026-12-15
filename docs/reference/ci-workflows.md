@@ -1,7 +1,7 @@
 ---
 title: CI workflows
 status: current
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-14
 ---
 
 # CI workflows
@@ -19,14 +19,15 @@ A new push to the same branch cancels the previous run (`concurrency` group per 
 | Step   | Command                                                              | Fails when                                   |
 |--------|----------------------------------------------------------------------|----------------------------------------------|
 | Format | `cargo fmt --all -- --check`                                         | code is not rustfmt-clean                    |
-| Clippy | `cargo clippy --all-targets --all-features --locked -- -D warnings`  | any lint warning                             |
-| Build  | `cargo build --all-targets --locked`                                 | compile error, or `Cargo.lock` out of sync   |
-| Test   | `cargo test --all-features --locked`                                 | any test fails                               |
+| Clippy | `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` | any lint warning                             |
+| Build  | `cargo build --workspace --all-targets --locked`                     | compile error, or `Cargo.lock` out of sync   |
+| Test   | `cargo test --workspace --all-features --locked`                     | any test fails                               |
 
 Notes:
 - Runs on `ubuntu-latest` with the stable toolchain and a cargo cache (`Swatinem/rust-cache`).
 - Steps run in order and stop at the first failure, so later steps may not have run yet.
-- Tests that need a database or external credentials are not set up in CI yet.
+- `--workspace` covers every crate. Without it, only the root `vigilansee` package is checked, because the root is both the workspace and a package.
+- Tests that need a database, external credentials or containers are marked `#[ignore]` and skipped here: the R2 tests of `vigilansee-parser`, and the Podman and ClamAV tests of `vigilansee-sandbox`. CI does not run them. The container tests are run by hand: [Run the demo intake tests](../how-to/run-the-demo-intake-tests.md).
 
 ## `docker.yml`: job `build (<name>)`
 
