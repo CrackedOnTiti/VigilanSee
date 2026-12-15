@@ -6,7 +6,7 @@ last_reviewed: 2026-12-15
 
 # Demo intake
 
-> Draft, written while issue #88 is in progress. Describes what is **built**; the reasons and the team's open questions are in the [threat model](../explanation/threat-model-demo-intake.md), and the decision is ADR 0008 in the [decision record](../explanation/decisions/README.md). Update this page in the same PR as any change to `vigilansee-intake` or `vigilansee-sandbox`. To run the tests: [Run the demo intake tests](../how-to/run-the-demo-intake-tests.md).
+> This draft covers the parts of #88 that are in place. See the [threat model](../explanation/threat-model-demo-intake.md) for the risks. The team is preparing ADR 0008 in [#121](https://github.com/CrackedOnTiti/VigilanSee/issues/121). See the [decision record](../explanation/decisions/README.md) for published decisions. Update this page when you change intake or the sandbox. See [Run the demo intake tests](../how-to/run-the-demo-intake-tests.md).
 
 The intake starts at `incoming/`. The service still needs to call these steps. The first scheduler implementation is under review in PR #124.
 
@@ -14,7 +14,7 @@ The intake starts at `incoming/`. The service still needs to call these steps. T
 
 | Step | What | Where | Status |
 |---|---|---|---|
-| 0 | Threat model; decision record ADR 0008 | `docs/explanation/` | Threat model: draft, for team review. ADR 0008: written with the team (#121) |
+| 0 | Threat model; decision record ADR 0008 | `docs/explanation/` | The team is reviewing the threat model and preparing ADR 0008 (#121). |
 | 1 | CI checks and tests every crate | PR #108 | Merged into `dev` |
 | 2 | Claim the file, validate it and publish it to quarantine | `vigilansee-intake` | Built |
 | 3 | One throwaway container per demo | `vigilansee-sandbox` | Built |
@@ -206,7 +206,7 @@ The parser image does not exist yet (step 4). Updating a digest: [Run the demo i
 | Fake parser: invalid output | needs the output format | Step 4 |
 | File above the scanner limit | `file_above_the_scanner_limit_is_not_scanned` | Done |
 | Malware detected | `eicar_test_file_is_detected` (not on Windows), `infected_file_gives_the_signature` | Done |
-| Exact duplicate | `exact_duplicate_is_reported_once` | Done |
+| Exact duplicate and retry after a failed sync | `exact_duplicate_is_reported_once`, `recovery_keeps_the_claim_until_quarantine_can_be_synced` | Done on Unix |
 | Near duplicate | needs the parsed match | Step 4 |
 | Known Steam ID and name absent from logs | `errors_do_not_contain_the_file_name`, `returns_standard_output_and_discards_standard_error` | Partly; database and dataset: steps 5-6 |
 | Purge of a demo and of a tester | | Step 5 |
