@@ -2,7 +2,7 @@
 
 # VigilanSee - Behavioral Intelligence Layer
 
-<img src="documents/assets/vigilanSee_logo.png" alt="VigilanSee Logo" width="150"/>
+<img src="docs/assets/vigilanSee_logo.png" alt="VigilanSee Logo" width="150"/>
 
 **No bloat. No client. No compromise — security the way it should be.**
 

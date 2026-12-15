@@ -1,5 +1,6 @@
 //! Intake: moves one untrusted file from `incoming/` into quarantine.
 //!
+//! First step of the secure demo intake (`docs/reference/demo-intake.md`).
 //! It claims each submission with a rename, then validates and publishes a separate
 //! read-only copy under its SHA-256. Refusals go to a private rejected directory.
 //!
@@ -48,7 +49,7 @@ pub enum Reason {
     NotCs2Demo,
     /// A Source 1 demo (`HL2DEMO`), not supported in v1.
     Source1Demo,
-    /// A compressed archive. v1 accepts uncompressed demos only.
+    /// A compressed archive. v1 accepts uncompressed demos only (threat model T3).
     Compressed(&'static str),
     /// The source changed (size, date or identity) while it was being copied.
     ChangedDuringCopy,
@@ -321,6 +322,10 @@ impl Intake {
         match partial.persist_noclobber(&path) {
             Ok(_) => {}
             Err(err) if err.error.kind() == io::ErrorKind::AlreadyExists => {
+                // A previous claim may have published the name but failed to sync it.
+                // Remove our temporary copy before syncing the directory.
+                drop(err.file);
+                sync_directory(&self.quarantine)?;
                 return reject(Reason::Duplicate { sha256 });
             }
             Err(err) => return Err(IntakeError::Io(err.error)),
@@ -801,6 +806,42 @@ mod tests {
         use std::ffi::CString;
         use std::os::unix::ffi::OsStrExt;
         use std::os::unix::fs::{PermissionsExt, symlink};
+
+        #[test]
+        fn recovery_keeps_the_claim_until_quarantine_can_be_synced() {
+            let dirs = setup();
+            let bytes = demo(13);
+            dirs.put("submitted.dem", &bytes);
+            // Permit publication but prevent opening the directory for fsync.
+            let original = dirs.quarantine.metadata().unwrap().permissions();
+            fs::set_permissions(&dirs.quarantine, fs::Permissions::from_mode(0o300)).unwrap();
+            let Err(probe) = File::open(&dirs.quarantine) else {
+                fs::set_permissions(&dirs.quarantine, original).unwrap();
+                eprintln!("skipping permission test: this user can still open the directory");
+                return;
+            };
+            let hash = to_hex(&Sha256::digest(&bytes));
+            let first = dirs.admit("submitted.dem");
+            let published = fs::read(dirs.quarantine.join(&hash));
+            let retry = dirs.intake.recover_pending();
+            fs::set_permissions(&dirs.quarantine, original).unwrap();
+
+            let denied = io::ErrorKind::PermissionDenied;
+            assert_eq!(probe.kind(), denied);
+            assert_eq!(published.unwrap(), bytes);
+            assert!(matches!(first, Err(IntakeError::Io(err)) if err.kind() == denied));
+            assert!(matches!(
+                retry.unwrap().as_slice(),
+                [Err(IntakeError::Io(err))] if err.kind() == denied
+            ));
+            let mut restored = dirs.intake.recover_pending().unwrap();
+            assert_eq!(restored.len(), 1);
+            assert_eq!(
+                reason(restored.pop().unwrap()),
+                Reason::Duplicate { sha256: hash }
+            );
+            assert!(dirs.intake.recover_pending().unwrap().is_empty());
+        }
 
         #[test]
         fn rejects_a_symlink_even_to_a_valid_demo() {

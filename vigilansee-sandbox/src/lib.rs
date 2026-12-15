@@ -84,7 +84,7 @@ pub enum Failure {
         signature: String,
     },
     /// The scanner could not vouch for the file: over its size limits, outdated signatures,
-    /// or an unexpected answer.
+    /// or an unexpected answer. Keep the demo in quarantine for a retry.
     NotScanned,
 }
 

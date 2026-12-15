@@ -1,12 +1,12 @@
 ---
 title: Demo intake
 status: draft
-last_reviewed: 2026-12-13
+last_reviewed: 2026-12-15
 ---
 
 # Demo intake
 
-> Draft, written while issue #88 is in progress. See the [threat model](../explanation/threat-model-demo-intake.md), [draft ADR 0008](../explanation/decisions/0008-secure-demo-intake-other.md) and [test guide](../how-to/run-the-demo-intake-tests.md).
+> Draft, written while issue #88 is in progress. Describes what is **built**; the reasons and the team's open questions are in the [threat model](../explanation/threat-model-demo-intake.md), and the decision is ADR 0008 in the [decision record](../explanation/decisions/README.md). Update this page in the same PR as any change to `vigilansee-intake` or `vigilansee-sandbox`. To run the tests: [Run the demo intake tests](../how-to/run-the-demo-intake-tests.md).
 
 The intake starts at `incoming/`. The service still needs to call these steps. The first scheduler implementation is under review in PR #124.
 
@@ -14,7 +14,7 @@ The intake starts at `incoming/`. The service still needs to call these steps. T
 
 | Step | What | Where | Status |
 |---|---|---|---|
-| 0 | Threat model and ADR 0008 | `docs/explanation/` | Draft, waiting for team review |
+| 0 | Threat model; decision record ADR 0008 | `docs/explanation/` | Threat model: draft, for team review. ADR 0008: written with the team (#121) |
 | 1 | CI checks and tests every crate | PR #108 | Merged into `dev` |
 | 2 | Claim the file, validate it and publish it to quarantine | `vigilansee-intake` | Built |
 | 3 | One throwaway container per demo | `vigilansee-sandbox` | Built |
@@ -33,7 +33,8 @@ flowchart LR
     scanned -- yes --> parse["Sandbox::run<br/>parser, step 4"]
     parse -- "stdout, untrusted" --> next["checks, pseudonymisation,<br/>database (steps 4-5)"]
     incoming -. "Rejected(reason)" .-> rejected["rejected/<claim>/"]
-    scanned -. "Infected / NotScanned" .-> later["scan or parse refusal (caller)"]
+    scanned -. "NotScanned" .-> retry["keep in quarantine for retry"]
+    scanned -. "Infected" .-> later["scan or parse refusal (caller)"]
     parse -. "Rejected(failure)" .-> later
 ```
 
@@ -77,6 +78,8 @@ Checks, in order:
 | `Duplicate { sha256 }` | the same bytes are already in quarantine |
 
 Publish complete uploads by renaming them from a hidden temporary name. `incoming/` and `rejected/` must be on the same filesystem. All three directories must be disjoint. Only the intake service should have write access to `quarantine/` and `rejected/`.
+
+On Unix, [intake](../../vigilansee-intake/src/lib.rs) syncs the quarantine directory even when the hash already exists. If the sync fails, the claim stays in `.pending/`. A retry reports a duplicate only after the sync succeeds.
 
 When intake refuses a claimed file, it publishes `input` and `reason.txt` together under `rejected/<claim>/`. On startup, `recover_pending()` can retry claims that remain in `.pending/`. Run it before starting intake workers. Resuming work after publication to quarantine needs a separate record of which demos still need processing.
 
@@ -143,12 +146,12 @@ A full map takes about 2 GB of RAM to parse (architecture page in PR #104), so t
 
 ### Found while testing (Podman 5.6.1, rootless, cgroup v2)
 
-- All the options above work and are enforced; the tests check each from inside the container.
+- The [Podman tests](../../vigilansee-sandbox/tests/podman.rs) check the CPU, memory and process limits inside the container. They also read a file published by intake with mode `0400` on Unix.
 - **Podman's `--timeout` exits with 127**, the same code as "command not found". The launcher therefore keeps its own timer and uses Podman's only as a backup.
 - **Stopping the `podman` client does not stop the container.** On a timeout or oversized output the launcher removes the container by name.
 - **The time limit includes start-up:** about 2 s for one container, more than 5 s when 12 start at once on a 2 GB Podman machine.
 - `busybox sh` exits with code 2 when it cannot fork, which is how the fork bomb test sees the process limit work.
-- Not tested yet: a host with SELinux enforcing (the mount may need relabelling), and the launcher running on Linux directly rather than through the Windows Podman machine. The CI job covers the second.
+- Run the container tests by hand. CI skips them. A host with SELinux enforcing still needs testing and may require mount relabelling.
 
 ## `vigilansee-sandbox::scan`
 

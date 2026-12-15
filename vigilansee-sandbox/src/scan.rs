@@ -5,7 +5,7 @@
 //! from the image, so pinning the image by digest also pins the signatures: refreshing them
 //! means moving to a newer digest, on purpose.
 //!
-//! "Not scanned" is a rejection. ClamAV skips files above `--max-filesize` and reports them
+//! On `NotScanned`, keep the demo in quarantine for a retry. ClamAV skips files above `--max-filesize` and reports them
 //! as clean unless `--alert-exceeds-max` is on; this module always turns it on.
 //!
 //! `clamscan` exit codes, checked on ClamAV 1.5.5:
