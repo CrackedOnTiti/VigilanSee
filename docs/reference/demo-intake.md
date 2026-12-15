@@ -79,7 +79,9 @@ Checks, in order:
 
 Publish complete uploads by renaming them from a hidden temporary name. `incoming/` and `rejected/` must be on the same filesystem. All three directories must be disjoint. Only the intake service should have write access to `quarantine/` and `rejected/`.
 
-On Unix, [intake](../../vigilansee-intake/src/lib.rs) syncs the quarantine directory even when the hash already exists. If the sync fails, the claim stays in `.pending/`. A retry reports a duplicate only after the sync succeeds.
+On Unix, [intake](../../vigilansee-intake/src/lib.rs) syncs the claim directory and `incoming/` before processing the claimed file. Recovery repeats both syncs. If either fails, the claim stays in `.pending/`.
+
+Intake also syncs the quarantine directory even when the hash already exists. If that sync fails, the claim stays in `.pending/`. A retry reports a duplicate only after the sync succeeds.
 
 When intake refuses a claimed file, it publishes `input` and `reason.txt` together under `rejected/<claim>/`. On startup, `recover_pending()` can retry claims that remain in `.pending/`. Run it before starting intake workers. Resuming work after publication to quarantine needs a separate record of which demos still need processing.
 
@@ -212,7 +214,8 @@ The parser image does not exist yet (step 4). Updating a digest: [Run the demo i
 | File above the scanner limit | `file_above_the_scanner_limit_is_not_scanned` | Done |
 | Inconclusive scan | `ambiguous_detections_are_not_terminal` | Done |
 | Malware detected | `eicar_test_file_is_detected` (not on Windows), `infected_file_gives_the_signature` | Done |
-| Exact duplicate and retry after a failed sync | `exact_duplicate_is_reported_once`, `recovery_keeps_the_claim_until_quarantine_can_be_synced` | Done on Unix |
+| Claim recovery after a failed incoming directory sync | `recovery_keeps_the_claim_until_incoming_can_be_synced` | Done on Unix (unprivileged) |
+| Exact duplicate and retry after a failed quarantine directory sync | `exact_duplicate_is_reported_once`, `recovery_keeps_the_claim_until_quarantine_can_be_synced` | Done on Unix |
 | Near duplicate | needs the parsed match | Step 4 |
 | Known Steam ID and name absent from logs | `errors_do_not_contain_the_file_name`, `returns_standard_output_and_discards_standard_error` | Partly; database and dataset: steps 5-6 |
 | Purge of a demo and of a tester | | Step 5 |

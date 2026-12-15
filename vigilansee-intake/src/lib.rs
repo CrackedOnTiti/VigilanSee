@@ -206,8 +206,6 @@ impl Intake {
         sync_directory(&self.pending)?;
         fs::rename(self.incoming.join(name), slot.path().join("input"))?;
         let slot = slot.keep();
-        sync_directory(&slot)?;
-        sync_directory(&self.incoming)?;
         self.finish_claim(&slot)
     }
 
@@ -250,6 +248,10 @@ impl Intake {
     }
 
     fn finish_claim(&self, slot: &Path) -> Result<Admitted, IntakeError> {
+        // Sync both sides of the rename before processing the claim, including on retry.
+        sync_directory(slot)?;
+        sync_directory(&self.incoming)?;
+
         let input = slot.join("input");
         match self.quarantine_copy(&input) {
             Ok(admitted) => {
@@ -806,6 +808,51 @@ mod tests {
         use std::ffi::CString;
         use std::os::unix::ffi::OsStrExt;
         use std::os::unix::fs::{PermissionsExt, symlink};
+
+        #[test]
+        fn recovery_keeps_the_claim_until_incoming_can_be_synced() {
+            let dirs = setup();
+            let bytes = demo(13);
+            dirs.put("submitted.dem", &bytes);
+
+            // Allow the rename but prevent opening incoming for fsync.
+            let original = dirs.incoming.metadata().unwrap().permissions();
+            fs::set_permissions(&dirs.incoming, fs::Permissions::from_mode(0o300)).unwrap();
+            let Err(probe) = File::open(&dirs.incoming) else {
+                fs::set_permissions(&dirs.incoming, original).unwrap();
+                eprintln!("skipping permission test: this user can still open the directory");
+                return;
+            };
+            let first = dirs.admit("submitted.dem");
+            let retry = dirs.intake.recover_pending();
+            fs::set_permissions(&dirs.incoming, original).unwrap();
+
+            let denied = io::ErrorKind::PermissionDenied;
+            assert_eq!(probe.kind(), denied);
+            assert!(matches!(first, Err(IntakeError::Io(err)) if err.kind() == denied));
+            let retry = retry.unwrap();
+            assert!(
+                matches!(retry.as_slice(), [Err(IntakeError::Io(err))] if err.kind() == denied),
+                "expected pending recovery to report PermissionDenied, got {retry:?}"
+            );
+            assert!(!dirs.incoming.join("submitted.dem").exists());
+            assert!(dirs.quarantine_names().is_empty());
+            let pending = fs::read_dir(&dirs.intake.pending)
+                .unwrap()
+                .collect::<io::Result<Vec<_>>>()
+                .unwrap();
+            assert_eq!(pending.len(), 1);
+            assert_eq!(fs::read(pending[0].path().join("input")).unwrap(), bytes);
+
+            let restored = dirs.intake.recover_pending().unwrap();
+            let [Ok(admitted)] = restored.as_slice() else {
+                panic!("expected one successful recovery, got {restored:?}");
+            };
+            assert_eq!(fs::read(&admitted.path).unwrap(), bytes);
+            assert_eq!(dirs.quarantine_names(), vec![admitted.sha256.clone()]);
+            assert!(!pending[0].path().exists());
+            assert!(dirs.intake.recover_pending().unwrap().is_empty());
+        }
 
         #[test]
         fn recovery_keeps_the_claim_until_quarantine_can_be_synced() {
