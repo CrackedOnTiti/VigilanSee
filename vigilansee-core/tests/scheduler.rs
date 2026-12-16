@@ -1,0 +1,354 @@
+//! Scheduler tests with fake stages: no network, no container, no real demo.
+//!
+//! A test demo is a small file whose content is its demo id. The fake admission follows the
+//! `Admit` contract: it moves the file out of `incoming/`, to `quarantine/<id>` if admitted,
+//! to `rejected/<name>` with a `<name>.reason` file if not.
+
+use std::ffi::OsStr;
+use std::io;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::time::{Duration, Instant};
+
+use tokio::sync::oneshot;
+use tracing_subscriber::fmt::MakeWriter;
+use vigilansee_core::scheduler::{
+    Admit, Admitted, Config, DemoId, Failure, Parse, Parsed, Resources, Scheduler, Score, Store,
+};
+
+const GIB: u64 = 1024 * 1024 * 1024;
+const SCAN: Duration = Duration::from_millis(10);
+const TIMEOUT: Duration = Duration::from_secs(10);
+
+/// A directory under the system temp dir with `incoming/`, `quarantine/` and `rejected/`,
+/// removed on drop.
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(test: &str) -> Self {
+        let path =
+            std::env::temp_dir().join(format!("vigilansee-core-{}-{}", std::process::id(), test));
+        let _ = std::fs::remove_dir_all(&path);
+        for sub in ["incoming", "quarantine", "rejected"] {
+            std::fs::create_dir_all(path.join(sub)).unwrap();
+        }
+        TempDir(path)
+    }
+
+    /// Writes the file next to `incoming/`, then renames it in, so a scan never sees it half
+    /// written.
+    fn drop_demo(&self, file: &str, id: &str) {
+        let staging = self.0.join(file);
+        std::fs::write(&staging, id).unwrap();
+        std::fs::rename(&staging, self.0.join("incoming").join(file)).unwrap();
+    }
+
+    fn list(&self, sub: &str) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(self.0.join(sub))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// What the fake stages saw.
+#[derive(Default)]
+struct Shared {
+    /// Holds `incoming/`, `quarantine/` and `rejected/`.
+    root: PathBuf,
+    parse_delay: Duration,
+    active_parses: AtomicUsize,
+    max_active_parses: AtomicUsize,
+    parse_calls: Mutex<Vec<String>>,
+    scored: Mutex<Vec<String>>,
+    /// Scoring sends each demo id here when it starts.
+    score_started_tx: Mutex<Option<mpsc::Sender<String>>>,
+    /// The parse of demo "b" waits here for scoring of demo "a" to start.
+    score_started_rx: Mutex<Option<mpsc::Receiver<String>>>,
+    a_scored_while_b_parsed: AtomicBool,
+}
+
+/// One fake for all four stages.
+#[derive(Clone)]
+struct Fake(Arc<Shared>);
+
+impl Admit for Fake {
+    fn admit(&self, name: &OsStr) -> Result<Admitted, Failure> {
+        let root = &self.0.root;
+        let source = root.join("incoming").join(name);
+        let id = std::fs::read_to_string(&source).map_err(|err| Failure(err.to_string()))?;
+        if id == "reject" {
+            let reason = "not a demo";
+            let rejected = root.join("rejected");
+            std::fs::rename(&source, rejected.join(name)).unwrap();
+            let mut reason_file = name.to_os_string();
+            reason_file.push(".reason");
+            std::fs::write(rejected.join(reason_file), reason).unwrap();
+            return Err(Failure(reason.into()));
+        }
+        let path = root.join("quarantine").join(&id);
+        std::fs::rename(&source, &path).unwrap();
+        Ok(Admitted {
+            id: DemoId(id),
+            path,
+        })
+    }
+}
+
+impl Parse for Fake {
+    fn parse(&self, demo: &Admitted) -> Result<Vec<u8>, Failure> {
+        let s = &self.0;
+        s.parse_calls.lock().unwrap().push(demo.id.0.clone());
+        let active = s.active_parses.fetch_add(1, Ordering::SeqCst) + 1;
+        s.max_active_parses.fetch_max(active, Ordering::SeqCst);
+
+        if demo.id.0 == "b"
+            && let Some(rx) = s.score_started_rx.lock().unwrap().as_ref()
+            && rx.recv_timeout(Duration::from_secs(5)).as_deref() == Ok("a")
+        {
+            s.a_scored_while_b_parsed.store(true, Ordering::SeqCst);
+        }
+        std::thread::sleep(s.parse_delay);
+
+        s.active_parses.fetch_sub(1, Ordering::SeqCst);
+        if demo.id.0 == "broken" {
+            return Err(Failure("corrupt header".into()));
+        }
+        Ok(demo.id.0.clone().into_bytes())
+    }
+}
+
+impl Store for Fake {
+    async fn store(&self, _parsed: Parsed) -> Result<(), Failure> {
+        Ok(())
+    }
+}
+
+impl Score for Fake {
+    async fn score(&self, id: &DemoId) -> Result<(), Failure> {
+        if let Some(tx) = self.0.score_started_tx.lock().unwrap().as_ref() {
+            let _ = tx.send(id.0.clone());
+        }
+        self.0.scored.lock().unwrap().push(id.0.clone());
+        Ok(())
+    }
+}
+
+fn scheduler(fake: &Fake, pool: u64) -> Scheduler<Fake, Fake, Fake, Fake> {
+    let config = Config {
+        incoming: fake.0.root.join("incoming"),
+        scan_interval: SCAN,
+        memory_per_job: GIB,
+        cpus_per_job: 1,
+    };
+    let resources = Resources {
+        free_memory: pool * GIB,
+        cores: 64,
+    };
+    let scheduler = Scheduler::new(
+        config,
+        resources,
+        fake.clone(),
+        fake.clone(),
+        fake.clone(),
+        fake.clone(),
+    )
+    .unwrap();
+    assert_eq!(scheduler.pool_size(), pool as usize);
+    scheduler
+}
+
+/// Runs the scheduler until `done` holds, then for a few more scans, then shuts it down.
+async fn run_until(
+    scheduler: Scheduler<Fake, Fake, Fake, Fake>,
+    shared: &Shared,
+    done: impl Fn(&Shared) -> bool,
+) {
+    let (stop_tx, stop_rx) = oneshot::channel::<()>();
+    let task = tokio::spawn(scheduler.run(async {
+        let _ = stop_rx.await;
+    }));
+    wait_for(shared, done).await;
+    tokio::time::sleep(SCAN * 5).await;
+    stop_tx.send(()).unwrap();
+    task.await.unwrap();
+}
+
+async fn wait_for(shared: &Shared, done: impl Fn(&Shared) -> bool) {
+    let start = Instant::now();
+    while !done(shared) {
+        assert!(start.elapsed() < TIMEOUT, "timed out");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
+fn scored(shared: &Shared) -> Vec<String> {
+    let mut scored = shared.scored.lock().unwrap().clone();
+    scored.sort();
+    scored
+}
+
+fn parse_calls(shared: &Shared) -> Vec<String> {
+    let mut calls = shared.parse_calls.lock().unwrap().clone();
+    calls.sort();
+    calls
+}
+
+fn fake(dir: &TempDir, parse_delay: Duration) -> Fake {
+    logs();
+    Fake(Arc::new(Shared {
+        root: dir.0.clone(),
+        parse_delay,
+        ..Shared::default()
+    }))
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn never_more_than_n_parses_at_once() {
+    let dir = TempDir::new("pool");
+    for i in 0..8 {
+        dir.drop_demo(&format!("{i}.dem"), &format!("demo{i}"));
+    }
+    let fake = fake(&dir, Duration::from_millis(50));
+
+    run_until(scheduler(&fake, 2), &fake.0, |s| scored(s).len() == 8).await;
+
+    assert_eq!(fake.0.max_active_parses.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn every_file_is_processed_exactly_once() {
+    let dir = TempDir::new("once");
+    // Two files dropped together, before the first scan.
+    dir.drop_demo("a.dem", "a");
+    dir.drop_demo("b.dem", "b");
+    // Same content under another name: same demo id.
+    dir.drop_demo("a-copy.dem", "a");
+    let fake = fake(&dir, Duration::ZERO);
+    let shared = fake.0.clone();
+
+    let (stop_tx, stop_rx) = oneshot::channel::<()>();
+    let task = tokio::spawn(scheduler(&fake, 2).run(async {
+        let _ = stop_rx.await;
+    }));
+    wait_for(&shared, |s| scored(s) == ["a", "b"]).await;
+    // A new file dropped while the scheduler runs, and demo "a" dropped again on a later
+    // scan under another name.
+    dir.drop_demo("c.dem", "c");
+    dir.drop_demo("a-again.dem", "a");
+    wait_for(&shared, |s| scored(s).len() == 3).await;
+    tokio::time::sleep(SCAN * 10).await;
+    stop_tx.send(()).unwrap();
+    task.await.unwrap();
+
+    assert_eq!(parse_calls(&shared), ["a", "b", "c"]);
+    assert_eq!(scored(&shared), ["a", "b", "c"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn incoming_is_empty_after_a_scan() {
+    let dir = TempDir::new("consumed");
+    dir.drop_demo("1.dem", "a");
+    dir.drop_demo("2.dem", "reject");
+    dir.drop_demo("3.dem", "b");
+    let fake = fake(&dir, Duration::ZERO);
+
+    run_until(scheduler(&fake, 1), &fake.0, |s| scored(s).len() == 2).await;
+
+    assert!(dir.list("incoming").is_empty());
+    assert_eq!(dir.list("quarantine"), ["a", "b"]);
+    assert_eq!(dir.list("rejected"), ["2.dem", "2.dem.reason"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_parse_failure_is_logged_and_the_next_demo_runs() {
+    let dir = TempDir::new("failure");
+    dir.drop_demo("1.dem", "broken");
+    dir.drop_demo("2-failure-test.dem", "reject");
+    dir.drop_demo("3.dem", "good");
+    let fake = fake(&dir, Duration::ZERO);
+
+    run_until(scheduler(&fake, 1), &fake.0, |s| !scored(s).is_empty()).await;
+
+    assert_eq!(parse_calls(&fake.0), ["broken", "good"]);
+    assert_eq!(scored(&fake.0), ["good"]);
+    // The log holds the output of every test in this binary; these lines are only this test's.
+    let logs = logs().text();
+    assert!(
+        logs.contains("parse failed demo=broken reason=corrupt header"),
+        "{logs}"
+    );
+    assert!(
+        logs.contains(r#"rejected file="2-failure-test.dem" reason=not a demo"#),
+        "{logs}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn scoring_of_a_starts_before_parsing_of_b_finishes() {
+    let dir = TempDir::new("overlap");
+    dir.drop_demo("1.dem", "a");
+    dir.drop_demo("2.dem", "b");
+    let fake = fake(&dir, Duration::ZERO);
+    let (tx, rx) = mpsc::channel();
+    *fake.0.score_started_tx.lock().unwrap() = Some(tx);
+    *fake.0.score_started_rx.lock().unwrap() = Some(rx);
+
+    // One parse worker: "b" is parsed after "a", and its parse waits for scoring of "a".
+    run_until(scheduler(&fake, 1), &fake.0, |s| scored(s).len() == 2).await;
+
+    assert!(fake.0.a_scored_while_b_parsed.load(Ordering::SeqCst));
+}
+
+/// The log output of the whole test binary, captured by one global subscriber. A subscriber
+/// set per test with `set_default` misses events when tests run in parallel, because
+/// `tracing` caches per callsite whether anyone listens.
+fn logs() -> &'static Captured {
+    static LOGS: OnceLock<Captured> = OnceLock::new();
+    LOGS.get_or_init(|| {
+        let logs = Captured::default();
+        tracing_subscriber::fmt()
+            .with_writer(logs.clone())
+            .with_ansi(false)
+            .init();
+        logs
+    })
+}
+
+/// Collects log output in memory.
+#[derive(Clone, Default)]
+struct Captured(Arc<Mutex<Vec<u8>>>);
+
+impl Captured {
+    fn text(&self) -> String {
+        String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+    }
+}
+
+impl io::Write for Captured {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> MakeWriter<'a> for Captured {
+    type Writer = Captured;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.clone()
+    }
+}
