@@ -1,28 +1,24 @@
 ---
 title: Repository rules
 status: current
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-10
 ---
 
 # Repository rules
 
-Configured in GitHub under Settings → Rules → Rulesets. This page records the intended state; if the ruleset differs, the ruleset wins and this page needs fixing.
+Configured in GitHub under Settings → Rules → Rulesets. This page records the enforced state; if the ruleset differs, the ruleset wins and this page needs fixing.
 
 ## Branches
 
 | Branch | Role                                   | Who pushes                               |
 |--------|----------------------------------------|------------------------------------------|
-| `main` | production-ready code                  | promotion PRs only: `dev` directly the first time, then `release/<version>` branches opened by `release.yml` ([how-to](../how-to/release-dev-to-main.md)) |
+| `main` | production-ready code                  | promotion PRs only: `release/<version>` branches opened by `release.yml` ([how-to](../how-to/release-dev-to-main.md)) |
 | `dev`  | integration branch                     | PRs from feature branches                |
 | other  | short-lived feature, fix and CI branches | their author                           |
 
-## Current state (checked 2026-12-04)
+## Current state (checked 2026-12-10)
 
-The live rulesets differ from the intended state below:
-- **`protect-dev` exists, but its enforcement is `disabled`:** none of its rules apply.
-- **`protect-main` doesn't exist:** `main` has no protection.
-
-This is deliberate: protection stays off until the pull request fixing CI is merged. Until enforcement is switched to Active and `protect-main` is created, the rules below rely on discipline alone.
+Both rulesets, `protect-dev` and `protect-main`, are **Active**, with no bypass for anyone.
 
 ## Ruleset `protect-dev`
 
@@ -32,16 +28,15 @@ This is deliberate: protection stays off until the pull request fixing CI is mer
 | Restrict deletions                     | on                                        |
 | Block force pushes                     | on                                        |
 | Require a pull request before merging  | on, **1** approval                        |
-| Require status checks to pass          | `check`, `build (vigilansee)`             |
+| Require status checks to pass          | `check`, `build (vigilansee)`, `build (portal)` |
 | Require branches to be up to date      | off (avoids constant rebases)             |
-| Dismiss stale approvals                | off                                       |
-| Bypass list                            | repository admin only, or empty           |
-
-Enforcement is switched to **Active** after PR #24 (CI workflows) is merged, so the rules do not block their own introduction.
+| Dismiss stale approvals                | on                                        |
+| Allowed merge methods                  | merge, squash, rebase                     |
+| Bypass list                            | empty                                     |
 
 ## Ruleset `protect-main`
 
-Same as `protect-dev`, targeting `main`. Optionally stricter: 2 approvals, and conversation resolution required. Created by exporting `protect-dev` and importing it with a new name and target.
+Same as `protect-dev`, targeting `main`, except that the only allowed merge method is **merge commit**.
 
 ## Required checks
 
@@ -49,6 +44,7 @@ Same as `protect-dev`, targeting `main`. Optionally stricter: 2 approvals, and c
 |-----------------------|------------------------------|
 | `check`               | `ci.yml`                     |
 | `build (vigilansee)`  | `docker.yml`, matrix entry   |
+| `build (portal)`      | `docker.yml`, matrix entry   |
 
 Gotchas:
 - A required check that never reports blocks every PR forever. If a job is renamed or a matrix entry removed, update the ruleset in the same change.

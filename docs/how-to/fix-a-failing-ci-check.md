@@ -1,7 +1,7 @@
 ---
 title: Fix a failing CI check
 status: current
-last_reviewed: 2026-10-13
+last_reviewed: 2026-12-10
 ---
 
 # Fix a failing CI check
@@ -20,9 +20,9 @@ Run the same commands as `ci.yml`, in order. The first one that fails is your pr
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features --locked -- -D warnings
-cargo build --all-targets --locked
-cargo test --all-features --locked
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo build --workspace --all-targets --locked
+cargo test --workspace --all-features --locked
 ```
 
 ## 3. Fix by step
