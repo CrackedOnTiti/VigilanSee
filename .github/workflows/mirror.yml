@@ -8,6 +8,7 @@ on:
 
 jobs:
   mirror:
+    if: github.repository == 'CrackedOnTiti/VigilanSee'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
