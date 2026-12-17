@@ -28,7 +28,8 @@ Rows:
     all maps             every earlier map
     whole match          same, one decision per query match (distances averaged over its 2–3 maps)
     N matches in a row   one decision on N consecutive matches of the same player — a friend who plays
-                         N matches on the account (distances averaged over them)
+                         N matches on the account (distances averaged over them; a candidate counts only
+                         with a distance in every match, column "full coverage" = share that does)
     last K maps          history of K maps, Zhang's "history@K"                        (cold start)
     N–M days before      only maps played N to M days before the query                  (time drift)
   cross-event            profile from other tournaments only                            (patch / weeks)
@@ -61,6 +62,7 @@ from metrics import Trial, report, summary
 FINGERPRINTS = Path("data/fingerprints")
 HISTORY_SIZES = [1, 3, 5, 10]  # "last K maps" rows
 STREAKS = [2, 3, 5]  # "N matches in a row" rows
+COVERAGE = "full coverage"  # their column: share of candidates with a distance in every match of the run
 TIME_GAPS = {"1–7": (1, 7), "8–30": (8, 30), "31–90": (31, 90), "> 90": (91, 10_000)}  # days before the query
 ENROLMENT_DRAWS = 20  # random enrolment sets per query and size (effects.py)
 DEFAULT_VECTORS = ["habits", "buy"]
@@ -412,24 +414,46 @@ def maps_between(z: pd.DataFrame, days: np.ndarray, lo: int, hi: int) -> Pick:
     return pick
 
 
+def covered_mean(ds: list[pd.Series]) -> pd.Series:
+    """Mean distance over several queries, only for the candidates with a distance in every one of them:
+    a candidate missing from one query (no profile yet) must not be judged on the others alone."""
+    return pd.concat(ds, axis=1).dropna().mean(axis=1).rename(ds[0].name)
+
+
+def coverage(ds: list[pd.Series]) -> tuple[int, int]:
+    """Candidates with a distance in every query, and candidates with a distance in at least one."""
+    present = pd.concat(ds, axis=1).notna()
+    return int(present.all(axis=1).sum()), int(present.any(axis=1).sum())
+
+
 def per_match(results: list[Trial], match_of: pd.Series) -> list[Trial]:
     """One trial per (player, query match): distances averaged over the match's maps — the product
     judges a match, not a map."""
     groups: dict[tuple[str, str], list[pd.Series]] = {}
     for player, d in results:
         groups.setdefault((player, match_of[d.name]), []).append(d)
-    return [(player, pd.concat(ds, axis=1).mean(axis=1).rename(ds[0].name))
-            for (player, _), ds in groups.items()]
+    return [(player, covered_mean(ds)) for (player, _), ds in groups.items()]
+
+
+def runs(match_trials: list[Trial], days_of: dict[str, np.datetime64], n: int) -> list[tuple[str, list]]:
+    """Every run of n consecutive matches of a player: (player, the n match trials' distances)."""
+    by_player: dict[str, list[pd.Series]] = {}
+    for player, d in sorted(match_trials, key=lambda t: days_of[t[1].name]):
+        by_player.setdefault(player, []).append(d)
+    return [(player, ds[i:i + n]) for player, ds in by_player.items() for i in range(len(ds) - n + 1)]
 
 
 def in_a_row(match_trials: list[Trial], days_of: dict[str, np.datetime64], n: int) -> list[Trial]:
     """One trial per run of n consecutive matches of a player: distances averaged over the run.
     Impostor side: another player plays those n matches on the candidate's account."""
-    by_player: dict[str, list[pd.Series]] = {}
-    for player, d in sorted(match_trials, key=lambda t: days_of[t[1].name]):
-        by_player.setdefault(player, []).append(d)
-    return [(player, pd.concat(ds[i:i + n], axis=1).mean(axis=1).rename(ds[i].name))
-            for player, ds in by_player.items() for i in range(len(ds) - n + 1)]
+    return [(player, covered_mean(ds)) for player, ds in runs(match_trials, days_of, n)]
+
+
+def full_coverage(match_trials: list[Trial], days_of: dict[str, np.datetime64], n: int) -> float:
+    """Share of the candidates of the n-match runs (any distance in the run) that in_a_row keeps (a
+    distance in every match of the run), pooled over runs."""
+    counts = np.array([coverage(ds) for _, ds in runs(match_trials, days_of, n)]).reshape(-1, 2)
+    return float(counts[:, 0].sum() / counts[:, 1].sum()) if counts[:, 1].sum() else np.nan
 
 
 def chronological_rows(features: pd.DataFrame, days: np.ndarray, match_of: pd.Series, scoring: str,
@@ -441,15 +465,18 @@ def chronological_rows(features: pd.DataFrame, days: np.ndarray, match_of: pd.Se
     matches = per_match(every_past_map, match_of)
     rows = {"past: all maps": every_past_map, "past: whole match": matches}
     days_of = dict(zip(f.index.get_level_values(1), days, strict=True))
+    covered = {}
     for n in STREAKS:
         rows[f"past: {n} matches in a row"] = in_a_row(matches, days_of, n)
+        covered[f"past: {n} matches in a row"] = full_coverage(matches, days_of, n)
     for k in HISTORY_SIZES:
         rows[f"past: last {k} maps"] = past_trials(f, days, latest_maps(f, days, k), scoring, context,
                                                    centred=centred)
     for name, (lo, hi) in TIME_GAPS.items():
         rows[f"past: {name} days before"] = past_trials(f, days, maps_between(f, days, lo, hi), scoring,
                                                         context, centred=centred)
-    return {name: summary(results) for name, results in rows.items() if results}
+    return {name: summary(results) | ({COVERAGE: covered[name]} if name in covered else {})
+            for name, results in rows.items() if results}
 
 
 def transfers(who: pd.DataFrame) -> list[str]:
