@@ -8,7 +8,8 @@ import pandas as pd
 HERE = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("tick_features_run", HERE / "run.py")
 r = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(r)
+_spec.loader.exec_module(r)  # also puts ml/ticks on sys.path
+import schema  # noqa: E402
 
 # ---------- identity-disjoint standardisation ----------
 
@@ -51,3 +52,35 @@ def test_an_unrelated_player_in_a_held_out_fold_does_not_move_a_standardised_sco
     held_out = ((fold[a] == fold[other]) | (fold[b] == fold[other])) & (a != other) & (b != other)
     np.testing.assert_array_equal(combined_after[held_out], combined_before[held_out])
 
+# ---------- tick vectors ----------
+
+
+def _tick_rows(present: dict[str, list[tuple[int, int, str]]]) -> pd.DataFrame:
+    """Rows shaped like schema.TICKS: present[steamid] = [(tick, round, phase), ...], alive, T side,
+    walking along x."""
+    rows = []
+    for sid, ticks in present.items():
+        for tick, rnd, phase in ticks:
+            rows.append({
+                "demo_id": "m__d", "tick": tick, "round": rnd, "phase": phase, "steamid": sid, "side": "T",
+                "x": 10.0 * tick, "y": 0.0, "z": 0.0, "vx": 250.0, "vy": 0.0, "vz": 0.0,
+                "pitch": 0.0, "yaw": 0.0, **{f"btn_{b}": False for b in schema.BUTTONS},
+                "weapon": "AK-47", "ammo": 30, "alive": True,
+                "airborne": False, "ducking": False, "walking": False})
+    df = pd.DataFrame(rows)
+    return df.astype({"tick": "int32", "round": "int16", "ammo": "int16",
+                      **{c: "float32" for c in ("x", "y", "z", "vx", "vy", "vz", "pitch", "yaw")}})
+
+
+def test_a_player_missing_from_the_first_live_tick_loses_only_that_route(tmp_path):
+    # round 0: freeze at tick 1, live from tick 2; A only shows up at tick 3. round 1: both from the start.
+    b = [(1, 0, "freeze"), (2, 0, "live"), (3, 0, "live"), (4, 0, "live"),
+         (10, 1, "freeze"), (11, 1, "live"), (12, 1, "live"), (13, 1, "live")]
+    a = [t for t in b if t[0] != 2]
+    schema.write(_tick_rows({"A": a, "B": b}), "ticks", tmp_path / "ticks.parquet")
+    schema.write(schema.empty("events"), "events", tmp_path / "events.parquet")
+    out = r.tick_vectors(tmp_path)
+    assert set(out) == {"A", "B"}
+    assert len(out["B"]["routes"]["T"][0]) == 2  # both of B's rounds
+    assert len(out["A"]["routes"]["T"][0]) == 1  # round 1 only
+    assert out["A"]["movement"].sum() > 0  # A's other vectors are still computed
