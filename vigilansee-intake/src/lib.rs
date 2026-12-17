@@ -232,6 +232,14 @@ impl Intake {
                 }
             }
             let slot = entry.path();
+            // A failed rename can leave an unpublished reason. The retry decides
+            // again, and a duplicate may no longer be in quarantine.
+            if let Err(error) = fs::remove_file(slot.join("reason.txt"))
+                && error.kind() != io::ErrorKind::NotFound
+            {
+                results.push(Err(error.into()));
+                continue;
+            }
             match fs::symlink_metadata(slot.join("input")) {
                 Ok(_) => results.push(self.finish_claim(&slot)),
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {
@@ -592,6 +600,33 @@ mod tests {
         ));
         assert!(fs::read_dir(&dirs.incoming).unwrap().next().is_none());
         fs::create_dir(&dirs.quarantine).unwrap();
+        let results = dirs.intake.recover_pending().unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(fs::read(&results[0].as_ref().unwrap().path).unwrap(), bytes);
+        assert!(dirs.intake.recover_pending().unwrap().is_empty());
+    }
+
+    #[test]
+    fn retry_can_admit_a_previously_rejected_duplicate() {
+        let dirs = setup();
+        let bytes = demo(13);
+        dirs.put("original.dem", &bytes);
+        let original = dirs.admit("original.dem").unwrap();
+        let slot = dirs.intake.pending.join("claim-retry");
+        fs::create_dir(&slot).unwrap();
+        fs::write(slot.join("input"), &bytes).unwrap();
+
+        // Prevent publication after the rejection reason has been written.
+        let blocked = dirs.rejected.join("claim-retry");
+        fs::write(&blocked, b"occupied").unwrap();
+        assert!(matches!(
+            dirs.intake.finish_claim(&slot),
+            Err(IntakeError::Io(_))
+        ));
+        assert!(slot.join("reason.txt").is_file());
+
+        fs::remove_file(blocked).unwrap();
+        fs::remove_file(original.path).unwrap();
         let results = dirs.intake.recover_pending().unwrap();
         assert_eq!(results.len(), 1);
         assert_eq!(fs::read(&results[0].as_ref().unwrap().path).unwrap(), bytes);
