@@ -1,7 +1,11 @@
-const path = require("path");
+const path = require("node:path");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 
-module.exports = (env, argv) => ({
+/**
+ * @param {unknown} _env
+ * @param {{ mode?: string }} argv
+ */
+module.exports = (_env, argv) => ({
   entry: "./src/index.js",
   output: {
     path: path.resolve(__dirname, "dist"),
