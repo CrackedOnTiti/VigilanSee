@@ -1,10 +1,10 @@
 //! Takes each demo dropped in `incoming/` through four stages: admit, parse, store, score.
 //!
-//! The scheduler lists `incoming/` on a timer. Every file found is admitted, which gives it a
-//! demo id (its hash). A demo id is processed once per session. Admitted demos wait in a queue
-//! for one of N parse workers. A parsed demo is stored, then sent to scoring through a channel,
-//! so scoring runs while other demos are still being parsed. A demo that fails at any stage is
-//! logged with its reason and does not stop the others.
+//! The scheduler scans `incoming/` on a timer. It skips hidden files until the producer
+//! renames them. Admission gives each demo a hash. A hash is processed once per session.
+//! Admitted demos wait for one of N parse workers. A parsed demo is stored, then sent to
+//! scoring through a channel, so scoring can run while other demos are being parsed.
+//! One failure does not stop the others. Admission logs omit file names and error text.
 
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};

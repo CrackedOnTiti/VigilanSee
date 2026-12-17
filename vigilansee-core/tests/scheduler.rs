@@ -228,7 +228,7 @@ async fn never_more_than_n_parses_at_once() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn every_file_is_processed_exactly_once() {
     let dir = TempDir::new("once");
-    // Two files dropped together, before the first scan.
+    // Only the visible files are ready for admission.
     dir.drop_demo(".pending-private.dem", "c");
     dir.drop_demo("a.dem", "a");
     dir.drop_demo("b.dem", "b");
