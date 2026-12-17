@@ -108,7 +108,9 @@ def tick_vectors(d: Path) -> dict[str, dict]:
     freeze_end = bounds["freeze_end"].dropna().astype(int)
     paths: dict[tuple[str, str], list] = {}
     for (sid, rnd), path in f.opening_paths(t, e).items():
-        paths.setdefault((sid, side_at[(sid, int(freeze_end[rnd]))]), []).append(path)
+        side = side_at.get((sid, int(freeze_end[rnd])))
+        if side is not None:
+            paths.setdefault((sid, side), []).append(path)
     for (sid, side), group in paths.items():
         templates, _, _ = f.route_templates(group, ROUTE_THRESHOLD, ROUTE_POINTS)
         out[sid]["routes"][side] = (np.stack([f.resample_path(p, ROUTE_POINTS) for p in group]), templates)
