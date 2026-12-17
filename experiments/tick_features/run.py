@@ -23,7 +23,9 @@ a group missing for a pair (routes on two different maps) is left out of that pa
 
 Identity-disjoint fitting: players are split in FOLDS folds. Everything fitted for a pair (habits,buy
 z-scores and pooled variance, the standardisation of every group's distance) comes only from players
-outside the folds of the pair's two players.
+outside the folds of the pair's two players. That includes the reference distances the standardisation
+reads: for a pair from folds (a, b), a reference pair from folds (c, d) gets its habits,buy distance
+fitted on the folds outside {a, b, c, d}.
 
 Tests (same pairs for every feature set):
   all          Zhang Test A style: every same-player pair, 9 different-player pairs per positive, 25% of
@@ -41,6 +43,7 @@ Writes experiments/tick_features/{results,transfer_ranks}.csv; caches per-map ve
 scored pairs in data/tick_features/.
 """
 import argparse
+import itertools
 import sys
 from pathlib import Path
 
@@ -205,8 +208,11 @@ class Baseline:
         return self.cache[key]
 
     def distance(self, a: int, b: int, train: np.ndarray) -> float:
+        return float(self.distances(np.array([a]), np.array([b]), train)[0])
+
+    def distances(self, a: np.ndarray, b: np.ndarray, train: np.ndarray) -> np.ndarray:
         z, pooled = self.fit(train)
-        return float(np.sqrt(np.minimum((z[a] - z[b]) ** 2 / (2 * pooled), GAP_CAP).sum()))
+        return np.sqrt(np.minimum((z[a] - z[b]) ** 2 / (2 * pooled), GAP_CAP).sum(axis=1))
 
 
 # ---------- pairs ----------
@@ -245,31 +251,56 @@ def transfer_pairs(obs: pd.DataFrame) -> pd.DataFrame:
 
 # ---------- scoring ----------
 
+def held_out(folds) -> str:
+    """Column of group_distances holding the habits,buy distance fitted without these folds."""
+    return f"{BASELINE} without folds {','.join(str(int(x)) for x in sorted(set(folds)))}"
+
+
 def group_distances(pairs: pd.DataFrame, obs: pd.DataFrame, tick: list[dict], base: Baseline,
                     fold: np.ndarray) -> pd.DataFrame:
-    """Raw distance of every group for every pair (NaN where a group is undefined)."""
+    """Raw distance of every group for every pair (NaN where a group is undefined). Extra held_out()
+    columns: the pair's habits,buy distance also fitted without other folds, for when the pair is a
+    standardisation reference of a pair from those folds."""
     same_map = obs["map"].to_numpy()
-    out = {g: np.full(len(pairs), np.nan) for g in (BASELINE, *TICK_GROUPS)}
-    for k, (a, b) in enumerate(zip(pairs["a"], pairs["b"], strict=True)):
-        train = (fold != fold[a]) & (fold != fold[b])
-        out[BASELINE][k] = base.distance(a, b, train)
+    a, b = pairs["a"].to_numpy(), pairs["b"].to_numpy()
+    out = {g: np.full(len(pairs), np.nan) for g in TICK_GROUPS}
+    for k, (i, j) in enumerate(zip(a, b, strict=True)):
         for g in TICK_GROUPS:
-            out[g][k] = tick_distance(g, tick[a], tick[b], same_map[a] == same_map[b])
-    return pd.DataFrame(out, index=pairs.index)
+            out[g][k] = tick_distance(g, tick[i], tick[j], same_map[i] == same_map[j])
+    own = [frozenset(x) for x in np.c_[fold[a], fold[b]].tolist()]
+    baseline = {BASELINE: np.full(len(pairs), np.nan)}
+    folds = np.unique(fold).tolist()
+    for size in range(1, len(folds)):  # leave at least one fold to fit on
+        for excluded in map(frozenset, itertools.combinations(folds, size)):
+            train = ~np.isin(fold, list(excluded))
+            exact = np.array([o == excluded for o in own], bool)
+            wider = np.array([o < excluded for o in own], bool)
+            if exact.any():
+                baseline[BASELINE][exact] = base.distances(a[exact], b[exact], train)
+            if wider.any():
+                column = baseline[held_out(excluded)] = np.full(len(pairs), np.nan)
+                column[wider] = base.distances(a[wider], b[wider], train)
+    return pd.DataFrame({BASELINE: baseline.pop(BASELINE), **out, **baseline}, index=pairs.index)
 
 
 def standardised(dist: pd.DataFrame, pairs: pd.DataFrame, reference: pd.DataFrame, ref_dist: pd.DataFrame,
                  fold: np.ndarray) -> pd.DataFrame:
     """Each group's distance in units of its mean / std over the reference pairs whose players are all
-    outside the folds of the pair's two players (identity-disjoint)."""
+    outside the folds of the pair's two players (identity-disjoint). A reference pair's habits,buy
+    distance is the one fitted without the evaluated pair's folds as well (its held_out() column)."""
+    groups = [BASELINE, *TICK_GROUPS]
     ref_folds = np.c_[fold[reference["a"]], fold[reference["b"]]]
-    out = pd.DataFrame(np.nan, index=dist.index, columns=dist.columns)
+    out = pd.DataFrame(np.nan, index=dist.index, columns=groups)
     pair_folds = np.c_[fold[pairs["a"]], fold[pairs["b"]]]
     for fa, fb in {tuple(sorted(x)) for x in pair_folds.tolist()}:
         rows = (np.sort(pair_folds, axis=1) == [fa, fb]).all(axis=1)
         train = ~np.isin(ref_folds, [fa, fb]).any(axis=1)
-        mean, std = ref_dist[train].mean(), ref_dist[train].std()
-        out.loc[rows] = ((dist.loc[rows] - mean) / std).to_numpy()
+        ref = ref_dist.loc[train, groups].copy()
+        columns = pd.Series([held_out((fa, fb, c, d)) for c, d in ref_folds[train].tolist()], index=ref.index)
+        for column, index in columns.groupby(columns).groups.items():
+            ref.loc[index, BASELINE] = ref_dist.loc[index, column]
+        mean, std = ref.mean(), ref.std()
+        out.loc[rows] = ((dist.loc[rows, groups] - mean) / std).to_numpy()
     return out
 
 
