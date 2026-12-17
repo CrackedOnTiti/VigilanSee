@@ -93,7 +93,7 @@ impl Admit for Fake {
             let mut reason_file = name.to_os_string();
             reason_file.push(".reason");
             std::fs::write(rejected.join(reason_file), reason).unwrap();
-            return Err(Failure(reason.into()));
+            return Err(Failure(format!("{name:?} {reason}")));
         }
         let path = root.join("quarantine").join(&id);
         std::fs::rename(&source, &path).unwrap();
@@ -229,6 +229,7 @@ async fn never_more_than_n_parses_at_once() {
 async fn every_file_is_processed_exactly_once() {
     let dir = TempDir::new("once");
     // Two files dropped together, before the first scan.
+    dir.drop_demo(".pending-private.dem", "c");
     dir.drop_demo("a.dem", "a");
     dir.drop_demo("b.dem", "b");
     // Same content under another name: same demo id.
@@ -240,18 +241,35 @@ async fn every_file_is_processed_exactly_once() {
     let task = tokio::spawn(scheduler(&fake, 2).run(async {
         let _ = stop_rx.await;
     }));
-    wait_for(&shared, |s| scored(s) == ["a", "b"]).await;
+    wait_for(&shared, |s| scored(s).len() >= 2).await;
+    assert_eq!(dir.list("incoming"), [".pending-private.dem"]);
+    assert_eq!(scored(&shared), ["a", "b"]);
     // A new file dropped while the scheduler runs, and demo "a" dropped again on a later
     // scan under another name.
-    dir.drop_demo("c.dem", "c");
+    let incoming = dir.0.join("incoming");
+    std::fs::rename(
+        incoming.join(".pending-private.dem"),
+        incoming.join("published-private.dem"),
+    )
+    .unwrap();
     dir.drop_demo("a-again.dem", "a");
-    wait_for(&shared, |s| scored(s).len() == 3).await;
-    tokio::time::sleep(SCAN * 10).await;
+    wait_for(&shared, |s| {
+        scored(s).len() == 3 && dir.list("incoming").is_empty()
+    })
+    .await;
     stop_tx.send(()).unwrap();
     task.await.unwrap();
 
     assert_eq!(parse_calls(&shared), ["a", "b", "c"]);
     assert_eq!(scored(&shared), ["a", "b", "c"]);
+    let logs = logs().text();
+    for name in [
+        ".pending-private.dem",
+        "published-private.dem",
+        "a-again.dem",
+    ] {
+        assert!(!logs.contains(name), "{name}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -287,10 +305,8 @@ async fn a_parse_failure_is_logged_and_the_next_demo_runs() {
         logs.contains("parse failed demo=broken reason=corrupt header"),
         "{logs}"
     );
-    assert!(
-        logs.contains(r#"rejected file="2-failure-test.dem" reason=not a demo"#),
-        "{logs}"
-    );
+    assert!(logs.contains("admission failed"), "{logs}");
+    assert!(!logs.contains("2-failure-test.dem"), "{logs}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -318,6 +334,7 @@ fn logs() -> &'static Captured {
         let logs = Captured::default();
         tracing_subscriber::fmt()
             .with_writer(logs.clone())
+            .with_max_level(tracing::Level::DEBUG)
             .with_ansi(false)
             .init();
         logs
