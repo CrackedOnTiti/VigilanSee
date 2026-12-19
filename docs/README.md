@@ -21,6 +21,7 @@ Tutorials (guided first run of the stack) will be added once the application sta
 - [Repository rules](reference/repo-rules.md)
 - [Workspace crates](reference/crates.md)
 - [Environment variables](reference/environment-variables.md)
+- [Data model](reference/data-model.md)
 - [Devlog format](reference/devlog-format.md)
 
 ## How-to
