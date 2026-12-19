@@ -14,6 +14,7 @@ Checked against the code on 2026-12-04. Source of truth: the root `Cargo.toml` (
 | `vigilansee-api`      | HTTP API built with Axum (`web.rs`). |
 | `vigilansee-db`       | Postgres access with `sqlx`: `connect` and `init_db`. |
 | `vigilansee-parser`   | Lists and downloads CS2 demo (`.dem`) files from Cloudflare R2. Not used by the binary yet. |
+| `vigilansee-core`     | The scheduler: takes demos from the incoming directory through admission, parsing, storage and scoring. Its own binary runs it with stand-in stages only ([run the scheduler](../how-to/run-the-scheduler.md)). |
 
 All crates use Rust edition 2024.
 
