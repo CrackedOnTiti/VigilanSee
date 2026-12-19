@@ -3,7 +3,9 @@
 //! A test demo is a small file whose content is its demo id. The fake admission follows the
 //! `Admit` contract: it moves the file out of `incoming/`, to `quarantine/<id>` if admitted,
 //! to `rejected/<name>` with a `<name>.reason` file if not. When told a demo was rejected
-//! after admission, it moves `quarantine/<id>` to `rejected/<id>` with `<id>.reason`.
+//! after admission, it moves `quarantine/<id>` to `rejected/<id>` with `<id>.reason`. Its
+//! record of finished demos lives in `Shared`, so it survives a scheduler restart: pending
+//! demos are those in `quarantine/` that were never finished.
 
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -128,6 +130,31 @@ impl Admit for Fake {
             .push((id.clone(), outcome.clone()));
         Ok(())
     }
+
+    fn pending(&self) -> Result<Vec<Admitted>, Failure> {
+        let finished: HashSet<String> = self
+            .0
+            .finished
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(id, _)| id.clone())
+            .collect();
+        let quarantine = self.0.root.join("quarantine");
+        let mut ids: Vec<String> = std::fs::read_dir(&quarantine)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|id| !finished.contains(id))
+            .collect();
+        ids.sort();
+        Ok(ids
+            .into_iter()
+            .map(|id| Admitted {
+                path: quarantine.join(&id),
+                id: DemoId(id),
+            })
+            .collect())
+    }
 }
 
 impl Parse for Fake {
@@ -251,6 +278,18 @@ fn fake(dir: &TempDir, parse_delay: Duration) -> Fake {
         parse_delay,
         ..Shared::default()
     }))
+}
+
+fn finished(shared: &Shared) -> Vec<String> {
+    let mut ids: Vec<String> = shared
+        .finished
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(id, _)| id.clone())
+        .collect();
+    ids.sort();
+    ids
 }
 
 /// Lets every held parse finish.
@@ -432,6 +471,67 @@ async fn a_parse_past_the_timeout_is_rejected_and_the_next_demo_runs() {
         "{logs}"
     );
     release(&fake.0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn demos_left_pending_are_processed_once_after_a_restart() {
+    let dir = TempDir::new("restart");
+    // What an earlier run left: two admitted demos never finished, one finished.
+    for id in ["left-1", "left-2", "done-earlier"] {
+        std::fs::write(dir.0.join("quarantine").join(id), id).unwrap();
+    }
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0
+        .finished
+        .lock()
+        .unwrap()
+        .push(("done-earlier".into(), Outcome::Stored));
+    // "left-2" is also dropped again, so the first scan sees it too.
+    dir.drop_demo("again.dem", "left-2");
+    dir.drop_demo("fresh.dem", "fresh");
+
+    run_until(scheduler(&fake, 2), &fake.0, |s| scored(s).len() == 3).await;
+
+    assert_eq!(parse_calls(&fake.0), ["fresh", "left-1", "left-2"]);
+    assert_eq!(stored(&fake.0), ["fresh", "left-1", "left-2"]);
+    assert_eq!(scored(&fake.0), ["fresh", "left-1", "left-2"]);
+    assert_eq!(
+        finished(&fake.0),
+        ["done-earlier", "fresh", "left-1", "left-2"]
+    );
+    assert!(dir.list("incoming").is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn killing_the_scheduler_during_a_job_loses_no_demo_and_repeats_none() {
+    let dir = TempDir::new("kill");
+    for id in ["a", "b", "c"] {
+        dir.drop_demo(&format!("{id}.dem"), id);
+    }
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0.hold.lock().unwrap().insert("b".into());
+
+    // First run, one worker: "a" is done, "b" is being parsed, "c" waits. Then it is killed:
+    // the task is aborted without its shutdown path, as a killed process would be.
+    let task = tokio::spawn(scheduler(&fake, 1).run(std::future::pending::<()>()));
+    wait_for(&fake.0, |s| {
+        scored(s) == ["a"] && parse_calls(s) == ["a", "b"]
+    })
+    .await;
+    task.abort();
+    assert!(task.await.unwrap_err().is_cancelled());
+    // The killed parse of "b" returns into nothing.
+    release(&fake.0);
+    assert_eq!(stored(&fake.0), ["a"]);
+
+    // Restart on the same state.
+    run_until(scheduler(&fake, 1), &fake.0, |s| scored(s).len() == 3).await;
+
+    assert_eq!(stored(&fake.0), ["a", "b", "c"]);
+    assert_eq!(scored(&fake.0), ["a", "b", "c"]);
+    assert_eq!(finished(&fake.0), ["a", "b", "c"]);
+    // "b" was parsed twice: the killed attempt and the one after the restart.
+    assert_eq!(parse_calls(&fake.0), ["a", "b", "b", "c"]);
 }
 
 /// The log output of the whole test binary, captured by one global subscriber. A subscriber
