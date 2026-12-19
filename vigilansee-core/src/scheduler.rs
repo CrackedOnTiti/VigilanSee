@@ -1,6 +1,7 @@
 //! Takes each demo dropped in `incoming/` through four stages: admit, parse, store, score.
 //!
-//! The scheduler scans `incoming/` on a timer. It skips hidden files until the producer
+//! At startup, the scheduler first queues the demos an earlier run admitted but did not
+//! finish. Then it scans `incoming/` on a timer. It skips hidden files until the producer
 //! renames them. Admission gives each demo a hash. A hash is processed once per session.
 //! Admitted demos wait for one of N parse workers. A parse that takes longer than the parse
 //! timeout ends the demo as timed out, and the worker takes the next one. A parsed demo is
@@ -92,6 +93,18 @@ pub trait Admit: Send + Sync + 'static {
     /// `name` is the file name inside `incoming/`.
     fn admit(&self, name: &OsStr) -> Result<Admitted, Failure>;
 
+    /// Admitted demos whose job has not ended: in quarantine and not yet passed to `finish`.
+    /// The scheduler calls it once at startup, before the first scan, and queues each one.
+    ///
+    /// Contract for the intake:
+    /// - Return every demo admitted by an earlier run and not yet passed to `finish`,
+    ///   including one admitted just before the service was killed. Quarantine alone does not
+    ///   say which demos are done: the intake keeps that record.
+    /// - Also complete admissions interrupted before quarantine, and return those demos.
+    ///   `vigilansee-intake`'s `recover_pending()` does this part.
+    /// - A demo may also be in `incoming/` again: the scheduler keeps one per hash.
+    fn pending(&self) -> Result<Vec<Admitted>, Failure>;
+
     /// Ends the job of an admitted demo. Called once per demo, with its outcome.
     ///
     /// Contract for the intake: on `Stored`, the demo is done; on any other outcome, move it
@@ -110,6 +123,10 @@ pub trait Parse: Send + Sync + 'static {
 }
 
 /// Writes the parsed output of one demo.
+///
+/// A demo can reach `store` twice: if the service is killed after `store` and before
+/// `Admit::finish`, the demo is still pending at the next start and is parsed again. Storing
+/// a `DemoId` that is already stored must not duplicate it.
 pub trait Store: Send + Sync + 'static {
     fn store(&self, parsed: Parsed) -> impl Future<Output = Result<(), Failure>> + Send;
 }
@@ -297,6 +314,7 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
         let scorer = tokio::spawn(score_loop(score_rx, self.score.clone()));
 
         let mut seen = HashSet::new();
+        self.resume_pending(&mut seen, &parse_tx).await;
         let mut ticker = interval(self.config.scan_interval);
         ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
         tokio::pin!(shutdown);
@@ -318,6 +336,34 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
         }
     }
 
+    /// Queues the demos an earlier run admitted but did not finish, once each.
+    async fn resume_pending(
+        &self,
+        seen: &mut HashSet<DemoId>,
+        parse_tx: &mpsc::UnboundedSender<Admitted>,
+    ) {
+        let admit = self.admit.clone();
+        let demos = match spawn_blocking(move || admit.pending()).await {
+            Ok(Ok(demos)) => demos,
+            // Admission errors may contain private names: the reason is not logged.
+            Ok(Err(_)) => {
+                error!("cannot list pending demos, they wait for the next start");
+                return;
+            }
+            Err(_) => {
+                error!("pending task failed, pending demos wait for the next start");
+                return;
+            }
+        };
+        info!(
+            pending = demos.len(),
+            "demos left pending by an earlier run"
+        );
+        for demo in demos {
+            enqueue(seen, parse_tx, demo, "resumed");
+        }
+    }
+
     /// Lists `incoming/` once and queues every demo not seen before in this session.
     async fn scan(&self, seen: &mut HashSet<DemoId>, parse_tx: &mpsc::UnboundedSender<Admitted>) {
         let names = match list_files(&self.config.incoming) {
@@ -334,19 +380,27 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
         for name in names {
             let admit = self.admit.clone();
             match spawn_blocking(move || admit.admit(&name)).await {
-                Ok(Ok(demo)) => {
-                    if seen.insert(demo.id.clone()) {
-                        info!(demo = %demo.id, "admitted");
-                        // Workers only stop after `parse_tx` is dropped, so this cannot fail.
-                        let _ = parse_tx.send(demo);
-                    } else {
-                        debug!(demo = %demo.id, "already processed");
-                    }
-                }
+                Ok(Ok(demo)) => enqueue(seen, parse_tx, demo, "admitted"),
                 Ok(Err(_)) => warn!("admission failed"),
                 Err(_) => error!("admission task failed"),
             }
         }
+    }
+}
+
+/// Queues a demo unless its hash was already queued in this session.
+fn enqueue(
+    seen: &mut HashSet<DemoId>,
+    parse_tx: &mpsc::UnboundedSender<Admitted>,
+    demo: Admitted,
+    how: &str,
+) {
+    if seen.insert(demo.id.clone()) {
+        info!(demo = %demo.id, "{how}");
+        // Workers only stop after `parse_tx` is dropped, so this cannot fail.
+        let _ = parse_tx.send(demo);
+    } else {
+        debug!(demo = %demo.id, "already processed");
     }
 }
 
