@@ -5,6 +5,9 @@
 //! Admitted demos wait for one of N parse workers. A parsed demo is stored, then sent to
 //! scoring through a channel, so scoring can run while other demos are being parsed.
 //! One failure does not stop the others. Admission logs omit file names and error text.
+//!
+//! Each demo's job is logged twice, by hash only: `job started`, then `job finished` with its
+//! result and duration. The timestamps of the two lines give its start and end.
 
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
@@ -13,7 +16,7 @@ use std::future::Future;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::{JoinSet, spawn_blocking};
@@ -291,32 +294,52 @@ async fn parse_worker<P: Parse, S: Store>(
             return;
         };
         let id = demo.id.clone();
+        let started = Instant::now();
+        info!(demo = %id, "job started");
+        let end = run_job(demo, &parse, &store).await;
+        log_job_end(&id, &end, started);
 
-        let parser = parse.clone();
-        let output = match spawn_blocking(move || parser.parse(&demo)).await {
-            Ok(Ok(output)) => output,
-            Ok(Err(reason)) => {
-                warn!(demo = %id, %reason, "parse failed");
-                continue;
-            }
-            Err(err) => {
-                error!(demo = %id, %err, "parse panicked");
-                continue;
-            }
-        };
-
-        let parsed = Parsed {
-            id: id.clone(),
-            output,
-        };
-        if let Err(reason) = store.store(parsed).await {
-            warn!(demo = %id, %reason, "store failed");
-            continue;
-        }
-
-        if score_tx.send(id).is_err() {
+        if matches!(end, JobEnd::Stored) && score_tx.send(id).is_err() {
             error!("scoring is gone, parse worker stops");
             return;
+        }
+    }
+}
+
+/// How one demo's job ended.
+enum JobEnd {
+    Stored,
+    /// The parser refused the demo.
+    Rejected(Failure),
+    /// Our side failed (store error, parser panic). The demo is not judged.
+    Kept(String),
+}
+
+/// Parses then stores one demo.
+async fn run_job<P: Parse, S: Store>(demo: Admitted, parse: &Arc<P>, store: &Arc<S>) -> JobEnd {
+    let id = demo.id.clone();
+    let parser = parse.clone();
+    let output = match spawn_blocking(move || parser.parse(&demo)).await {
+        Ok(Ok(output)) => output,
+        Ok(Err(reason)) => return JobEnd::Rejected(reason),
+        Err(err) => return JobEnd::Kept(format!("parse panicked: {err}")),
+    };
+    match store.store(Parsed { id, output }).await {
+        Ok(()) => JobEnd::Stored,
+        Err(reason) => JobEnd::Kept(format!("store failed: {reason}")),
+    }
+}
+
+/// The `job finished` line: hash, result, reason if any, and duration. Never a file name.
+fn log_job_end(id: &DemoId, end: &JobEnd, started: Instant) {
+    let elapsed_ms = started.elapsed().as_millis();
+    match end {
+        JobEnd::Stored => info!(demo = %id, result = %"stored", elapsed_ms, "job finished"),
+        JobEnd::Rejected(reason) => {
+            warn!(demo = %id, result = %"rejected", %reason, elapsed_ms, "job finished")
+        }
+        JobEnd::Kept(reason) => {
+            error!(demo = %id, result = %"not judged", %reason, elapsed_ms, "job finished")
         }
     }
 }
