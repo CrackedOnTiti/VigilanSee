@@ -5,11 +5,12 @@
 //! to `rejected/<name>` with a `<name>.reason` file if not. When told a demo was rejected
 //! after admission, it moves `quarantine/<id>` to `rejected/<id>` with `<id>.reason`.
 
+use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
 use tokio::sync::oneshot;
@@ -78,6 +79,11 @@ struct Shared {
     score_started_rx: Mutex<Option<mpsc::Receiver<String>>>,
     a_scored_while_b_parsed: AtomicBool,
     stored: Mutex<Vec<String>>,
+    /// Demo ids whose first parse blocks until `release` is called.
+    hold: Mutex<HashSet<String>>,
+    released: (Mutex<bool>, Condvar),
+    /// Parse timeout of the scheduler; zero means the default, `TIMEOUT`.
+    parse_timeout: Duration,
     /// Demo ids `finish` was called for, with the outcome.
     finished: Mutex<Vec<(String, Outcome)>>,
 }
@@ -110,10 +116,10 @@ impl Admit for Fake {
 
     fn finish(&self, demo: &Admitted, outcome: &Outcome) -> Result<(), Failure> {
         let id = &demo.id.0;
-        if let Outcome::Rejected(reason) = outcome {
+        if let Some(reason) = outcome.reason() {
             let rejected = self.0.root.join("rejected");
             std::fs::rename(&demo.path, rejected.join(id)).unwrap();
-            std::fs::write(rejected.join(format!("{id}.reason")), reason.to_string()).unwrap();
+            std::fs::write(rejected.join(format!("{id}.reason")), reason).unwrap();
         }
         self.0
             .finished
@@ -138,6 +144,14 @@ impl Parse for Fake {
             s.a_scored_while_b_parsed.store(true, Ordering::SeqCst);
         }
         std::thread::sleep(s.parse_delay);
+        if s.hold.lock().unwrap().remove(&demo.id.0) {
+            let (released, signal) = &s.released;
+            let guard = released.lock().unwrap();
+            // Bounded, so a failed test does not leave a thread blocked forever.
+            let _ = signal
+                .wait_timeout_while(guard, TIMEOUT, |released| !*released)
+                .unwrap();
+        }
 
         s.active_parses.fetch_sub(1, Ordering::SeqCst);
         if demo.id.0 == "broken" {
@@ -170,6 +184,12 @@ fn scheduler(fake: &Fake, pool: u64) -> Scheduler<Fake, Fake, Fake, Fake> {
         scan_interval: SCAN,
         memory_per_job: GIB,
         cpus_per_job: 1,
+        parse_timeout: if fake.0.parse_timeout.is_zero() {
+            TIMEOUT
+        } else {
+            fake.0.parse_timeout
+        },
+        sandbox_timeout: Duration::from_millis(1),
     };
     let resources = Resources {
         free_memory: pool * GIB,
@@ -231,6 +251,19 @@ fn fake(dir: &TempDir, parse_delay: Duration) -> Fake {
         parse_delay,
         ..Shared::default()
     }))
+}
+
+/// Lets every held parse finish.
+fn release(shared: &Shared) {
+    let (released, signal) = &shared.released;
+    *released.lock().unwrap() = true;
+    signal.notify_all();
+}
+
+fn stored(shared: &Shared) -> Vec<String> {
+    let mut stored = shared.stored.lock().unwrap().clone();
+    stored.sort();
+    stored
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -367,6 +400,38 @@ async fn scoring_of_a_starts_before_parsing_of_b_finishes() {
     run_until(scheduler(&fake, 1), &fake.0, |s| scored(s).len() == 2).await;
 
     assert!(fake.0.a_scored_while_b_parsed.load(Ordering::SeqCst));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_parse_past_the_timeout_is_rejected_and_the_next_demo_runs() {
+    let dir = TempDir::new("timeout");
+    dir.drop_demo("1.dem", "hangs");
+    dir.drop_demo("2.dem", "after-hang");
+    logs();
+    let fake = Fake(Arc::new(Shared {
+        root: dir.0.clone(),
+        parse_timeout: Duration::from_millis(200),
+        hold: Mutex::new(HashSet::from(["hangs".to_string()])),
+        ..Shared::default()
+    }));
+
+    // One worker: "after-hang" only runs if the worker gave up on "hangs".
+    run_until(scheduler(&fake, 1), &fake.0, |s| {
+        scored(s) == ["after-hang"]
+    })
+    .await;
+
+    assert_eq!(parse_calls(&fake.0), ["after-hang", "hangs"]);
+    assert_eq!(stored(&fake.0), ["after-hang"]);
+    assert_eq!(dir.list("rejected"), ["hangs", "hangs.reason"]);
+    let reason = std::fs::read_to_string(dir.0.join("rejected/hangs.reason")).unwrap();
+    assert_eq!(reason, "parse timed out after 200ms");
+    let logs = logs().text();
+    assert!(
+        logs.contains("job finished demo=hangs result=timed out timeout_ms=200"),
+        "{logs}"
+    );
+    release(&fake.0);
 }
 
 /// The log output of the whole test binary, captured by one global subscriber. A subscriber
