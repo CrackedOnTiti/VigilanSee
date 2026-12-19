@@ -52,3 +52,4 @@ cargo test --all-features --locked  # root package only today; the parser's test
 6. Every number in a document comes from a file in the repo, linked. No number from memory.
 7. Writing style: plain, short sentences. No emojis, no em dashes. English in the repo; French for anything addressed to the mentor.
 8. When unsure, ask. Don't guess.
+9. Nothing you produce credits an AI. No Co-Authored-By, Claude-Session or "Generated with/by" line in commits, pull requests, issues or comments. Never create or edit a pull request, issue or comment through the GitHub API or `gh`: some tools add an AI footer and an app label to anything they post, and editing doesn't remove the label. When a session is allowed to push, it pushes branches only and gives Thierry the title and description to post himself. The `Attribution` check fails any pull request that breaks this.
