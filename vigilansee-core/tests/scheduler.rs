@@ -302,7 +302,7 @@ async fn a_parse_failure_is_logged_and_the_next_demo_runs() {
     // The log holds the output of every test in this binary; these lines are only this test's.
     let logs = logs().text();
     assert!(
-        logs.contains("parse failed demo=broken reason=corrupt header"),
+        logs.contains("job finished demo=broken result=rejected reason=corrupt header"),
         "{logs}"
     );
     assert!(logs.contains("admission failed"), "{logs}");
@@ -368,4 +368,21 @@ impl<'a> MakeWriter<'a> for Captured {
     fn make_writer(&'a self) -> Self::Writer {
         self.clone()
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn each_job_is_logged_by_hash_and_result_never_by_name() {
+    let dir = TempDir::new("job-log");
+    dir.drop_demo("private-job-name.dem", "logged");
+    let fake = fake(&dir, Duration::ZERO);
+
+    run_until(scheduler(&fake, 1), &fake.0, |s| scored(s) == ["logged"]).await;
+
+    let logs = logs().text();
+    assert!(logs.contains("job started demo=logged"), "{logs}");
+    assert!(
+        logs.contains("job finished demo=logged result=stored elapsed_ms="),
+        "{logs}"
+    );
+    assert!(!logs.contains("private-job-name"), "{logs}");
 }
