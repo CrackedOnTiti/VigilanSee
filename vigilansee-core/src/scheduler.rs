@@ -2,7 +2,9 @@
 //!
 //! The scheduler scans `incoming/` on a timer. It skips hidden files until the producer
 //! renames them. Admission gives each demo a hash. A hash is processed once per session.
-//! Admitted demos wait for one of N parse workers. A parsed demo is stored, then sent to
+//! Admitted demos wait for one of N parse workers. A parse that takes longer than the parse
+//! timeout ends the demo as timed out, and the worker takes the next one. A parsed demo is
+//! stored, then sent to
 //! scoring through a channel, so scoring can run while other demos are being parsed.
 //! One failure does not stop the others. Admission logs omit file names and error text.
 //!
@@ -20,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::{JoinSet, spawn_blocking};
-use tokio::time::{MissedTickBehavior, interval};
+use tokio::time::{MissedTickBehavior, interval, timeout};
 use tracing::{debug, error, info, warn};
 
 /// Identifies a demo by the hash of its content.
@@ -65,6 +67,19 @@ pub enum Outcome {
     Stored,
     /// The parser refused the demo, for this reason.
     Rejected(Failure),
+    /// The parse did not answer within the parse timeout, which is given here.
+    TimedOut(Duration),
+}
+
+impl Outcome {
+    /// Why the demo was refused, to keep next to it in `rejected/`. `None` when stored.
+    pub fn reason(&self) -> Option<String> {
+        match self {
+            Outcome::Stored => None,
+            Outcome::Rejected(reason) => Some(reason.to_string()),
+            Outcome::TimedOut(limit) => Some(format!("parse timed out after {limit:?}")),
+        }
+    }
 }
 
 /// Turns a file in `incoming/` into an admitted demo, or rejects it, and is told how each
@@ -86,6 +101,10 @@ pub trait Admit: Send + Sync + 'static {
 }
 
 /// Parses one admitted demo. Blocking: the scheduler runs it with `spawn_blocking`.
+///
+/// The scheduler waits at most `Config::parse_timeout` for an answer. When it gives up, the
+/// call keeps running on its thread: the scheduler cannot kill it. Ending the work is the
+/// sandbox's job, with its own time limit, which is why the parse timeout must be above it.
 pub trait Parse: Send + Sync + 'static {
     fn parse(&self, demo: &Admitted) -> Result<Vec<u8>, Failure>;
 }
@@ -111,6 +130,35 @@ pub struct Config {
     pub memory_per_job: u64,
     /// CPU cores one parse job needs. Must not be zero.
     pub cpus_per_job: usize,
+    /// How long the scheduler waits for one parse before ending the demo as timed out.
+    ///
+    /// The scheduler stops waiting but cannot kill the work: the parse keeps its thread, and
+    /// its container, until the sandbox's own time limit ends it. Set this above
+    /// `sandbox_timeout`, so the sandbox has already stopped the container when the scheduler
+    /// gives up and the pool never runs more than N parses.
+    pub parse_timeout: Duration,
+    /// The sandbox's time limit for one parse, as configured in the sandbox. Only used to
+    /// check `parse_timeout`.
+    pub sandbox_timeout: Duration,
+}
+
+impl Config {
+    /// Refuses settings the scheduler cannot run with.
+    pub fn check(&self) -> Result<(), ConfigError> {
+        if self.memory_per_job == 0 {
+            return Err(ConfigError::ZeroMemoryPerJob);
+        }
+        if self.cpus_per_job == 0 {
+            return Err(ConfigError::ZeroCpusPerJob);
+        }
+        if self.parse_timeout <= self.sandbox_timeout {
+            return Err(ConfigError::ParseTimeoutNotAboveSandbox {
+                parse_timeout: self.parse_timeout,
+                sandbox_timeout: self.sandbox_timeout,
+            });
+        }
+        Ok(())
+    }
 }
 
 /// What the machine has, read once at startup.
@@ -142,6 +190,10 @@ impl Resources {
 pub enum ConfigError {
     ZeroMemoryPerJob,
     ZeroCpusPerJob,
+    ParseTimeoutNotAboveSandbox {
+        parse_timeout: Duration,
+        sandbox_timeout: Duration,
+    },
 }
 
 impl fmt::Display for ConfigError {
@@ -149,6 +201,15 @@ impl fmt::Display for ConfigError {
         match self {
             ConfigError::ZeroMemoryPerJob => f.write_str("memory_per_job must not be zero"),
             ConfigError::ZeroCpusPerJob => f.write_str("cpus_per_job must not be zero"),
+            ConfigError::ParseTimeoutNotAboveSandbox {
+                parse_timeout,
+                sandbox_timeout,
+            } => write!(
+                f,
+                "parse_timeout ({parse_timeout:?}) must be above the sandbox time limit \
+                 ({sandbox_timeout:?}): the scheduler cannot stop a parse, so it must give up \
+                 only after the sandbox has stopped it"
+            ),
         }
     }
 }
@@ -189,6 +250,7 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
         store: S,
         score: C,
     ) -> Result<Self, ConfigError> {
+        config.check()?;
         let pool_size = pool_size(&config, &resources)?;
         info!(
             pool_size,
@@ -196,6 +258,7 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
             cores = resources.cores,
             memory_per_job = config.memory_per_job,
             cpus_per_job = config.cpus_per_job,
+            parse_timeout_ms = config.parse_timeout.as_millis(),
             "parse pool size"
         );
         Ok(Scheduler {
@@ -227,6 +290,7 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
                 self.admit.clone(),
                 self.parse.clone(),
                 self.store.clone(),
+                self.config.parse_timeout,
             ));
         }
         drop(score_tx);
@@ -308,6 +372,7 @@ async fn parse_worker<A: Admit, P: Parse, S: Store>(
     admit: Arc<A>,
     parse: Arc<P>,
     store: Arc<S>,
+    parse_timeout: Duration,
 ) {
     loop {
         let Some(demo) = queue.lock().await.recv().await else {
@@ -316,7 +381,7 @@ async fn parse_worker<A: Admit, P: Parse, S: Store>(
         let id = demo.id.clone();
         let started = Instant::now();
         info!(demo = %id, "job started");
-        let end = run_job(demo.clone(), &parse, &store).await;
+        let end = run_job(demo.clone(), &parse, &store, parse_timeout).await;
         log_job_end(&id, &end, started);
 
         let JobEnd::Done(outcome) = end else {
@@ -347,14 +412,21 @@ enum JobEnd {
     Kept(String),
 }
 
-/// Parses then stores one demo.
-async fn run_job<P: Parse, S: Store>(demo: Admitted, parse: &Arc<P>, store: &Arc<S>) -> JobEnd {
+/// Parses then stores one demo. Gives up on the parse after `parse_timeout`; the parse itself
+/// keeps running until the sandbox stops it (see `Config::parse_timeout`).
+async fn run_job<P: Parse, S: Store>(
+    demo: Admitted,
+    parse: &Arc<P>,
+    store: &Arc<S>,
+    parse_timeout: Duration,
+) -> JobEnd {
     let id = demo.id.clone();
     let parser = parse.clone();
-    let output = match spawn_blocking(move || parser.parse(&demo)).await {
-        Ok(Ok(output)) => output,
-        Ok(Err(reason)) => return JobEnd::Done(Outcome::Rejected(reason)),
-        Err(err) => return JobEnd::Kept(format!("parse panicked: {err}")),
+    let output = match timeout(parse_timeout, spawn_blocking(move || parser.parse(&demo))).await {
+        Err(_) => return JobEnd::Done(Outcome::TimedOut(parse_timeout)),
+        Ok(Ok(Ok(output))) => output,
+        Ok(Ok(Err(reason))) => return JobEnd::Done(Outcome::Rejected(reason)),
+        Ok(Err(err)) => return JobEnd::Kept(format!("parse panicked: {err}")),
     };
     match store.store(Parsed { id, output }).await {
         Ok(()) => JobEnd::Done(Outcome::Stored),
@@ -371,6 +443,10 @@ fn log_job_end(id: &DemoId, end: &JobEnd, started: Instant) {
         }
         JobEnd::Done(Outcome::Rejected(reason)) => {
             warn!(demo = %id, result = %"rejected", %reason, elapsed_ms, "job finished")
+        }
+        JobEnd::Done(Outcome::TimedOut(limit)) => {
+            let timeout_ms = limit.as_millis();
+            warn!(demo = %id, result = %"timed out", timeout_ms, elapsed_ms, "job finished")
         }
         JobEnd::Kept(reason) => {
             error!(demo = %id, result = %"not judged", %reason, elapsed_ms, "job finished")
@@ -400,6 +476,8 @@ mod tests {
             scan_interval: Duration::from_secs(1),
             memory_per_job,
             cpus_per_job,
+            parse_timeout: Duration::from_secs(11),
+            sandbox_timeout: Duration::from_secs(10),
         }
     }
 
@@ -434,6 +512,45 @@ mod tests {
         assert_eq!(
             pool_size(&config(GIB, 0), &resources(GIB, 2)),
             Err(ConfigError::ZeroCpusPerJob)
+        );
+    }
+
+    #[test]
+    fn a_valid_config_passes_the_check() {
+        assert_eq!(config(GIB, 1).check(), Ok(()));
+    }
+
+    #[test]
+    fn the_parse_timeout_must_be_above_the_sandbox_limit() {
+        for parse_timeout in [Duration::from_secs(10), Duration::from_secs(9)] {
+            let config = Config {
+                parse_timeout,
+                ..config(GIB, 1)
+            };
+            let err = config.check().unwrap_err();
+            assert_eq!(
+                err,
+                ConfigError::ParseTimeoutNotAboveSandbox {
+                    parse_timeout,
+                    sandbox_timeout: Duration::from_secs(10),
+                }
+            );
+            assert!(err.to_string().contains("above the sandbox time limit"));
+        }
+    }
+
+    #[test]
+    fn the_check_refuses_zero_per_job_values() {
+        assert_eq!(config(0, 1).check(), Err(ConfigError::ZeroMemoryPerJob));
+        assert_eq!(config(GIB, 0).check(), Err(ConfigError::ZeroCpusPerJob));
+    }
+
+    #[test]
+    fn a_timed_out_demo_gets_a_reason() {
+        assert_eq!(Outcome::Stored.reason(), None);
+        assert_eq!(
+            Outcome::TimedOut(Duration::from_millis(1500)).reason(),
+            Some("parse timed out after 1.5s".to_string())
         );
     }
 }
