@@ -534,6 +534,80 @@ async fn killing_the_scheduler_during_a_job_loses_no_demo_and_repeats_none() {
     assert_eq!(parse_calls(&fake.0), ["a", "b", "b", "c"]);
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_new_parse_starts_after_the_shutdown_signal() {
+    let (stop_tx, stop_rx) = oneshot::channel::<()>();
+    stops_after_the_running_job(
+        "shutdown",
+        async {
+            let _ = stop_rx.await;
+        },
+        move || stop_tx.send(()).unwrap(),
+    )
+    .await;
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn sigterm_stops_the_scheduler_like_ctrl_c() {
+    // The handlers are installed here, so the SIGTERM below does not end the test process.
+    let signal = vigilansee_core::shutdown::signal().unwrap();
+    stops_after_the_running_job(
+        "sigterm",
+        async {
+            assert_eq!(signal.await, "SIGTERM");
+        },
+        || {
+            let status = std::process::Command::new("kill")
+                .args(["-TERM", &std::process::id().to_string()])
+                .status()
+                .unwrap();
+            assert!(status.success());
+        },
+    )
+    .await;
+}
+
+/// Runs "a", "b" and "c" with one worker, triggers the shutdown while "a" is parsed, and
+/// checks that "a" ends normally and nothing else starts.
+async fn stops_after_the_running_job(
+    name: &str,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+    trigger: impl FnOnce(),
+) {
+    let dir = TempDir::new(name);
+    for id in ["a", "b", "c"] {
+        dir.drop_demo(&format!("{id}.dem"), id);
+    }
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0.hold.lock().unwrap().insert("a".into());
+
+    let task = tokio::spawn(scheduler(&fake, 1).run(shutdown));
+    // One worker: "a" is being parsed, "b" and "c" are queued.
+    wait_for(&fake.0, |s| {
+        parse_calls(s) == ["a"] && s.root.join("incoming").read_dir().unwrap().count() == 0
+    })
+    .await;
+    trigger();
+    // Give the scheduler time to see the signal before "a" ends.
+    tokio::time::sleep(SCAN * 5).await;
+    release(&fake.0);
+    task.await.unwrap();
+
+    // The running job finished, nothing else started.
+    assert_eq!(parse_calls(&fake.0), ["a"]);
+    assert_eq!(stored(&fake.0), ["a"]);
+    assert_eq!(scored(&fake.0), ["a"]);
+    // "b" and "c" wait in quarantine for the next start.
+    let pending: Vec<String> = fake
+        .pending()
+        .unwrap()
+        .into_iter()
+        .map(|d| d.id.0)
+        .collect();
+    assert_eq!(pending, ["b", "c"]);
+}
+
 /// The log output of the whole test binary, captured by one global subscriber. A subscriber
 /// set per test with `set_default` misses events when tests run in parallel, because
 /// `tracing` caches per callsite whether anyone listens.

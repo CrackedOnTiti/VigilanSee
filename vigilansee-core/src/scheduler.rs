@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use tokio::sync::{Mutex, mpsc};
+use tokio::sync::{Mutex, mpsc, watch};
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::{MissedTickBehavior, interval, timeout};
 use tracing::{debug, error, info, warn};
@@ -292,9 +292,12 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
         self.pool_size
     }
 
-    /// Scans `incoming/` until `shutdown` completes. Then stops scanning, lets the demos
-    /// already admitted finish parsing, storing and scoring, and returns.
+    /// Scans `incoming/` until `shutdown` completes. Then stops scanning and starts no new
+    /// parse. Jobs already running finish or time out, stored demos are scored, and it
+    /// returns. Demos still queued stay in quarantine: `Admit::pending` returns them at the
+    /// next start.
     pub async fn run(self, shutdown: impl Future<Output = ()>) {
+        let (stop_tx, stop_rx) = watch::channel(false);
         let (parse_tx, parse_rx) = mpsc::unbounded_channel::<Admitted>();
         let parse_rx = Arc::new(Mutex::new(parse_rx));
         let (score_tx, score_rx) = mpsc::unbounded_channel::<DemoId>();
@@ -303,6 +306,7 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
         for _ in 0..self.pool_size {
             workers.spawn(parse_worker(
                 parse_rx.clone(),
+                stop_rx.clone(),
                 score_tx.clone(),
                 self.admit.clone(),
                 self.parse.clone(),
@@ -325,6 +329,9 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
             }
         }
 
+        info!("shutting down: no new parse starts, running jobs finish or time out");
+        // `stop_tx` lives until the workers are joined, so they only see `true`.
+        let _ = stop_tx.send(true);
         drop(parse_tx);
         while let Some(result) = workers.join_next().await {
             if let Err(err) = result {
@@ -419,9 +426,11 @@ fn list_files(dir: &Path) -> io::Result<Vec<OsString>> {
 }
 
 /// Takes admitted demos from the shared queue, parses and stores each, hands the outcome back
-/// to admission, then sends a stored demo to scoring.
+/// to admission, then sends a stored demo to scoring. Stops before taking a demo once `stop`
+/// is set.
 async fn parse_worker<A: Admit, P: Parse, S: Store>(
     queue: Arc<Mutex<mpsc::UnboundedReceiver<Admitted>>>,
+    mut stop: watch::Receiver<bool>,
     score_tx: mpsc::UnboundedSender<DemoId>,
     admit: Arc<A>,
     parse: Arc<P>,
@@ -429,9 +438,21 @@ async fn parse_worker<A: Admit, P: Parse, S: Store>(
     parse_timeout: Duration,
 ) {
     loop {
-        let Some(demo) = queue.lock().await.recv().await else {
+        let next = {
+            let mut queue = queue.lock().await;
+            tokio::select! {
+                biased;
+                _ = stop.wait_for(|stop| *stop) => None,
+                demo = queue.recv() => demo,
+            }
+        };
+        let Some(demo) = next else {
             return;
         };
+        // The signal may come while this worker waited for the queue lock.
+        if *stop.borrow() {
+            return;
+        }
         let id = demo.id.clone();
         let started = Instant::now();
         info!(demo = %id, "job started");

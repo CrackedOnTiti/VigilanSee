@@ -2,3 +2,4 @@
 //! through admission, parsing, storage and scoring.
 
 pub mod scheduler;
+pub mod shutdown;
