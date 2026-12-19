@@ -58,7 +58,17 @@ impl fmt::Display for Failure {
     }
 }
 
-/// Turns a file in `incoming/` into an admitted demo, or rejects it. Blocking.
+/// How a demo's job ended. Scoring is not part of the job.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    /// Parsed and stored.
+    Stored,
+    /// The parser refused the demo, for this reason.
+    Rejected(Failure),
+}
+
+/// Turns a file in `incoming/` into an admitted demo, or rejects it, and is told how each
+/// admitted demo ended. Blocking: the scheduler calls it with `spawn_blocking`.
 ///
 /// Admit consumes the file: when it returns, the file is no longer in `incoming/`. An
 /// admitted file is moved to quarantine. A rejected file is moved to `rejected/` with the
@@ -66,6 +76,13 @@ impl fmt::Display for Failure {
 pub trait Admit: Send + Sync + 'static {
     /// `name` is the file name inside `incoming/`.
     fn admit(&self, name: &OsStr) -> Result<Admitted, Failure>;
+
+    /// Ends the job of an admitted demo. Called once per demo, with its outcome.
+    ///
+    /// Contract for the intake: on `Stored`, the demo is done; on any other outcome, move it
+    /// from quarantine to `rejected/` with the reason. A demo whose store or parse failed on
+    /// our side is not passed here: it stays in quarantine, waiting for a later run.
+    fn finish(&self, demo: &Admitted, outcome: &Outcome) -> Result<(), Failure>;
 }
 
 /// Parses one admitted demo. Blocking: the scheduler runs it with `spawn_blocking`.
@@ -207,6 +224,7 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
             workers.spawn(parse_worker(
                 parse_rx.clone(),
                 score_tx.clone(),
+                self.admit.clone(),
                 self.parse.clone(),
                 self.store.clone(),
             ));
@@ -282,10 +300,12 @@ fn list_files(dir: &Path) -> io::Result<Vec<OsString>> {
     Ok(names)
 }
 
-/// Takes admitted demos from the shared queue, parses and stores each, then sends it to scoring.
-async fn parse_worker<P: Parse, S: Store>(
+/// Takes admitted demos from the shared queue, parses and stores each, hands the outcome back
+/// to admission, then sends a stored demo to scoring.
+async fn parse_worker<A: Admit, P: Parse, S: Store>(
     queue: Arc<Mutex<mpsc::UnboundedReceiver<Admitted>>>,
     score_tx: mpsc::UnboundedSender<DemoId>,
+    admit: Arc<A>,
     parse: Arc<P>,
     store: Arc<S>,
 ) {
@@ -296,10 +316,22 @@ async fn parse_worker<P: Parse, S: Store>(
         let id = demo.id.clone();
         let started = Instant::now();
         info!(demo = %id, "job started");
-        let end = run_job(demo, &parse, &store).await;
+        let end = run_job(demo.clone(), &parse, &store).await;
         log_job_end(&id, &end, started);
 
-        if matches!(end, JobEnd::Stored) && score_tx.send(id).is_err() {
+        let JobEnd::Done(outcome) = end else {
+            continue;
+        };
+        let admission = admit.clone();
+        let stored = outcome == Outcome::Stored;
+        match spawn_blocking(move || admission.finish(&demo, &outcome)).await {
+            Ok(Ok(())) => {}
+            // Admission errors may contain private names: only the hash is logged.
+            Ok(Err(_)) => error!(demo = %id, "finish failed, the demo stays in quarantine"),
+            Err(_) => error!(demo = %id, "finish task failed, the demo stays in quarantine"),
+        }
+
+        if stored && score_tx.send(id).is_err() {
             error!("scoring is gone, parse worker stops");
             return;
         }
@@ -308,10 +340,10 @@ async fn parse_worker<P: Parse, S: Store>(
 
 /// How one demo's job ended.
 enum JobEnd {
-    Stored,
-    /// The parser refused the demo.
-    Rejected(Failure),
-    /// Our side failed (store error, parser panic). The demo is not judged.
+    /// The demo was judged: admission is told.
+    Done(Outcome),
+    /// Our side failed (store error, parser panic). The demo is not judged and stays in
+    /// quarantine.
     Kept(String),
 }
 
@@ -321,11 +353,11 @@ async fn run_job<P: Parse, S: Store>(demo: Admitted, parse: &Arc<P>, store: &Arc
     let parser = parse.clone();
     let output = match spawn_blocking(move || parser.parse(&demo)).await {
         Ok(Ok(output)) => output,
-        Ok(Err(reason)) => return JobEnd::Rejected(reason),
+        Ok(Err(reason)) => return JobEnd::Done(Outcome::Rejected(reason)),
         Err(err) => return JobEnd::Kept(format!("parse panicked: {err}")),
     };
     match store.store(Parsed { id, output }).await {
-        Ok(()) => JobEnd::Stored,
+        Ok(()) => JobEnd::Done(Outcome::Stored),
         Err(reason) => JobEnd::Kept(format!("store failed: {reason}")),
     }
 }
@@ -334,8 +366,10 @@ async fn run_job<P: Parse, S: Store>(demo: Admitted, parse: &Arc<P>, store: &Arc
 fn log_job_end(id: &DemoId, end: &JobEnd, started: Instant) {
     let elapsed_ms = started.elapsed().as_millis();
     match end {
-        JobEnd::Stored => info!(demo = %id, result = %"stored", elapsed_ms, "job finished"),
-        JobEnd::Rejected(reason) => {
+        JobEnd::Done(Outcome::Stored) => {
+            info!(demo = %id, result = %"stored", elapsed_ms, "job finished")
+        }
+        JobEnd::Done(Outcome::Rejected(reason)) => {
             warn!(demo = %id, result = %"rejected", %reason, elapsed_ms, "job finished")
         }
         JobEnd::Kept(reason) => {
