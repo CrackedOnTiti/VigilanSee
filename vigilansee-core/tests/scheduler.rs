@@ -2,7 +2,8 @@
 //!
 //! A test demo is a small file whose content is its demo id. The fake admission follows the
 //! `Admit` contract: it moves the file out of `incoming/`, to `quarantine/<id>` if admitted,
-//! to `rejected/<name>` with a `<name>.reason` file if not.
+//! to `rejected/<name>` with a `<name>.reason` file if not. When told a demo was rejected
+//! after admission, it moves `quarantine/<id>` to `rejected/<id>` with `<id>.reason`.
 
 use std::ffi::OsStr;
 use std::io;
@@ -14,7 +15,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 use tracing_subscriber::fmt::MakeWriter;
 use vigilansee_core::scheduler::{
-    Admit, Admitted, Config, DemoId, Failure, Parse, Parsed, Resources, Scheduler, Score, Store,
+    Admit, Admitted, Config, DemoId, Failure, Outcome, Parse, Parsed, Resources, Scheduler, Score,
+    Store,
 };
 
 const GIB: u64 = 1024 * 1024 * 1024;
@@ -75,6 +77,9 @@ struct Shared {
     /// The parse of demo "b" waits here for scoring of demo "a" to start.
     score_started_rx: Mutex<Option<mpsc::Receiver<String>>>,
     a_scored_while_b_parsed: AtomicBool,
+    stored: Mutex<Vec<String>>,
+    /// Demo ids `finish` was called for, with the outcome.
+    finished: Mutex<Vec<(String, Outcome)>>,
 }
 
 /// One fake for all four stages.
@@ -102,6 +107,21 @@ impl Admit for Fake {
             path,
         })
     }
+
+    fn finish(&self, demo: &Admitted, outcome: &Outcome) -> Result<(), Failure> {
+        let id = &demo.id.0;
+        if let Outcome::Rejected(reason) = outcome {
+            let rejected = self.0.root.join("rejected");
+            std::fs::rename(&demo.path, rejected.join(id)).unwrap();
+            std::fs::write(rejected.join(format!("{id}.reason")), reason.to_string()).unwrap();
+        }
+        self.0
+            .finished
+            .lock()
+            .unwrap()
+            .push((id.clone(), outcome.clone()));
+        Ok(())
+    }
 }
 
 impl Parse for Fake {
@@ -128,7 +148,8 @@ impl Parse for Fake {
 }
 
 impl Store for Fake {
-    async fn store(&self, _parsed: Parsed) -> Result<(), Failure> {
+    async fn store(&self, parsed: Parsed) -> Result<(), Failure> {
+        self.0.stored.lock().unwrap().push(parsed.id.0);
         Ok(())
     }
 }
@@ -299,6 +320,29 @@ async fn a_parse_failure_is_logged_and_the_next_demo_runs() {
 
     assert_eq!(parse_calls(&fake.0), ["broken", "good"]);
     assert_eq!(scored(&fake.0), ["good"]);
+    // Refused by admission, then by the parser: both end in `rejected/` with a reason.
+    assert_eq!(
+        dir.list("rejected"),
+        [
+            "2-failure-test.dem",
+            "2-failure-test.dem.reason",
+            "broken",
+            "broken.reason"
+        ]
+    );
+    let reason = std::fs::read_to_string(dir.0.join("rejected/broken.reason")).unwrap();
+    assert_eq!(reason, "corrupt header");
+    assert_eq!(dir.list("quarantine"), ["good"]);
+    assert_eq!(
+        *fake.0.finished.lock().unwrap(),
+        [
+            (
+                "broken".to_string(),
+                Outcome::Rejected(Failure("corrupt header".into()))
+            ),
+            ("good".to_string(), Outcome::Stored)
+        ]
+    );
     // The log holds the output of every test in this binary; these lines are only this test's.
     let logs = logs().text();
     assert!(
