@@ -1,7 +1,7 @@
 ---
 title: Run the scheduler
 status: current
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-20
 ---
 
 # Run the scheduler
@@ -42,6 +42,9 @@ Nothing is read, moved or written. Each file is processed once per run, and agai
 - **"... is not set" or "... must be ...":** a variable is missing or not a whole number. `VIGILANSEE_STAGES` only accepts `dry-run`.
 - **"parse_timeout (...) must be above the sandbox time limit (...)":** set `VIGILANSEE_PARSE_TIMEOUT_SECS` higher than `VIGILANSEE_SANDBOX_TIMEOUT_SECS`. The scheduler cannot stop a parse; it only stops waiting for it. It must give up after the sandbox has stopped the parse, or more parses than the pool size would run at once.
 - **"cannot read free memory and cores":** `/proc/meminfo` is missing, usually because the system is not Linux.
+
+## If it stops on its own
+- **"no parse worker is left":** every parse worker died, for example after a panic in a stage. The scheduler stops scanning, so no new demo is admitted that nothing could parse, and exits with a non-zero code. Demos already admitted stay in quarantine. Run it under a restart policy (a supervisor, or Docker's `restart`): at the next start it picks up every pending demo. A parse that panics does not count: it only ends its own demo.
 
 ## Known limits
 - A demo stored but not yet scored when the process dies is not scored again after a restart. This will be handled with the data consistency work.
