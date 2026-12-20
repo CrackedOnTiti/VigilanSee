@@ -82,6 +82,8 @@ def report(rows: dict[str, dict], candidates: int) -> None:
         table[col] = (table[col] * 100).map("{:.0f}%".format)
     table["auc"] = table["auc"].map("{:.3f}".format)
     table[["players", "maps"]] = table[["players", "maps"]].astype(int)
+    if "full coverage" in table:  # runs of matches only (evaluate.chronological_rows)
+        table["full coverage"] = table["full coverage"].map(lambda v: "" if pd.isna(v) else f"{v:.0%}")
     print(table.to_string())
     print(f"\n{candidates} candidates → chance top-1 = {1 / candidates:.1%}. 95% intervals: bootstrap over "
           "players. Zhang 2026 (pros): pairwise AUC 0.956, history AUC 0.975 with 5 demos.")
