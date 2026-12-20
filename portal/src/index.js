@@ -13,6 +13,11 @@ const principles = [
   ["Game-agnostic", "You define the fields and scoring; we analyze what you send."],
 ];
 
+/**
+ * @param {string} sel
+ * @param {string} href
+ * @param {string} text
+ */
 function externalLink(sel, href, text) {
   return h(sel, { attrs: { href, target: "_blank", rel: "noopener noreferrer" } }, text);
 }
@@ -35,9 +40,12 @@ function welcome() {
     h("h1", "Portal"),
     h(
       "p.lead",
-      "VigilanSee is a server-side behavioral analysis service that works alongside existing anti-cheat systems."
+      "VigilanSee is a server-side behavioral analysis service that works alongside existing anti-cheat systems.",
     ),
-    h("p", "This portal is where you will manage your games and follow player analysis. It is in early development."),
+    h(
+      "p",
+      "This portal is where you will manage your games and follow player analysis. It is in early development.",
+    ),
     h("div.actions", [
       externalLink("a.button.primary", DOCS_URL, "Read the documentation"),
       externalLink("a.button", REPO_URL, "View source"),
@@ -50,7 +58,7 @@ function about() {
     h("h2", "How it works"),
     h(
       "dl",
-      principles.flatMap(([term, desc]) => [h("dt", term), h("dd", desc)])
+      principles.flatMap(([term, desc]) => [h("dt", term), h("dd", desc)]),
     ),
   ]);
 }
@@ -63,4 +71,8 @@ function view() {
   ]);
 }
 
-patch(document.getElementById("app"), view());
+const app = document.getElementById("app");
+if (!app) {
+  throw new Error("Missing #app mount point");
+}
+patch(app, view());

@@ -1,7 +1,7 @@
 ---
 title: CI workflows
 status: current
-last_reviewed: 2026-12-10
+last_reviewed: 2026-12-17
 ---
 
 # CI workflows
@@ -27,6 +27,18 @@ Notes:
 - Runs on `ubuntu-latest` with the stable toolchain and a cargo cache (`Swatinem/rust-cache`).
 - Steps run in order and stop at the first failure, so later steps may not have run yet.
 - Tests that need a database or external credentials are not set up in CI yet. The 3 `vigilansee-parser` tests are `#[ignore]`d because they need R2 credentials.
+
+## `ci.yml`: job `portal`
+
+Runs on Ubuntu with Node 22. From [portal/](../../portal/), run `npm ci --ignore-scripts` and the same [scripts](../../portal/package.json) as CI.
+
+| Command | Fails when |
+| --- | --- |
+| `npm run lint` | [Biome](../../portal/biome.json) finds a warning or an error in the source or Webpack configuration. |
+| `npm run format:check` | Biome would reformat those files or `package.json`. |
+| `npm run typecheck` | [TypeScript](../../portal/tsconfig.json) finds a type error in the JavaScript with strict checking enabled. |
+
+The portal stays in JavaScript. TypeScript emits no files. The Docker job below still builds the production bundle.
 
 ## `docker.yml`: job `build (<name>)`
 
