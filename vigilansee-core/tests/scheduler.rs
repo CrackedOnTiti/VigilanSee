@@ -88,6 +88,10 @@ struct Shared {
     parse_timeout: Duration,
     /// Demo ids `finish` was called for, with the outcome.
     finished: Mutex<Vec<(String, Outcome)>>,
+    /// Every parse panics.
+    panic_in_parse: AtomicBool,
+    /// Every store panics. The store runs on the worker task, so the worker dies.
+    panic_in_store: AtomicBool,
 }
 
 /// One fake for all four stages.
@@ -161,6 +165,9 @@ impl Parse for Fake {
     fn parse(&self, demo: &Admitted) -> Result<Vec<u8>, Failure> {
         let s = &self.0;
         s.parse_calls.lock().unwrap().push(demo.id.0.clone());
+        if s.panic_in_parse.load(Ordering::SeqCst) {
+            panic!("parser bug");
+        }
         let active = s.active_parses.fetch_add(1, Ordering::SeqCst) + 1;
         s.max_active_parses.fetch_max(active, Ordering::SeqCst);
 
@@ -190,6 +197,9 @@ impl Parse for Fake {
 
 impl Store for Fake {
     async fn store(&self, parsed: Parsed) -> Result<(), Failure> {
+        if self.0.panic_in_store.load(Ordering::SeqCst) {
+            panic!("store bug");
+        }
         self.0.stored.lock().unwrap().push(parsed.id.0);
         Ok(())
     }
@@ -606,6 +616,70 @@ async fn stops_after_the_running_job(
         .map(|d| d.id.0)
         .collect();
     assert_eq!(pending, ["b", "c"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_parse_that_panics_ends_its_demo_but_not_the_worker() {
+    let dir = TempDir::new("parse-panic");
+    for id in ["p1", "p2", "p3"] {
+        dir.drop_demo(&format!("{id}.dem"), id);
+    }
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0.panic_in_parse.store(true, Ordering::SeqCst);
+
+    // One worker: it only reaches "p2" and "p3" if it survived the panic on the one before.
+    run_until(scheduler(&fake, 1), &fake.0, |s| parse_calls(s).len() == 3).await;
+
+    assert_eq!(parse_calls(&fake.0), ["p1", "p2", "p3"]);
+    assert!(stored(&fake.0).is_empty());
+    // Not judged: the demos stay in quarantine for the next start.
+    assert!(finished(&fake.0).is_empty());
+    assert_eq!(pending_ids(&fake), ["p1", "p2", "p3"]);
+    assert!(
+        logs()
+            .text()
+            .contains("job finished demo=p1 result=not judged reason=parse panicked")
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_demo_is_admitted_once_every_parse_worker_is_dead() {
+    let dir = TempDir::new("dead-workers");
+    for id in ["d1", "d2", "d3"] {
+        dir.drop_demo(&format!("{id}.dem"), id);
+    }
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0.panic_in_store.store(true, Ordering::SeqCst);
+
+    // Two workers. The first scan admits all three demos; "d1" and "d2" each kill a worker,
+    // "d3" stays queued.
+    let task = tokio::spawn(scheduler(&fake, 2).run(std::future::pending::<()>()));
+    wait_for(&fake.0, |s| parse_calls(s).len() == 2).await;
+    tokio::time::sleep(SCAN * 5).await;
+    // Dropped after the last worker died: nothing could parse it.
+    dir.drop_demo("late.dem", "late");
+    tokio::time::sleep(SCAN * 10).await;
+
+    assert_eq!(
+        dir.list("incoming"),
+        ["late.dem"],
+        "admitted with no worker left"
+    );
+    assert_eq!(parse_calls(&fake.0), ["d1", "d2"]);
+    // Admitted before the failure was seen: still in quarantine for restart recovery.
+    assert_eq!(pending_ids(&fake), ["d1", "d2", "d3"]);
+    assert!(
+        task.is_finished(),
+        "the scheduler kept running with no worker"
+    );
+}
+
+fn pending_ids(fake: &Fake) -> Vec<String> {
+    fake.pending()
+        .unwrap()
+        .into_iter()
+        .map(|demo| demo.id.0)
+        .collect()
 }
 
 /// The log output of the whole test binary, captured by one global subscriber. A subscriber
