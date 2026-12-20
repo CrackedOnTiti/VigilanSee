@@ -1,0 +1,46 @@
+name: Attribution
+
+# Fails a pull request whose description or commits credit an AI tool:
+# "Generated with/by" footers and AI co-author or session trailers.
+# Declaring the model used in the description ("AI: <model>"), as
+# CONTRIBUTING.md asks, is allowed.
+
+on:
+  pull_request:
+    branches: [dev, main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  attribution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Description has no AI footer
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if printf '%s' "$BODY" | grep -qiE 'generated (with|by) \[?(claude|chatgpt|codex|copilot|cursor|gemini)|claude\.ai/code'; then
+            echo "::error::The pull request description credits an AI tool. Remove the footer."
+            exit 1
+          fi
+
+      - name: Commits have no AI trailer
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          bad=0
+          for c in $(git rev-list "$BASE..$HEAD"); do
+            msg=$(git log -1 --format=%B "$c")
+            if printf '%s\n' "$msg" | grep -qiE '^(co-authored-by|generated-by):.*(claude|anthropic|openai|chatgpt|codex|copilot|cursor|gemini)|^claude-session:|generated (with|by) \[?(claude|chatgpt|codex|copilot|cursor|gemini)|claude\.ai/code'; then
+              echo "::error::Commit $c credits an AI tool in its message: $(git log -1 --format=%s "$c")"
+              bad=1
+            fi
+          done
+          exit $bad
