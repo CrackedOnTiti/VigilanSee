@@ -57,12 +57,22 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    scheduler
+    let result = scheduler
         .run(async {
             let signal = signal.await;
             info!(signal, "shutdown signal received");
         })
         .await;
-    info!("stopped");
-    ExitCode::SUCCESS
+    match result {
+        Ok(()) => {
+            info!("stopped");
+            ExitCode::SUCCESS
+        }
+        // Exits non-zero so a supervisor restarts it; restart recovery then picks up the
+        // pending demos.
+        Err(err) => {
+            error!(%err, "stopped on a failure");
+            ExitCode::FAILURE
+        }
+    }
 }

@@ -18,8 +18,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 use tracing_subscriber::fmt::MakeWriter;
 use vigilansee_core::scheduler::{
-    Admit, Admitted, Config, DemoId, Failure, Outcome, Parse, Parsed, Resources, Scheduler, Score,
-    Store,
+    Admit, Admitted, Config, DemoId, Failure, Outcome, Parse, Parsed, Resources, RunError,
+    Scheduler, Score, Store,
 };
 
 const GIB: u64 = 1024 * 1024 * 1024;
@@ -258,7 +258,7 @@ async fn run_until(
     wait_for(shared, done).await;
     tokio::time::sleep(SCAN * 5).await;
     stop_tx.send(()).unwrap();
-    task.await.unwrap();
+    task.await.unwrap().unwrap();
 }
 
 async fn wait_for(shared: &Shared, done: impl Fn(&Shared) -> bool) {
@@ -361,7 +361,7 @@ async fn every_file_is_processed_exactly_once() {
     })
     .await;
     stop_tx.send(()).unwrap();
-    task.await.unwrap();
+    task.await.unwrap().unwrap();
 
     assert_eq!(parse_calls(&shared), ["a", "b", "c"]);
     assert_eq!(scored(&shared), ["a", "b", "c"]);
@@ -602,7 +602,7 @@ async fn stops_after_the_running_job(
     // Give the scheduler time to see the signal before "a" ends.
     tokio::time::sleep(SCAN * 5).await;
     release(&fake.0);
-    task.await.unwrap();
+    task.await.unwrap().unwrap();
 
     // The running job finished, nothing else started.
     assert_eq!(parse_calls(&fake.0), ["a"]);
@@ -672,6 +672,8 @@ async fn no_demo_is_admitted_once_every_parse_worker_is_dead() {
         task.is_finished(),
         "the scheduler kept running with no worker"
     );
+    assert_eq!(task.await.unwrap(), Err(RunError::NoParseWorkerLeft));
+    assert!(logs().text().contains("no parse worker is left"));
 }
 
 fn pending_ids(fake: &Fake) -> Vec<String> {

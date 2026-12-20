@@ -233,6 +233,26 @@ impl fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
+/// Why `Scheduler::run` stopped on its own, without a shutdown signal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunError {
+    /// Every parse worker has stopped, so no admitted demo could be parsed any more.
+    NoParseWorkerLeft,
+}
+
+impl fmt::Display for RunError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RunError::NoParseWorkerLeft => f.write_str(
+                "no parse worker is left: scanning stopped, admitted demos stay in quarantine \
+                 for the next start",
+            ),
+        }
+    }
+}
+
+impl std::error::Error for RunError {}
+
 /// `N = max(1, min(free_memory / memory_per_job, cores / cpus_per_job))`.
 pub fn pool_size(config: &Config, resources: &Resources) -> Result<usize, ConfigError> {
     let by_memory = resources
@@ -296,7 +316,16 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
     /// parse. Jobs already running finish or time out, stored demos are scored, and it
     /// returns. Demos still queued stay in quarantine: `Admit::pending` returns them at the
     /// next start.
-    pub async fn run(self, shutdown: impl Future<Output = ()>) {
+    ///
+    /// A parse that panics only ends its own demo: it runs on a blocking task, and the worker
+    /// goes on. A worker dies if something else in its loop panics (a store, for instance) or
+    /// if scoring is gone. Each death is logged. When the last worker is gone, `run` stops
+    /// scanning, since a demo admitted then would never be parsed, and returns
+    /// `RunError::NoParseWorkerLeft`. Demos already admitted stay in quarantine. Dead workers
+    /// are not respawned: whatever killed them would likely kill the next ones, and a restart
+    /// of the process (by a supervisor or a container restart policy) runs restart recovery,
+    /// which picks up every pending demo.
+    pub async fn run(self, shutdown: impl Future<Output = ()>) -> Result<(), RunError> {
         let (stop_tx, stop_rx) = watch::channel(false);
         let (parse_tx, parse_rx) = mpsc::unbounded_channel::<Admitted>();
         let parse_rx = Arc::new(Mutex::new(parse_rx));
@@ -322,14 +351,32 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
         let mut ticker = interval(self.config.scan_interval);
         ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
         tokio::pin!(shutdown);
-        loop {
+        let mut alive = self.pool_size;
+        let outcome = loop {
             tokio::select! {
-                _ = &mut shutdown => break,
+                // A dead worker is seen before the next scan can admit anything.
+                biased;
+                _ = &mut shutdown => break Ok(()),
+                Some(result) = workers.join_next() => {
+                    alive -= 1;
+                    match result {
+                        Err(err) => error!(%err, alive, "parse worker died"),
+                        Ok(()) => error!(alive, "parse worker stopped"),
+                    }
+                    if alive == 0 {
+                        break Err(RunError::NoParseWorkerLeft);
+                    }
+                }
                 _ = ticker.tick() => self.scan(&mut seen, &parse_tx).await,
             }
-        }
+        };
 
-        info!("shutting down: no new parse starts, running jobs finish or time out");
+        match &outcome {
+            Ok(()) => {
+                info!("shutting down: no new parse starts, running jobs finish or time out")
+            }
+            Err(err) => error!(%err, "stopping"),
+        }
         // `stop_tx` lives until the workers are joined, so they only see `true`.
         let _ = stop_tx.send(true);
         drop(parse_tx);
@@ -341,6 +388,7 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
         if let Err(err) = scorer.await {
             error!(%err, "scoring stopped");
         }
+        outcome
     }
 
     /// Queues the demos an earlier run admitted but did not finish, once each.
