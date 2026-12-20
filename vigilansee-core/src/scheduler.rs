@@ -1,10 +1,10 @@
 //! Takes each demo dropped in `incoming/` through four stages: admit, parse, store, score.
 //!
-//! The scheduler lists `incoming/` on a timer. Every file found is admitted, which gives it a
-//! demo id (its hash). A demo id is processed once per session. Admitted demos wait in a queue
-//! for one of N parse workers. A parsed demo is stored, then sent to scoring through a channel,
-//! so scoring runs while other demos are still being parsed. A demo that fails at any stage is
-//! logged with its reason and does not stop the others.
+//! The scheduler scans `incoming/` on a timer. It skips hidden files until the producer
+//! renames them. Admission gives each demo a hash. A hash is processed once per session.
+//! Admitted demos wait for one of N parse workers. A parsed demo is stored, then sent to
+//! scoring through a channel, so scoring can run while other demos are being parsed.
+//! One failure does not stop the others. Admission logs omit file names and error text.
 
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
@@ -45,7 +45,7 @@ pub struct Parsed {
     pub output: Vec<u8>,
 }
 
-/// Why a stage refused or failed on a demo. Only logged.
+/// Why a stage refused or failed on a demo. Admission errors may contain private names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Failure(pub String);
 
@@ -248,31 +248,31 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
 
         for name in names {
             let admit = self.admit.clone();
-            let file = name.clone();
-            match spawn_blocking(move || admit.admit(&file)).await {
+            match spawn_blocking(move || admit.admit(&name)).await {
                 Ok(Ok(demo)) => {
                     if seen.insert(demo.id.clone()) {
-                        info!(demo = %demo.id, file = ?name, "admitted");
+                        info!(demo = %demo.id, "admitted");
                         // Workers only stop after `parse_tx` is dropped, so this cannot fail.
                         let _ = parse_tx.send(demo);
                     } else {
-                        debug!(demo = %demo.id, file = ?name, "already processed");
+                        debug!(demo = %demo.id, "already processed");
                     }
                 }
-                Ok(Err(reason)) => warn!(file = ?name, %reason, "rejected"),
-                Err(err) => error!(file = ?name, %err, "admission panicked"),
+                Ok(Err(_)) => warn!("admission failed"),
+                Err(_) => error!("admission task failed"),
             }
         }
     }
 }
 
-/// Regular files directly in `dir`, sorted by name.
+/// Published regular files directly in `dir`, sorted by name.
 fn list_files(dir: &Path) -> io::Result<Vec<OsString>> {
     let mut names = Vec::new();
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
-        if entry.file_type()?.is_file() {
-            names.push(entry.file_name());
+        let name = entry.file_name();
+        if !name.as_encoded_bytes().starts_with(b".") && entry.file_type()?.is_file() {
+            names.push(name);
         }
     }
     names.sort();
