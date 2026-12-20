@@ -35,9 +35,9 @@ The 9 transfers are Brollan, Jimpphat, MartinezSa, jL, kyxsan, malbsMd, r1nkle, 
 | all maps (leave-one-match-out) | 92 | 1311 | 87% | 83–91% | 0.977 | 0.972–0.981 | 8% | 73% | 85% |
 | past: all maps | 92 | 1095 | 81% | 76–84% | 0.964 | 0.955–0.970 | 10% | 71% | 85% |
 | past: whole match | 92 | 466 | 92% | 88–94% | 0.984 | 0.976–0.989 | 7% | 87% | 94% |
-| past: 2 matches in a row | 64 | 374 | 98% | 96–99% | 0.994 | 0.989–0.997 | 3% | 93% | 98% |
-| past: 3 matches in a row | 56 | 310 | 99% | 99–100% | 0.998 | 0.995–0.999 | 2% | 96% | 100% |
-| past: 5 matches in a row | 36 | 208 | 100% | 99–100% | 0.999 | 0.999–1.000 | 1% | 99% | 100% |
+| past: 2 matches in a row | 64 | 374 | 98% | 96–99% | 0.994 | 0.989–0.997 | 3% | 94% | 99% |
+| past: 3 matches in a row | 56 | 310 | 99% | 99–100% | 0.998 | 0.995–0.999 | 2% | 98% | 100% |
+| past: 5 matches in a row | 36 | 208 | 100% | 99–100% | 0.999 | 0.999–1.000 | 1% | 100% | 100% |
 | past: last 1 maps | 92 | 1095 | 59% | 51–67% | 0.912 | 0.896–0.927 | 17% | 44% | 61% |
 | past: last 3 maps | 76 | 990 | 77% | 71–81% | 0.956 | 0.945–0.965 | 11% | 67% | 83% |
 | past: last 5 maps | 59 | 809 | 81% | 75–86% | 0.964 | 0.956–0.972 | 10% | 76% | 90% |
@@ -48,6 +48,8 @@ The 9 transfers are Brollan, Jimpphat, MartinezSa, jL, kyxsan, malbsMd, r1nkle, 
 | past: > 90 days before | 51 | 546 | 74% | 66–80% | 0.942 | 0.930–0.954 | 14% | 54% | 75% |
 | cross-event | 83 | 1266 | 83% | 78–87% | 0.968 | 0.958–0.974 | 9% | 65% | 81% |
 | **cross-team** | **9** | **178** | **63%** | 52–79% | **0.924** | 0.906–0.956 | 16% | 42% | 61% |
+
+The 2, 3 and 5 match rows are rerun with full match coverage (see [the correction](#correction-full-match-coverage-in-runs-of-matches-2026-12-17)).
 
 `uv run ml/effects.py habits,buy`:
 
@@ -83,6 +85,47 @@ The source of 49% is unknown. It may predate `GAP_CAP` (its comment says "tuned 
 - **Rebrands:** `merge_rebrands` treats two team names sharing at least 3 players as one team. 46 raw names become 36. Nine merges are name variants (for example `Team Spirit`/`Spirit`) and one is a real rebrand, `Sharks` → `DENDELE`.
 - **Missing values:** `standardise` and `past_standard` set them to 0 after z-scoring, which means "exactly the average player". They therefore still add distance against a profile. 2.1% of habits+buy cells are missing, mostly `clip_at_reload` (29%) and `rank_defuser` (20%); 566 of 1,530 rows have at least one. Strafe is 17.5% missing and aim 6.6%.
 - **`ml/vectors/__init__.py`:** not needed. `evaluate.py` and `effects.py` don't import `vectors`, so I didn't recreate it.
+
+## Correction: full match coverage in runs of matches (2026-12-17)
+
+Keyne found that `per_match` and `in_a_row` averaged distances over the union of candidates, and pandas
+skips missing values in a mean. A candidate with a distance in only one match of a run (no profile yet
+at the others) was judged on that single distance. In his synthetic two-match case, A scores 0.622 and
+0.494, B 1.089 and 1.358, C nothing then 0: C won with a mean of 0. Now a candidate counts for a run only
+with a distance in every match of the run (and for a match, in every map), and `chronological.csv` has a
+`full coverage` column: the share of a run's candidates that have a distance in every match, pooled over
+runs. His case is a test in `ml/tests/test_evaluate.py`: C is dropped and A wins.
+
+Rerun of the chronological rows on the same fingerprints (the old code reproduced the published
+`chronological.csv` byte for byte first). Only the three run rows change; `past: whole match` and every
+other row are identical.
+
+Global profile (the Step 1 rows):
+
+| Row | Players | Maps | detect@5% | detect CI | AUC | AUC CI | EER | Top-1 | Top-3 | Full coverage |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2 matches in a row, before | 64 | 374 | 98% | 96–99% | 0.994 | 0.989–0.997 | 3% | 93% | 98% | |
+| 2 matches in a row, after | 64 | 374 | 98% | 96–99% | 0.994 | 0.989–0.997 | 3% | 94% | 99% | 89% |
+| 3 matches in a row, before | 56 | 310 | 99% | 99–100% | 0.998 | 0.995–0.999 | 2% | 96% | 100% | |
+| 3 matches in a row, after | 56 | 310 | 99% | 99–100% | 0.998 | 0.995–0.999 | 2% | 98% | 100% | 83% |
+| 5 matches in a row, before | 36 | 208 | 100% | 99–100% | 0.999 | 0.999–1.000 | 1% | 99% | 100% | |
+| 5 matches in a row, after | 36 | 208 | 100% | 99–100% | 0.999 | 0.999–1.000 | 1% | 100% | 100% | 73% |
+
+Per-map profile, k = 2:
+
+| Row | Players | Maps | detect@5% | detect CI | AUC | AUC CI | EER | Top-1 | Top-3 | Full coverage |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2 matches in a row, before | 64 | 374 | 98% | 96–99% | 0.994 | 0.990–0.997 | 3% | 95% | 99% | |
+| 2 matches in a row, after | 64 | 374 | 98% | 96–99% | 0.994 | 0.990–0.998 | 3% | 97% | 99% | 89% |
+| 3 matches in a row, before | 56 | 310 | 99% | 99–100% | 0.998 | 0.995–0.999 | 1% | 98% | 100% | |
+| 3 matches in a row, after | 56 | 310 | 99% | 99–100% | 0.998 | 0.995–0.999 | 1% | 99% | 100% | 83% |
+| 5 matches in a row, before | 36 | 208 | 100% | 100–100% | 0.999 | 0.999–1.000 | 1% | 100% | 100% | |
+| 5 matches in a row, after | 36 | 208 | 100% | 99–100% | 0.999 | 0.999–1.000 | 1% | 100% | 100% | 73% |
+
+What it changes: nothing for detection and AUC at this precision. Top-1 goes up by 1 to 2 points: some
+impostors only beat the true player because they were scored on a single match. 11% of the candidates of
+2-match runs, 17% for 3 matches and 27% for 5 matches lacked a profile at some match of the run and are
+now left out of that run.
 
 ## Steps 2 and 3: what changed in `ml/evaluate.py`
 
