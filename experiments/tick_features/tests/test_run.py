@@ -96,3 +96,15 @@ def test_a_late_player_has_no_route_but_the_opponent_keeps_the_ct_route(tmp_path
     assert out["A"]["routes"] == {}
     assert out["A"]["movement"].sum() > 0
     assert set(out["B"]["routes"]) == {"CT"}
+
+
+# ---------- data folders ----------
+
+
+def test_matches_without_a_team_change_give_no_transfer_pair():
+    obs = pd.DataFrame({"player": ["1", "1", "2"], "name": ["a", "a", "b"],
+                        "match": ["x-1", "x-2", "x-1"], "demo": ["d1", "d2", "d1"]})
+    assert r.transfer_pairs(obs, {}).empty
+    assert r.transfer_pairs(obs).empty  # the 14-map transfers name other matches
+    pairs = r.transfer_pairs(obs, {"a": ("x-1", "x-2")})
+    assert pairs[["a", "b", "same"]].values.tolist() == [[1, 0, True], [1, 2, False]]

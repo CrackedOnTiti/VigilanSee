@@ -12,8 +12,9 @@ experiment only:
   players who disconnect before the last tick), name and team at that player's last team 2 / 3 row.
   ml/common.py's roster reads the very last tick instead.
 
-Usage (repo root): uv run experiments/tick_features/fingerprints.py [data/demos] [--workers 3]
-Writes data/tick_features/fingerprints/<match>__<demo>.csv, same columns as data/fingerprints/.
+Usage (repo root): uv run experiments/tick_features/fingerprints.py [data/demos] [--out DIR] [--workers 3]
+Writes <out>/<match>__<demo>.csv (default data/tick_features/fingerprints), same columns as
+data/fingerprints/.
 """
 import argparse
 import sys
@@ -53,11 +54,11 @@ def fingerprint(dem: Path) -> pd.DataFrame:
     return table.assign(match=demo.match, map_game=demo.map_game, demo=dem.name, played_on=demo.played_on)
 
 
-def extract_one(dem: Path) -> str:
+def extract_one(dem: Path, out: Path = OUT) -> str:
     start = time.time()
     table = fingerprint(dem)
-    OUT.mkdir(parents=True, exist_ok=True)
-    table.to_csv(OUT / f"{dem.parent.name}__{dem.stem}.csv", index_label="player")
+    out.mkdir(parents=True, exist_ok=True)
+    table.to_csv(out / f"{dem.parent.name}__{dem.stem}.csv", index_label="player")
     teams = table["team"].value_counts().to_dict()
     return f"{dem.name}: {len(table)} players {teams}, {time.time() - start:.0f}s"
 
@@ -65,9 +66,10 @@ def extract_one(dem: Path) -> str:
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description="habits,buy fingerprints with the fixed roster.")
     cli.add_argument("demos", type=Path, nargs="?", default=Path("data/demos"))
+    cli.add_argument("--out", type=Path, default=OUT, help="folder for the fingerprint CSVs")
     cli.add_argument("--workers", type=int, default=3)
     args = cli.parse_args()
     dems = sorted(args.demos.rglob("*.dem"))
     with ProcessPoolExecutor(args.workers) as pool:
-        for line in pool.map(extract_one, dems):
+        for line in pool.map(extract_one, dems, [args.out] * len(dems)):
             print(line, flush=True)
