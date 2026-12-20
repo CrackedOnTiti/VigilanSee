@@ -2,19 +2,24 @@
 //!
 //! A test demo is a small file whose content is its demo id. The fake admission follows the
 //! `Admit` contract: it moves the file out of `incoming/`, to `quarantine/<id>` if admitted,
-//! to `rejected/<name>` with a `<name>.reason` file if not.
+//! to `rejected/<name>` with a `<name>.reason` file if not. When told a demo was rejected
+//! after admission, it moves `quarantine/<id>` to `rejected/<id>` with `<id>.reason`. Its
+//! record of finished demos lives in `Shared`, so it survives a scheduler restart: pending
+//! demos are those in `quarantine/` that were never finished.
 
+use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, mpsc};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
 use tokio::sync::oneshot;
 use tracing_subscriber::fmt::MakeWriter;
 use vigilansee_core::scheduler::{
-    Admit, Admitted, Config, DemoId, Failure, Parse, Parsed, Resources, Scheduler, Score, Store,
+    Admit, Admitted, Config, DemoId, Failure, Outcome, Parse, Parsed, Resources, RunError,
+    Scheduler, Score, Store,
 };
 
 const GIB: u64 = 1024 * 1024 * 1024;
@@ -75,6 +80,18 @@ struct Shared {
     /// The parse of demo "b" waits here for scoring of demo "a" to start.
     score_started_rx: Mutex<Option<mpsc::Receiver<String>>>,
     a_scored_while_b_parsed: AtomicBool,
+    stored: Mutex<Vec<String>>,
+    /// Demo ids whose first parse blocks until `release` is called.
+    hold: Mutex<HashSet<String>>,
+    released: (Mutex<bool>, Condvar),
+    /// Parse timeout of the scheduler; zero means the default, `TIMEOUT`.
+    parse_timeout: Duration,
+    /// Demo ids `finish` was called for, with the outcome.
+    finished: Mutex<Vec<(String, Outcome)>>,
+    /// Every parse panics.
+    panic_in_parse: AtomicBool,
+    /// Every store panics. The store runs on the worker task, so the worker dies.
+    panic_in_store: AtomicBool,
 }
 
 /// One fake for all four stages.
@@ -102,12 +119,55 @@ impl Admit for Fake {
             path,
         })
     }
+
+    fn finish(&self, demo: &Admitted, outcome: &Outcome) -> Result<(), Failure> {
+        let id = &demo.id.0;
+        if let Some(reason) = outcome.reason() {
+            let rejected = self.0.root.join("rejected");
+            std::fs::rename(&demo.path, rejected.join(id)).unwrap();
+            std::fs::write(rejected.join(format!("{id}.reason")), reason).unwrap();
+        }
+        self.0
+            .finished
+            .lock()
+            .unwrap()
+            .push((id.clone(), outcome.clone()));
+        Ok(())
+    }
+
+    fn pending(&self) -> Result<Vec<Admitted>, Failure> {
+        let finished: HashSet<String> = self
+            .0
+            .finished
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(id, _)| id.clone())
+            .collect();
+        let quarantine = self.0.root.join("quarantine");
+        let mut ids: Vec<String> = std::fs::read_dir(&quarantine)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|id| !finished.contains(id))
+            .collect();
+        ids.sort();
+        Ok(ids
+            .into_iter()
+            .map(|id| Admitted {
+                path: quarantine.join(&id),
+                id: DemoId(id),
+            })
+            .collect())
+    }
 }
 
 impl Parse for Fake {
     fn parse(&self, demo: &Admitted) -> Result<Vec<u8>, Failure> {
         let s = &self.0;
         s.parse_calls.lock().unwrap().push(demo.id.0.clone());
+        if s.panic_in_parse.load(Ordering::SeqCst) {
+            panic!("parser bug");
+        }
         let active = s.active_parses.fetch_add(1, Ordering::SeqCst) + 1;
         s.max_active_parses.fetch_max(active, Ordering::SeqCst);
 
@@ -118,6 +178,14 @@ impl Parse for Fake {
             s.a_scored_while_b_parsed.store(true, Ordering::SeqCst);
         }
         std::thread::sleep(s.parse_delay);
+        if s.hold.lock().unwrap().remove(&demo.id.0) {
+            let (released, signal) = &s.released;
+            let guard = released.lock().unwrap();
+            // Bounded, so a failed test does not leave a thread blocked forever.
+            let _ = signal
+                .wait_timeout_while(guard, TIMEOUT, |released| !*released)
+                .unwrap();
+        }
 
         s.active_parses.fetch_sub(1, Ordering::SeqCst);
         if demo.id.0 == "broken" {
@@ -128,7 +196,11 @@ impl Parse for Fake {
 }
 
 impl Store for Fake {
-    async fn store(&self, _parsed: Parsed) -> Result<(), Failure> {
+    async fn store(&self, parsed: Parsed) -> Result<(), Failure> {
+        if self.0.panic_in_store.load(Ordering::SeqCst) {
+            panic!("store bug");
+        }
+        self.0.stored.lock().unwrap().push(parsed.id.0);
         Ok(())
     }
 }
@@ -149,6 +221,12 @@ fn scheduler(fake: &Fake, pool: u64) -> Scheduler<Fake, Fake, Fake, Fake> {
         scan_interval: SCAN,
         memory_per_job: GIB,
         cpus_per_job: 1,
+        parse_timeout: if fake.0.parse_timeout.is_zero() {
+            TIMEOUT
+        } else {
+            fake.0.parse_timeout
+        },
+        sandbox_timeout: Duration::from_millis(1),
     };
     let resources = Resources {
         free_memory: pool * GIB,
@@ -180,7 +258,7 @@ async fn run_until(
     wait_for(shared, done).await;
     tokio::time::sleep(SCAN * 5).await;
     stop_tx.send(()).unwrap();
-    task.await.unwrap();
+    task.await.unwrap().unwrap();
 }
 
 async fn wait_for(shared: &Shared, done: impl Fn(&Shared) -> bool) {
@@ -210,6 +288,31 @@ fn fake(dir: &TempDir, parse_delay: Duration) -> Fake {
         parse_delay,
         ..Shared::default()
     }))
+}
+
+fn finished(shared: &Shared) -> Vec<String> {
+    let mut ids: Vec<String> = shared
+        .finished
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(id, _)| id.clone())
+        .collect();
+    ids.sort();
+    ids
+}
+
+/// Lets every held parse finish.
+fn release(shared: &Shared) {
+    let (released, signal) = &shared.released;
+    *released.lock().unwrap() = true;
+    signal.notify_all();
+}
+
+fn stored(shared: &Shared) -> Vec<String> {
+    let mut stored = shared.stored.lock().unwrap().clone();
+    stored.sort();
+    stored
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -258,7 +361,7 @@ async fn every_file_is_processed_exactly_once() {
     })
     .await;
     stop_tx.send(()).unwrap();
-    task.await.unwrap();
+    task.await.unwrap().unwrap();
 
     assert_eq!(parse_calls(&shared), ["a", "b", "c"]);
     assert_eq!(scored(&shared), ["a", "b", "c"]);
@@ -299,10 +402,33 @@ async fn a_parse_failure_is_logged_and_the_next_demo_runs() {
 
     assert_eq!(parse_calls(&fake.0), ["broken", "good"]);
     assert_eq!(scored(&fake.0), ["good"]);
+    // Refused by admission, then by the parser: both end in `rejected/` with a reason.
+    assert_eq!(
+        dir.list("rejected"),
+        [
+            "2-failure-test.dem",
+            "2-failure-test.dem.reason",
+            "broken",
+            "broken.reason"
+        ]
+    );
+    let reason = std::fs::read_to_string(dir.0.join("rejected/broken.reason")).unwrap();
+    assert_eq!(reason, "corrupt header");
+    assert_eq!(dir.list("quarantine"), ["good"]);
+    assert_eq!(
+        *fake.0.finished.lock().unwrap(),
+        [
+            (
+                "broken".to_string(),
+                Outcome::Rejected(Failure("corrupt header".into()))
+            ),
+            ("good".to_string(), Outcome::Stored)
+        ]
+    );
     // The log holds the output of every test in this binary; these lines are only this test's.
     let logs = logs().text();
     assert!(
-        logs.contains("parse failed demo=broken reason=corrupt header"),
+        logs.contains("job finished demo=broken result=rejected reason=corrupt header"),
         "{logs}"
     );
     assert!(logs.contains("admission failed"), "{logs}");
@@ -323,6 +449,239 @@ async fn scoring_of_a_starts_before_parsing_of_b_finishes() {
     run_until(scheduler(&fake, 1), &fake.0, |s| scored(s).len() == 2).await;
 
     assert!(fake.0.a_scored_while_b_parsed.load(Ordering::SeqCst));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_parse_past_the_timeout_is_rejected_and_the_next_demo_runs() {
+    let dir = TempDir::new("timeout");
+    dir.drop_demo("1.dem", "hangs");
+    dir.drop_demo("2.dem", "after-hang");
+    logs();
+    let fake = Fake(Arc::new(Shared {
+        root: dir.0.clone(),
+        parse_timeout: Duration::from_millis(200),
+        hold: Mutex::new(HashSet::from(["hangs".to_string()])),
+        ..Shared::default()
+    }));
+
+    // One worker: "after-hang" only runs if the worker gave up on "hangs".
+    run_until(scheduler(&fake, 1), &fake.0, |s| {
+        scored(s) == ["after-hang"]
+    })
+    .await;
+
+    assert_eq!(parse_calls(&fake.0), ["after-hang", "hangs"]);
+    assert_eq!(stored(&fake.0), ["after-hang"]);
+    assert_eq!(dir.list("rejected"), ["hangs", "hangs.reason"]);
+    let reason = std::fs::read_to_string(dir.0.join("rejected/hangs.reason")).unwrap();
+    assert_eq!(reason, "parse timed out after 200ms");
+    let logs = logs().text();
+    assert!(
+        logs.contains("job finished demo=hangs result=timed out timeout_ms=200"),
+        "{logs}"
+    );
+    release(&fake.0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn demos_left_pending_are_processed_once_after_a_restart() {
+    let dir = TempDir::new("restart");
+    // What an earlier run left: two admitted demos never finished, one finished.
+    for id in ["left-1", "left-2", "done-earlier"] {
+        std::fs::write(dir.0.join("quarantine").join(id), id).unwrap();
+    }
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0
+        .finished
+        .lock()
+        .unwrap()
+        .push(("done-earlier".into(), Outcome::Stored));
+    // "left-2" is also dropped again, so the first scan sees it too.
+    dir.drop_demo("again.dem", "left-2");
+    dir.drop_demo("fresh.dem", "fresh");
+
+    run_until(scheduler(&fake, 2), &fake.0, |s| scored(s).len() == 3).await;
+
+    assert_eq!(parse_calls(&fake.0), ["fresh", "left-1", "left-2"]);
+    assert_eq!(stored(&fake.0), ["fresh", "left-1", "left-2"]);
+    assert_eq!(scored(&fake.0), ["fresh", "left-1", "left-2"]);
+    assert_eq!(
+        finished(&fake.0),
+        ["done-earlier", "fresh", "left-1", "left-2"]
+    );
+    assert!(dir.list("incoming").is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn killing_the_scheduler_during_a_job_loses_no_demo_and_repeats_none() {
+    let dir = TempDir::new("kill");
+    for id in ["a", "b", "c"] {
+        dir.drop_demo(&format!("{id}.dem"), id);
+    }
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0.hold.lock().unwrap().insert("b".into());
+
+    // First run, one worker: "a" is done, "b" is being parsed, "c" waits. Then it is killed:
+    // the task is aborted without its shutdown path, as a killed process would be.
+    let task = tokio::spawn(scheduler(&fake, 1).run(std::future::pending::<()>()));
+    wait_for(&fake.0, |s| {
+        scored(s) == ["a"] && parse_calls(s) == ["a", "b"]
+    })
+    .await;
+    task.abort();
+    assert!(task.await.unwrap_err().is_cancelled());
+    // The killed parse of "b" returns into nothing.
+    release(&fake.0);
+    assert_eq!(stored(&fake.0), ["a"]);
+
+    // Restart on the same state.
+    run_until(scheduler(&fake, 1), &fake.0, |s| scored(s).len() == 3).await;
+
+    assert_eq!(stored(&fake.0), ["a", "b", "c"]);
+    assert_eq!(scored(&fake.0), ["a", "b", "c"]);
+    assert_eq!(finished(&fake.0), ["a", "b", "c"]);
+    // "b" was parsed twice: the killed attempt and the one after the restart.
+    assert_eq!(parse_calls(&fake.0), ["a", "b", "b", "c"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_new_parse_starts_after_the_shutdown_signal() {
+    let (stop_tx, stop_rx) = oneshot::channel::<()>();
+    stops_after_the_running_job(
+        "shutdown",
+        async {
+            let _ = stop_rx.await;
+        },
+        move || stop_tx.send(()).unwrap(),
+    )
+    .await;
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn sigterm_stops_the_scheduler_like_ctrl_c() {
+    // The handlers are installed here, so the SIGTERM below does not end the test process.
+    let signal = vigilansee_core::shutdown::signal().unwrap();
+    stops_after_the_running_job(
+        "sigterm",
+        async {
+            assert_eq!(signal.await, "SIGTERM");
+        },
+        || {
+            let status = std::process::Command::new("kill")
+                .args(["-TERM", &std::process::id().to_string()])
+                .status()
+                .unwrap();
+            assert!(status.success());
+        },
+    )
+    .await;
+}
+
+/// Runs "a", "b" and "c" with one worker, triggers the shutdown while "a" is parsed, and
+/// checks that "a" ends normally and nothing else starts.
+async fn stops_after_the_running_job(
+    name: &str,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+    trigger: impl FnOnce(),
+) {
+    let dir = TempDir::new(name);
+    for id in ["a", "b", "c"] {
+        dir.drop_demo(&format!("{id}.dem"), id);
+    }
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0.hold.lock().unwrap().insert("a".into());
+
+    let task = tokio::spawn(scheduler(&fake, 1).run(shutdown));
+    // One worker: "a" is being parsed, "b" and "c" are queued.
+    wait_for(&fake.0, |s| {
+        parse_calls(s) == ["a"] && s.root.join("incoming").read_dir().unwrap().count() == 0
+    })
+    .await;
+    trigger();
+    // Give the scheduler time to see the signal before "a" ends.
+    tokio::time::sleep(SCAN * 5).await;
+    release(&fake.0);
+    task.await.unwrap().unwrap();
+
+    // The running job finished, nothing else started.
+    assert_eq!(parse_calls(&fake.0), ["a"]);
+    assert_eq!(stored(&fake.0), ["a"]);
+    assert_eq!(scored(&fake.0), ["a"]);
+    // "b" and "c" wait in quarantine for the next start.
+    let pending: Vec<String> = fake
+        .pending()
+        .unwrap()
+        .into_iter()
+        .map(|d| d.id.0)
+        .collect();
+    assert_eq!(pending, ["b", "c"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_parse_that_panics_ends_its_demo_but_not_the_worker() {
+    let dir = TempDir::new("parse-panic");
+    for id in ["p1", "p2", "p3"] {
+        dir.drop_demo(&format!("{id}.dem"), id);
+    }
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0.panic_in_parse.store(true, Ordering::SeqCst);
+
+    // One worker: it only reaches "p2" and "p3" if it survived the panic on the one before.
+    run_until(scheduler(&fake, 1), &fake.0, |s| parse_calls(s).len() == 3).await;
+
+    assert_eq!(parse_calls(&fake.0), ["p1", "p2", "p3"]);
+    assert!(stored(&fake.0).is_empty());
+    // Not judged: the demos stay in quarantine for the next start.
+    assert!(finished(&fake.0).is_empty());
+    assert_eq!(pending_ids(&fake), ["p1", "p2", "p3"]);
+    assert!(
+        logs()
+            .text()
+            .contains("job finished demo=p1 result=not judged reason=parse panicked")
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_demo_is_admitted_once_every_parse_worker_is_dead() {
+    let dir = TempDir::new("dead-workers");
+    for id in ["d1", "d2", "d3"] {
+        dir.drop_demo(&format!("{id}.dem"), id);
+    }
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0.panic_in_store.store(true, Ordering::SeqCst);
+
+    // Two workers. The first scan admits all three demos; "d1" and "d2" each kill a worker,
+    // "d3" stays queued.
+    let task = tokio::spawn(scheduler(&fake, 2).run(std::future::pending::<()>()));
+    wait_for(&fake.0, |s| parse_calls(s).len() == 2).await;
+    tokio::time::sleep(SCAN * 5).await;
+    // Dropped after the last worker died: nothing could parse it.
+    dir.drop_demo("late.dem", "late");
+    tokio::time::sleep(SCAN * 10).await;
+
+    assert_eq!(
+        dir.list("incoming"),
+        ["late.dem"],
+        "admitted with no worker left"
+    );
+    assert_eq!(parse_calls(&fake.0), ["d1", "d2"]);
+    // Admitted before the failure was seen: still in quarantine for restart recovery.
+    assert_eq!(pending_ids(&fake), ["d1", "d2", "d3"]);
+    assert!(
+        task.is_finished(),
+        "the scheduler kept running with no worker"
+    );
+    assert_eq!(task.await.unwrap(), Err(RunError::NoParseWorkerLeft));
+    assert!(logs().text().contains("no parse worker is left"));
+}
+
+fn pending_ids(fake: &Fake) -> Vec<String> {
+    fake.pending()
+        .unwrap()
+        .into_iter()
+        .map(|demo| demo.id.0)
+        .collect()
 }
 
 /// The log output of the whole test binary, captured by one global subscriber. A subscriber
@@ -368,4 +727,21 @@ impl<'a> MakeWriter<'a> for Captured {
     fn make_writer(&'a self) -> Self::Writer {
         self.clone()
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn each_job_is_logged_by_hash_and_result_never_by_name() {
+    let dir = TempDir::new("job-log");
+    dir.drop_demo("private-job-name.dem", "logged");
+    let fake = fake(&dir, Duration::ZERO);
+
+    run_until(scheduler(&fake, 1), &fake.0, |s| scored(s) == ["logged"]).await;
+
+    let logs = logs().text();
+    assert!(logs.contains("job started demo=logged"), "{logs}");
+    assert!(
+        logs.contains("job finished demo=logged result=stored elapsed_ms="),
+        "{logs}"
+    );
+    assert!(!logs.contains("private-job-name"), "{logs}");
 }
