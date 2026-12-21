@@ -64,13 +64,20 @@ It survives `docker compose down` and is deleted by `docker compose down -v`. Th
 
 ### Back up
 
-With the stack running, dump the database to a file on your machine:
+With the stack running, dump the database to a folder outside the checkout. Inside the checkout, Git can pick the file up and `COPY . .` sends it to Docker.
 
 ```bash
-docker compose exec -T db pg_dump -U vigilansee -d vigilansee > vigilansee-backup.sql
+mkdir -p ~/vigilansee-backups
+docker compose exec -T db pg_dump -U vigilansee -d vigilansee > ~/vigilansee-backups/vigilansee.sql
 ```
 
-Keep the file outside the repo, or under `tmp/`, which is ignored. Never commit it.
+Check that the dump is not empty and that `pg_dump` wrote it to the end:
+
+```bash
+test -s ~/vigilansee-backups/vigilansee.sql && grep -q 'PostgreSQL database dump complete' ~/vigilansee-backups/vigilansee.sql && echo "dump OK"
+```
+
+If it does not print `dump OK`, do not go on to the restore: `docker compose down -v` would delete the only good copy.
 
 ### Restore
 
@@ -79,11 +86,11 @@ The API creates its table at startup, so restore into an empty volume before the
 ```bash
 docker compose down -v
 docker compose up -d --wait db
-docker compose exec -T db psql -U vigilansee -d vigilansee < vigilansee-backup.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U vigilansee -d vigilansee < ~/vigilansee-backups/vigilansee.sql
 docker compose up -d
 ```
 
-`docker compose down -v` deletes the current data: back it up first if you need it.
+`docker compose down -v` deletes the current data: back it up and check the dump first. With `ON_ERROR_STOP=1`, `psql` stops at the first error and exits with a non-zero code. If it does, fix the cause and restore again into an empty volume before you start the API.
 
 ## Scheduler exit codes
 
