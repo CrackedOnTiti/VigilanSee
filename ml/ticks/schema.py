@@ -135,9 +135,10 @@ def write(df: pd.DataFrame, table: str, path: Path) -> None:
         pq.write_table(arrow, path, compression="zstd")
 
 
-def read(path: Path) -> pd.DataFrame:
-    """Read one table back (dictionary columns come back as pandas categoricals)."""
-    return pq.read_table(path).to_pandas()
+def read(path: Path, *, columns: list[str] | tuple[str, ...] | None = None) -> pd.DataFrame:
+    """Read all or selected columns. Dictionary columns become pandas categoricals."""
+    projection = list(columns) if columns is not None else None
+    return pq.read_table(path, columns=projection).to_pandas()
 
 
 def empty(table: str) -> pd.DataFrame:

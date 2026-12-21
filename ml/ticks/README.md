@@ -35,6 +35,18 @@ The modules import each other by bare name (`import schema`), like the other `ml
 not import `ml/common.py` because it imports demoparser2 at the top; `TICKRATE`, the team codes and
 the `-pN` naming rule are repeated in `transform.py` instead.
 
+`schema.read(path)` reads the full table. For a single feature, select the columns it needs
+at read time. This keeps all rows and avoids loading the other columns.
+
+```python
+import schema
+from features import player_states, round_bounds
+
+bounds = round_bounds(schema.read(path, columns=["round", "tick", "phase"]))
+movement = schema.read(path, columns=["steamid", "tick", "alive", "phase", "vx", "vy", "yaw"])
+states = player_states(movement, steamid)
+```
+
 ## Features (`features.py`)
 
 All distributions are returned as **counts** so they add up across matches and can be shrunk toward

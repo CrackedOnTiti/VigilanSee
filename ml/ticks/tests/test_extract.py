@@ -136,6 +136,22 @@ def test_demo_table_has_one_row_per_player(tables):
     assert demo["missing_buttons"].isna().all()
 
 
+def test_read_selects_columns_in_parquet(tables, tmp_path, monkeypatch):
+    path = tmp_path / "ticks.parquet"
+    schema.write(tables["ticks"], "ticks", path)
+    full = schema.read(path)
+    columns = ("weapon", "x", "steamid", "tick")
+    read_table = pq.read_table
+
+    def check_projection(source, **kwargs):
+        assert kwargs["columns"] == list(columns)
+        return read_table(source, **kwargs)
+
+    monkeypatch.setattr(pq, "read_table", check_projection)
+    selected = schema.read(path, columns=columns)
+    pd.testing.assert_frame_equal(selected, full[list(columns)], check_exact=True)
+
+
 def test_parquet_round_trip_keeps_schema(tables, tmp_path):
     for name, table in tables.items():
         path = IDENT.output_path(tmp_path, name)
