@@ -14,8 +14,6 @@ Organised with the [Diátaxis](https://diataxis.fr) framework. Each page has one
 | fix or do one specific thing         | [`how-to/`](how-to/)               |
 | understand why things are the way they are | [`explanation/`](explanation/) |
 
-Tutorials (guided first run of the stack) will be added once the application stabilises. Writing them now would mean rewriting them every week.
-
 ## Reference
 - [CI workflows](reference/ci-workflows.md)
 - [Repository rules](reference/repo-rules.md)
