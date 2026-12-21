@@ -1,29 +1,69 @@
 ---
 title: Environment variables
-status: draft
-last_reviewed: 2026-12-19
+status: current
+last_reviewed: 2026-12-21
 ---
 
 # Environment variables
 
-> Draft. Built from what the code reads. R2 variable names checked against `aws-creds` 0.39.1 in `Cargo.lock` on 2026-12-04.
+Every variable the code reads today, built from the code. Library versions come from [`Cargo.lock`](../../Cargo.lock).
 
-Never commit real values. `.env` files must stay in `.gitignore`. The parser loads a local `.env` through `dotenvy` if one exists. The `vigilansee-core` binary does not: export its variables ([run the scheduler](../how-to/run-the-scheduler.md)).
+Never commit real values. `.env` files must stay in [`.gitignore`](../../.gitignore). [`.env.example`](../../.env.example) lists the variables you set by hand, with placeholder values.
 
-| Variable                  | Used by              | Purpose                                   | Required for        |
-|---------------------------|----------------------|-------------------------------------------|---------------------|
-| `DATABASE_URL`            | root binary, `vigilansee-db` | Postgres connection string        | running the app     |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `vigilansee-parser` | R2 access key and secret, read by `Credentials::default()` (environment first, then an AWS profile file). Template in `.env.example`. | anything that lists or downloads demos |
-| `VIGILANSEE_STAGES`       | `vigilansee-core` binary | Stages to run with. Only `dry-run` exists: stand-in stages that read, move and store nothing. | running the scheduler |
-| `VIGILANSEE_INCOMING`     | `vigilansee-core` binary | Directory where demos are dropped. | running the scheduler |
-| `VIGILANSEE_SCAN_INTERVAL_SECS` | `vigilansee-core` binary | Seconds between two listings of the incoming directory. | running the scheduler |
-| `VIGILANSEE_MEMORY_PER_JOB_MIB` | `vigilansee-core` binary | Memory one parse needs, in MiB. Divides the free memory to size the pool. Must not be 0. | running the scheduler |
-| `VIGILANSEE_CPUS_PER_JOB` | `vigilansee-core` binary | Cores one parse needs. Divides the cores to size the pool. Must not be 0. | running the scheduler |
-| `VIGILANSEE_PARSE_TIMEOUT_SECS` | `vigilansee-core` binary | Seconds the scheduler waits for one parse before rejecting the demo as timed out. Must be above `VIGILANSEE_SANDBOX_TIMEOUT_SECS`. | running the scheduler |
-| `VIGILANSEE_SANDBOX_TIMEOUT_SECS` | `vigilansee-core` binary | The sandbox time limit for one parse, as set in the sandbox. Only used to check `VIGILANSEE_PARSE_TIMEOUT_SECS`. | running the scheduler |
+## API (root binary)
+
+| Variable | Type | Default | Read by | Purpose |
+|---|---|---|---|---|
+| `DATABASE_URL` | Postgres connection string | none: the binary panics with `DATABASE_URL must be set` | [`src/main.rs`](../../src/main.rs) | the database the API connects to. [`docker-compose.yml`](../../docker-compose.yml) sets it to `postgresql://vigilansee:vigilansee@db:5432/vigilansee`. |
+
+The listening address `0.0.0.0:8080` is not a variable: it is fixed in [`vigilansee-api/src/web.rs`](../../vigilansee-api/src/web.rs).
+
+## Scheduler (`vigilansee-core` binary)
+
+Read by [`vigilansee-core/src/settings.rs`](../../vigilansee-core/src/settings.rs). Every one is required and none has a default: the binary stops at startup with exit code 1 if one is missing or invalid. The binary does not load a `.env` file: export them ([run the scheduler](../how-to/run-the-scheduler.md)).
+
+| Variable | Type | Purpose |
+|---|---|---|
+| `VIGILANSEE_STAGES` | text, only `dry-run` | stages to run with. `dry-run` is the only one: stand-in stages that read, move and store nothing. |
+| `VIGILANSEE_INCOMING` | directory path, not empty | where demos are dropped |
+| `VIGILANSEE_SCAN_INTERVAL_SECS` | whole number of seconds | time between two listings of the incoming directory |
+| `VIGILANSEE_MEMORY_PER_JOB_MIB` | whole number of MiB, above 0 | memory one parse needs; divides the free memory to size the parse pool |
+| `VIGILANSEE_CPUS_PER_JOB` | whole number, above 0 | cores one parse needs; divides the cores to size the parse pool |
+| `VIGILANSEE_PARSE_TIMEOUT_SECS` | whole number of seconds, above `VIGILANSEE_SANDBOX_TIMEOUT_SECS` | how long the scheduler waits for one parse before rejecting the demo as timed out |
+| `VIGILANSEE_SANDBOX_TIMEOUT_SECS` | whole number of seconds | the sandbox time limit for one parse; only used to check `VIGILANSEE_PARSE_TIMEOUT_SECS` |
+
+## R2 client (`vigilansee-parser`)
+
+No binary uses this crate. `R2Client::new` in [`vigilansee-parser/src/lib.rs`](../../vigilansee-parser/src/lib.rs) first loads a local `.env` file through `dotenvy` if one exists, then calls `Credentials::default()` from `aws-creds` 0.40.0.
+
+| Variable | Type | Default | Read by | Purpose |
+|---|---|---|---|---|
+| `AWS_ACCESS_KEY_ID` | text | none | `aws-creds` | R2 access key |
+| `AWS_SECRET_ACCESS_KEY` | text | none | `aws-creds` | R2 secret key |
+
+If these two are not set, `aws-creds` looks for credentials elsewhere, starting with an AWS profile file. `R2Client::new` panics if it finds none.
+
+## Logging
+
+| Variable | Type | Default | Read by | Purpose |
+|---|---|---|---|---|
+| `NO_COLOR` | any non-empty value | unset: colours on | `tracing-subscriber` 0.3.23, started in [`vigilansee-api/src/web.rs`](../../vigilansee-api/src/web.rs) and [`vigilansee-core/src/main.rs`](../../vigilansee-core/src/main.rs) | turns off colours in the log |
+
+`RUST_LOG` is not read: the `env-filter` feature of `tracing-subscriber` is not enabled. The log level is fixed at INFO.
+
+## Set by Docker Compose for Postgres
+
+[`docker-compose.yml`](../../docker-compose.yml) sets these for the `db` service. The `postgres:16` image reads them when it creates the database on an empty volume.
+
+| Variable | Value |
+|---|---|
+| `POSTGRES_USER` | `vigilansee` |
+| `POSTGRES_PASSWORD` | `vigilansee` |
+| `POSTGRES_DB` | `vigilansee` |
 
 ## In CI
-The test workflows (`ci.yml`, `docker.yml`) set only `CARGO_TERM_COLOR=always` and get no secrets, so any test that needs the database or the bucket cannot rely on them. Options when that changes: a Postgres `services:` block for the database, and GitHub Actions secrets for R2 (or mark the test `#[ignore]`).
+
+[`ci.yml`](../../.github/workflows/ci.yml) sets only `CARGO_TERM_COLOR=always`. Neither it nor [`docker.yml`](../../.github/workflows/docker.yml) gets a secret, so a test that needs the database or the bucket cannot run there.
 
 Repository secrets used by other workflows:
 
@@ -33,6 +73,7 @@ Repository secrets used by other workflows:
 | `SSH_KEY` | `mirror.yml` | private SSH key that pushes the repository to the Epitech school mirror |
 
 ## Adding a variable
-1. Add it to this table in the same PR.
-2. Add a placeholder to `.env.example` if the repo has one.
+
+1. Add it to this page in the same PR.
+2. Add a placeholder to `.env.example` if people set it by hand.
 3. If CI needs it, add it as a GitHub secret and reference it in the workflow.
