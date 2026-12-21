@@ -53,14 +53,15 @@ def extract_one(dem: Path, out: Path) -> str:
     """Parse, transform, validate and write the three tables of one demo (runs in a worker)."""
     start, ident = time.time(), DemoId.of(dem)
     tables = transform(*parse_demo(dem), ident, played_on(dem))
-    for name, table in tables.items():
-        schema.to_arrow(table, name)  # validate all three before writing any
-    for name, table in tables.items():
-        schema.write(table, name, ident.output_path(out, name))
     missing = tables["demo"]["missing_buttons"].iloc[0] if len(tables["demo"]) else None
+    # Validate every table before the first write. Reuse the converted buffers.
+    validated = {name: schema.to_arrow(frame, name) for name, frame in tables.items()}
+    del tables
+    for name, arrow in validated.items():
+        schema.write_arrow(arrow, name, ident.output_path(out, name))
     note = f", no source for buttons: {missing}" if missing else ""
-    return (f"{dem.name}: {len(tables['ticks'])} tick rows, {len(tables['events'])} events, "
-            f"{len(tables['demo'])} players{note}, {time.time() - start:.0f}s")
+    return (f"{dem.name}: {len(validated['ticks'])} tick rows, {len(validated['events'])} events, "
+            f"{len(validated['demo'])} players{note}, {time.time() - start:.0f}s")
 
 
 def demos_to_process(target: Path, out: Path, force: bool) -> list[Path]:

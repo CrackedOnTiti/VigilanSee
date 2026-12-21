@@ -121,7 +121,13 @@ def _check_in(df: pd.DataFrame, table: str, column: str, allowed: tuple[str, ...
 
 def write(df: pd.DataFrame, table: str, path: Path) -> None:
     """Validate then write one table as a zstd-compressed Parquet file."""
-    arrow = to_arrow(df, table)
+    write_arrow(to_arrow(df, table), table, path)
+
+
+def write_arrow(arrow: pa.Table, table: str, path: Path) -> None:
+    """Write a table already validated by to_arrow."""
+    if not arrow.schema.equals(TABLES[table]):
+        raise SchemaError(f"{table}: unexpected Arrow schema")
     path.parent.mkdir(parents=True, exist_ok=True)
     if table == "ticks":
         # Tick numbers repeat in order. Keep dictionaries for low-cardinality columns only.
