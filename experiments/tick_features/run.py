@@ -46,10 +46,13 @@ and the scored pairs in <cache> (default data/tick_features/). The defaults are 
 matches. With no transfer pair in the data, the transfer test is skipped.
 """
 import argparse
+import hashlib
 import itertools
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import numpy as np
 import pandas as pd
@@ -125,33 +128,71 @@ def tick_vectors(d: Path) -> dict[str, dict]:
     return out
 
 
+def _inputs(ticks, fingerprints):
+    """Snapshot the inventory to detect changes while loading."""
+    inventory = {}
+    for csv in sorted(fingerprints.glob("*.csv")):
+        folder = ticks.joinpath(*csv.stem.split("__", 1))
+        files = (folder / "ticks.parquet", folder / "events.parquet", folder / "demo.parquet", csv)
+        inventory[files] = tuple((s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
+                                 for s in map(Path.stat, files))
+    return inventory
+
+
+def _digest(files):
+    hashes = []
+    for path in files:
+        with path.open("rb") as stream:
+            hashes.append(hashlib.file_digest(stream, "sha256").digest())
+    return tuple(hashes)
+
+
+def _map_rows(csv, demo, vectors):
+    table = pd.read_csv(csv, dtype={"player": str})
+    table = table[table["player"].isin(vectors)]
+    obs = table[["player", "name", "team", "match"]].copy()
+    obs["map"] = str(schema.read(demo)["map"].iloc[0])
+    obs["demo"] = csv.stem
+    features = [c for c in table.columns if c.startswith(("habits.", "buy."))]
+    return obs, table[features].astype(float)
+
+
 def load_observations(ticks: Path = TICKS, fingerprints: Path = FINGERPRINTS,
                       cache_dir: Path = CACHE) -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
-    """Observation table (player, name, team, match, map, demo key), habits,buy features, tick vectors,
-    all in the same row order. Only observations present in both sources are kept."""
-    cache = cache_dir / "tick_vectors.pkl"
-    if cache.exists():
-        vectors = pd.read_pickle(cache)
-    else:
-        vectors = {f"{d.parent.name}__{d.name}": tick_vectors(d)
-                   for d in sorted(p.parent for p in ticks.glob("*/*/ticks.parquet"))}
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        pd.to_pickle(vectors, cache)
-    rows, base = [], []
-    for csv in sorted(fingerprints.glob("*.csv")):
-        table = pd.read_csv(csv, dtype={"player": str})
-        key = csv.stem
-        demo = schema.read(ticks / key.split("__")[0] / key.split("__")[1] / "demo.parquet")
-        map_name = str(demo["map"].iloc[0])
-        for _, r in table.iterrows():
-            if r["player"] not in vectors.get(key, {}):
+    """Keep matching observations in CSV order. Cache each map by content."""
+    cache = cache_dir / "observations_v2.pkl"
+    previous = pd.read_pickle(cache) if cache.exists() else {}
+    before = _inputs(ticks, fingerprints)
+    current = {}
+    rows, base, tick = [], [], []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for files, hashes in zip(before, pool.map(_digest, before), strict=True):
+            tick_path, _, demo, csv = files
+            key = csv.stem
+            old = previous.get(key)
+            if old is not None and old[0] == hashes:
+                _, vectors, obs, features = old
+            else:
+                # Only ticks and events affect the expensive per-player vectors.
+                vectors = old[1] if old is not None and old[0][:2] == hashes[:2] else tick_vectors(tick_path.parent)
+                obs, features = _map_rows(csv, demo, vectors)
+            current[key] = (hashes, vectors, obs, features)
+            if obs.empty:
                 continue
-            rows.append({"player": r["player"], "name": r["name"], "team": r["team"],
-                         "match": r["match"], "map": map_name, "demo": key})
-            base.append(r[[c for c in table.columns if c.startswith(("habits.", "buy."))]])
-    obs = pd.DataFrame(rows)
-    tick = [vectors[o.demo][o.player] for o in obs.itertuples()]
-    return obs, pd.DataFrame(base).reset_index(drop=True).astype(float), tick
+            rows.append(obs)
+            base.append(features)
+            tick.extend(vectors[player] for player in obs["player"])
+    if before != _inputs(ticks, fingerprints):
+        raise RuntimeError("Tick inputs changed during loading. Retry on stable files.")
+    if previous.keys() != current.keys() or any(current[k][0] != previous[k][0] for k in current):
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(dir=cache_dir, delete_on_close=False) as tmp:
+            pd.to_pickle(current, tmp)
+            tmp.close()
+            Path(tmp.name).replace(cache)
+    if not rows:
+        return pd.DataFrame(), pd.DataFrame(), []
+    return pd.concat(rows, ignore_index=True), pd.concat(base, ignore_index=True), tick
 
 
 # ---------- pair distances ----------

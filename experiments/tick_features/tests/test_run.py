@@ -87,6 +87,100 @@ def test_a_player_missing_from_the_first_live_tick_loses_only_that_route(tmp_pat
     assert out["A"]["movement"].sum() > 0  # A's other vectors are still computed
 
 
+def _map(tmp_path, monkeypatch, name, pitch=0.0):
+    monkeypatch.setattr(r, "CACHE", tmp_path)
+    monkeypatch.setattr(r, "TICKS", tmp_path / "ticks")
+    monkeypatch.setattr(r, "FINGERPRINTS", tmp_path / "fp")
+    r.FINGERPRINTS.mkdir(exist_ok=True)
+    key = f"match__{name}"
+    path = r.TICKS / "match" / name
+    path.mkdir(parents=True, exist_ok=True)
+    ticks = _tick_rows({"A": [(1, 0, "freeze"), (2, 0, "live"), (3, 0, "live"), (4, 0, "live")]})
+    ticks["demo_id"] = key
+    ticks["pitch"] = np.float32(pitch)
+    schema.write(ticks, "ticks", path / "ticks.parquet")
+    schema.write(schema.empty("events"), "events", path / "events.parquet")
+    pd.DataFrame([{"map": name}]).to_parquet(path / "demo.parquet")
+    pd.DataFrame([{"player": "A", "team": "test", "name": "a", "match": "match",
+                   "habits.x": 1}]).to_csv(r.FINGERPRINTS / f"{key}.csv", index=False)
+    return path
+
+
+def test_cache_tracks_maps(tmp_path, monkeypatch):
+    first = _map(tmp_path, monkeypatch, "m1")
+    r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)
+    _map(tmp_path, monkeypatch, "m2")
+    assert r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)[0].demo.tolist() == ["match__m1", "match__m2"]
+    first.rename(tmp_path / "removed")
+    with np.testing.assert_raises(FileNotFoundError):
+        r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)
+    (r.FINGERPRINTS / "match__m1.csv").unlink()
+    assert r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)[0].demo.tolist() == ["match__m2"]
+
+
+def test_cache_refreshes_changed_vectors(tmp_path, monkeypatch):
+    _map(tmp_path, monkeypatch, "m1")
+    old = r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)[2][0]["pitch"]
+    path = _map(tmp_path, monkeypatch, "m1", 15)
+    expected = r.tick_vectors(path)["A"]["pitch"]
+    assert not np.array_equal(old, expected)
+    np.testing.assert_array_equal(r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)[2][0]["pitch"], expected)
+
+
+def test_refresh_metadata_without_rebuilding_vectors(tmp_path, monkeypatch):
+    folder = _map(tmp_path, monkeypatch, "m1")
+    r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)
+
+    def unexpected(_):
+        raise AssertionError("unchanged vectors were recomputed")
+
+    monkeypatch.setattr(r, "tick_vectors", unexpected)
+    csv = r.FINGERPRINTS / "match__m1.csv"
+    table = pd.read_csv(csv)
+    table["habits.x"] = 7
+    table.to_csv(csv, index=False)
+    assert r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)[1]["habits.x"].tolist() == [7.0]
+    pd.DataFrame([{"map": "new"}]).to_parquet(folder / "demo.parquet")
+    assert r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)[0]["map"].tolist() == ["new"]
+
+
+def test_refuse_changed_inputs_during_load(tmp_path, monkeypatch):
+    _map(tmp_path, monkeypatch, "m1")
+    original = r.tick_vectors
+
+    def replace(folder):
+        _map(tmp_path, monkeypatch, "m1", 15)
+        return original(folder)
+
+    monkeypatch.setattr(r, "tick_vectors", replace)
+    with np.testing.assert_raises_regex(RuntimeError, "inputs changed"):
+        r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)
+    assert not (tmp_path / "observations_v2.pkl").exists()
+
+
+def test_unmatched_csv_cannot_add_features(tmp_path, monkeypatch):
+    _map(tmp_path, monkeypatch, "m1")
+    _map(tmp_path, monkeypatch, "m2")
+    csv = r.FINGERPRINTS / "match__m2.csv"
+    unrelated = pd.read_csv(csv).assign(player="B")
+    unrelated["buy.unrelated"] = 3
+    unrelated.to_csv(csv, index=False)
+    for _ in range(2):
+        obs, features, vectors = r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)
+        assert len(obs) == len(features) == len(vectors) == 1
+        assert features.columns.tolist() == ["habits.x"]
+
+
+def test_changing_source_folders_with_one_cache(tmp_path, monkeypatch):
+    cache = tmp_path / "new" / "cache"
+    for attempt, pitch in enumerate((0, 20, 0)):
+        root = tmp_path / str(attempt)
+        root.mkdir()
+        d = _map(root, monkeypatch, "m", pitch)
+        actual = r.load_observations(r.TICKS, r.FINGERPRINTS, cache)
+        np.testing.assert_equal(actual[2][0], r.tick_vectors(d)["A"])
+
+
 def test_a_late_player_has_no_route_but_the_opponent_keeps_the_ct_route(tmp_path):
     b = [(1, 0, "freeze")] + [(t, 0, "live") for t in range(2, 20)]
     ticks = _tick_rows({"A": [t for t in b if t[0] != 2], "B": b})
