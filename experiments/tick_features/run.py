@@ -39,11 +39,15 @@ intervals from an identity bootstrap: a positive weighs as often as its player i
 often as both its players are (copied from feature/benchmark's ml/zhang.py and ml/metrics.py).
 
 Usage (repo root): uv run experiments/tick_features/run.py [--resamples 1000]
-Writes experiments/tick_features/{results,transfer_ranks}.csv; caches per-map vectors and the
-scored pairs in data/tick_features/.
+  [--ticks DIR] [--fingerprints DIR] [--cache DIR] [--out DIR] [--transfers FILE]
+Writes <out>/{results,transfer_ranks}.csv (default experiments/tick_features/); caches per-map vectors
+and the scored pairs in <cache> (default data/tick_features/). The defaults are the 14-map run.
+--transfers: a JSON file {name: [before prefix, after prefix]} replacing TRANSFERS, for another set of
+matches. With no transfer pair in the data, the transfer test is skipped.
 """
 import argparse
 import itertools
+import json
 import sys
 from pathlib import Path
 
@@ -121,21 +125,23 @@ def tick_vectors(d: Path) -> dict[str, dict]:
     return out
 
 
-def load_observations() -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
+def load_observations(ticks: Path = TICKS, fingerprints: Path = FINGERPRINTS,
+                      cache_dir: Path = CACHE) -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
     """Observation table (player, name, team, match, map, demo key), habits,buy features, tick vectors,
     all in the same row order. Only observations present in both sources are kept."""
-    cache = CACHE / "tick_vectors.pkl"
+    cache = cache_dir / "tick_vectors.pkl"
     if cache.exists():
         vectors = pd.read_pickle(cache)
     else:
         vectors = {f"{d.parent.name}__{d.name}": tick_vectors(d)
-                   for d in sorted(p.parent for p in TICKS.glob("*/*/ticks.parquet"))}
+                   for d in sorted(p.parent for p in ticks.glob("*/*/ticks.parquet"))}
+        cache_dir.mkdir(parents=True, exist_ok=True)
         pd.to_pickle(vectors, cache)
     rows, base = [], []
-    for csv in sorted(FINGERPRINTS.glob("*.csv")):
+    for csv in sorted(fingerprints.glob("*.csv")):
         table = pd.read_csv(csv, dtype={"player": str})
         key = csv.stem
-        demo = schema.read(TICKS / key.split("__")[0] / key.split("__")[1] / "demo.parquet")
+        demo = schema.read(ticks / key.split("__")[0] / key.split("__")[1] / "demo.parquet")
         map_name = str(demo["map"].iloc[0])
         for _, r in table.iterrows():
             if r["player"] not in vectors.get(key, {}):
@@ -237,11 +243,21 @@ def sample_pairs(obs: pd.DataFrame, rng: np.random.Generator, cross_match: bool)
     return pd.DataFrame({"a": i[picked], "b": j[picked], "same": same[picked]})
 
 
-def transfer_pairs(obs: pd.DataFrame) -> pd.DataFrame:
+def transfer_pairs(obs: pd.DataFrame, transfers: dict = TRANSFERS) -> pd.DataFrame:
     """Each transfer player's after-maps (query, column a) against his before-maps and every other
-    player's maps outside the query's match."""
+    player's maps outside the query's match. Raises ValueError if a name matches more than one SteamID
+    or if a before prefix and an after prefix match a common match."""
+    matches = obs["match"].drop_duplicates()
+    for name, (before, after) in transfers.items():
+        ids = sorted(obs.loc[obs["name"].str.lower() == name.lower(), "player"].unique())
+        if len(ids) > 1:
+            raise ValueError(f"transfer {name!r} matches several SteamIDs: {ids}")
+        common = sorted(set(matches[matches.str.startswith(before)])
+                        & set(matches[matches.str.startswith(after)]))
+        if common:
+            raise ValueError(f"transfer {name!r}: before {before!r} and after {after!r} both match {common}")
     rows = []
-    for name, (before, after) in TRANSFERS.items():
+    for name, (before, after) in transfers.items():
         mine = obs["name"].str.lower() == name.lower()
         queries = np.flatnonzero(mine & obs["match"].str.startswith(after))
         own = np.flatnonzero(mine & obs["match"].str.startswith(before))
@@ -398,8 +414,9 @@ def transfer_ranks(pairs: pd.DataFrame, distance: np.ndarray, obs: pd.DataFrame)
     return pd.DataFrame(rows)
 
 
-def main(resamples: int) -> None:
-    obs, features, tick = load_observations()
+def main(resamples: int, *, ticks: Path = TICKS, fingerprints: Path = FINGERPRINTS, cache: Path = CACHE,
+         out: Path = OUT, transfers: dict = TRANSFERS) -> None:
+    obs, features, tick = load_observations(ticks, fingerprints, cache)
     ids, player = np.unique(obs["player"], return_inverse=True)
     fold_of = np.random.default_rng([SEED, 1]).permutation(len(ids)) % FOLDS
     fold = fold_of[player]
@@ -411,7 +428,9 @@ def main(resamples: int) -> None:
 
     tests = {"all": sample_pairs(obs, rng, cross_match=False),
              "cross-match": sample_pairs(obs, rng, cross_match=True),
-             "transfer": transfer_pairs(obs)}
+             "transfer": transfer_pairs(obs, transfers)}
+    if tests["transfer"].empty:  # no team change inside these matches
+        del tests["transfer"]
     raw = {name: group_distances(p, obs, tick, base, fold) for name, p in tests.items()}
     results, ranks, groups = [], [], []
     for name, pairs in tests.items():
@@ -437,11 +456,12 @@ def main(resamples: int) -> None:
         groups.append(raw[name].assign(test=name, same=same, same_match=(obs["match"].to_numpy()[a]
                                                                           == obs["match"].to_numpy()[b])))
     table = pd.DataFrame(results)
-    rank_table = pd.concat(ranks, ignore_index=True)
-    OUT.mkdir(parents=True, exist_ok=True)
-    table.round(4).to_csv(OUT / "results.csv", index=False)
-    rank_table.to_csv(OUT / "transfer_ranks.csv", index=False)
-    pd.concat(groups).to_pickle(CACHE / "pair_distances.pkl")  # per-pair data stays in data/
+    rank_table = pd.concat(ranks, ignore_index=True) if ranks else pd.DataFrame(
+        columns=["player", "query", "rank", "candidates", "features"])
+    out.mkdir(parents=True, exist_ok=True)
+    table.round(4).to_csv(out / "results.csv", index=False)
+    rank_table.to_csv(out / "transfer_ranks.csv", index=False)
+    pd.concat(groups).to_pickle(cache / "pair_distances.pkl")  # per-pair data stays in data/
 
     show = table.assign(
         AUC=lambda t: t.apply(lambda r: f"{r.auc:.3f} ({r.auc_lo:.3f}-{r.auc_hi:.3f})", axis=1),
@@ -457,6 +477,8 @@ def main(resamples: int) -> None:
                                 axis=1)).pivot(index="features", columns="test", values="delta").to_string())
     print(table[table["features"].str.contains("routes")][["test", "features", "pos", "neg", "pos_players"]]
           .to_string(index=False))
+    if rank_table.empty:
+        return
     summary = rank_table.groupby(["features", "player"])["rank"].mean().unstack()
     summary["mean rank"] = rank_table.groupby("features")["rank"].mean()
     summary["candidates"] = rank_table.groupby("features")["candidates"].median()
@@ -466,4 +488,13 @@ def main(resamples: int) -> None:
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description="Tick features vs habits,buy on the extracted maps.")
     cli.add_argument("--resamples", type=int, default=RESAMPLES)
-    main(cli.parse_args().resamples)
+    cli.add_argument("--ticks", type=Path, default=TICKS, help="tick tables, <match>/<map_game>/")
+    cli.add_argument("--fingerprints", type=Path, default=FINGERPRINTS, help="habits,buy CSVs")
+    cli.add_argument("--cache", type=Path, default=CACHE, help="per-map vectors and scored pairs")
+    cli.add_argument("--out", type=Path, default=OUT, help="results.csv and transfer_ranks.csv")
+    cli.add_argument("--transfers", type=Path, help="JSON {name: [before prefix, after prefix]}")
+    args = cli.parse_args()
+    moves = {k: tuple(v) for k, v in json.loads(args.transfers.read_text()).items()} \
+        if args.transfers else TRANSFERS
+    main(args.resamples, ticks=args.ticks, fingerprints=args.fingerprints, cache=args.cache, out=args.out,
+         transfers=moves)
