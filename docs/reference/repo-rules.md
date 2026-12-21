@@ -16,7 +16,7 @@ Configured in GitHub under Settings → Rules → Rulesets. This page records th
 | `dev`  | integration branch                     | PRs from feature branches                |
 | other  | short-lived feature, fix and CI branches | their author                           |
 
-## Current state (checked 2026-12-10)
+## Current state (checked 2026-12-21)
 
 Both rulesets, `protect-dev` and `protect-main`, are **Active**, with no bypass for anyone.
 
