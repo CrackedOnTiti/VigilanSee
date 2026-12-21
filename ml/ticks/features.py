@@ -414,7 +414,9 @@ def player_timeline(ticks: pd.DataFrame, events: pd.DataFrame, steamid: str,
     kills = events[events["type"].astype(str) == "kill"]
     killer, victim = kills["steamid"].astype(str), kills["target_steamid"].astype(str)
     own_kill = kills["tick"][(killer == steamid) & (victim != steamid)].to_numpy()
-    others = ticks[ticks["steamid"].astype(str) != steamid].astype({"steamid": str})
+    # Only a kill tick can contribute a teammate death. The victim may already be dead.
+    others = ticks.loc[ticks["tick"].isin(kills["tick"]), ["steamid", "tick", "side"]]
+    others = others.astype({"steamid": str})
     victim_side = others.set_index(["steamid", "tick"])["side"].astype(str)
     teammate = []
     for t, v in zip(kills["tick"].to_numpy(), victim.to_numpy(), strict=True):
