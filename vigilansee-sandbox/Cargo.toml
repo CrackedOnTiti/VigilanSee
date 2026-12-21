@@ -8,3 +8,4 @@ description = "Runs one quarantined demo through the parser in a throwaway Podma
 
 [dev-dependencies]
 tempfile = "3"
+vigilansee-intake = { path = "../vigilansee-intake" }

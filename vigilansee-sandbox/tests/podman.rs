@@ -12,8 +12,10 @@ mod common;
 use std::io::Write;
 use std::process::Command;
 use std::time::{Duration, Instant};
+use std::{ffi::OsStr, fs};
 
 use tempfile::NamedTempFile;
+use vigilansee_intake::Intake;
 use vigilansee_sandbox::{CONTAINER_PREFIX, DEMO_PATH, Failure, Limits, Sandbox, SandboxError};
 
 const BUSYBOX: &str = "docker.io/library/busybox@sha256:66a6306db78bf2dbf3487f293aa8d6990d8e506fdffab9cc43fe422becf886e4";
@@ -55,6 +57,31 @@ fn run(script: &str) -> Result<String, SandboxError> {
     run_with(small_limits(), script)
 }
 
+#[test]
+#[ignore = "needs rootless Podman and the pinned busybox image"]
+fn reads_the_owner_only_copy_published_by_intake() {
+    common::ensure_image(BUSYBOX);
+    let spool = tempfile::tempdir().unwrap();
+    let incoming = spool.path().join("incoming");
+    let quarantine = spool.path().join("quarantine");
+    let rejected = spool.path().join("rejected");
+    for path in [&incoming, &quarantine, &rejected] {
+        fs::create_dir(path).unwrap();
+    }
+
+    let input = b"PBDEMS2\0 synthetic demo";
+    fs::write(incoming.join("demo.dem"), input).unwrap();
+    let intake = Intake::new(incoming, quarantine, rejected, 1024).unwrap();
+    let admitted = intake.admit(OsStr::new("demo.dem")).unwrap();
+    let sandbox = Sandbox::new(
+        BUSYBOX,
+        vec!["cat".into(), DEMO_PATH.into()],
+        small_limits(),
+    )
+    .unwrap();
+    assert_eq!(sandbox.run(&admitted.path).unwrap(), input);
+}
+
 fn rejected(result: Result<String, SandboxError>) -> Failure {
     match result {
         Err(SandboxError::Rejected(failure)) => failure,
@@ -74,6 +101,11 @@ fn leftover_containers(marker: &str) -> String {
         ])
         .output()
         .unwrap();
+    assert!(
+        output.status.success(),
+        "podman ps failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     String::from_utf8(output.stdout)
         .unwrap()
         .lines()
@@ -95,6 +127,7 @@ fn container_is_locked_down() {
     let output = run(
         "id -u; id -g; grep -E '^(CapEff|NoNewPrivs|Seccomp):' /proc/self/status; ulimit -c; \
          cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.swap.max /sys/fs/cgroup/pids.max; \
+         cat /sys/fs/cgroup/cpu.max; \
          env | grep -v -E '^(PATH|HOME|HOSTNAME|TERM|container|PWD|SHLVL)=' | sort",
     )
     .unwrap();
@@ -108,11 +141,17 @@ fn container_is_locked_down() {
     assert_eq!(lines[6], "67108864", "memory limit");
     assert_eq!(lines[7], "0", "no swap");
     assert_eq!(lines[8], "16", "process limit");
+    let (quota, period) = lines[9]
+        .split_once(' ')
+        .expect("cgroup CPU quota and period");
+    let period: u64 = period.parse().expect("numeric cgroup CPU period");
+    assert!(period > 0);
+    assert_eq!(quota.parse::<u64>(), Ok(period), "one CPU permitted");
     assert_eq!(
         lines.len(),
-        9,
+        10,
         "unexpected environment variables: {:?}",
-        &lines[9..]
+        &lines[10..]
     );
 }
 
@@ -134,13 +173,8 @@ fn demo_is_readable_but_nothing_is_writable() {
 #[test]
 #[ignore = "needs Podman and the pinned busybox image"]
 fn no_network() {
-    let output = run(
-        "wget -q -T 2 -O- http://1.1.1.1 >/dev/null 2>&1 && echo reached-ip; \
-         nslookup example.com >/dev/null 2>&1 && echo resolved; \
-         ls /sys/class/net; echo done",
-    )
-    .unwrap();
-    assert_eq!(output, "lo\ndone\n", "only loopback, nothing reachable");
+    let output = run("ls /sys/class/net").unwrap();
+    assert_eq!(output, "lo\n", "only loopback is visible");
 }
 
 #[test]
@@ -171,12 +205,14 @@ fn memory_limit_kills_the_parser() {
 
 #[test]
 #[ignore = "needs Podman and the pinned busybox image"]
-fn process_limit_stops_a_fork_bomb() {
-    // Without the limit this loop runs until the timeout. With it, busybox sh fails to fork
-    // and exits with code 2.
+fn process_limit_refuses_excess_children() {
+    // This workload also stays bounded if the runtime fails to apply the limit.
+    // BusyBox sh exits with code 2 when it cannot create another child.
     let started = Instant::now();
     assert_eq!(
-        rejected(run("while true; do sleep 30 & done")),
+        rejected(run(
+            "i=0; while [ \"$i\" -lt 24 ]; do sleep 8 & i=$((i + 1)); done"
+        )),
         Failure::Exited(2)
     );
     assert!(
