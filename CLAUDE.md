@@ -9,7 +9,7 @@ A server-side behavioural anti-cheat for Counter-Strike 2. It analyses recorded 
 ## What exists today (dev)
 
 - Cargo workspace (edition 2024), members `vigilansee-api`, `vigilansee-db`, `vigilansee-parser`, `vigilansee-core`. The root binary `src/main.rs` connects to the database, then starts the API.
-- `vigilansee-api`: Axum on `0.0.0.0:8080`. `GET /` returns a hello string; `POST /users` is a stub (always 201, stores nothing).
+- `vigilansee-api`: Axum on `0.0.0.0:8080`. `GET /` returns a hello string; `POST /users` is a stub: it returns 201 for a valid request and stores nothing.
 - `vigilansee-db`: connection pool, creates one table `players (id, steam_id, risk_factor)` at startup with `CREATE TABLE IF NOT EXISTS`. There are no migrations and no sqlx query cache.
 - `vigilansee-parser`: only an R2 bucket client, not wired into any binary. Its 3 tests are `#[ignore]` (they need R2 credentials). Being replaced by the local intake pipeline.
 - `vigilansee-core`: the scheduler. Scans `incoming/`, runs a fixed parse pool sized at startup from free memory and cores, a hard timeout per parse, restart recovery of pending demos, scoring alongside, a per-job log by hash. The four stages are traits (`Admit`, `Parse`, `Store`, `Score`). Its binary runs only with dry-run stand-in stages (`VIGILANSEE_STAGES=dry-run`), reads `VIGILANSEE_*` variables, stops on Ctrl-C or SIGTERM, and exits 1 when no parse worker is left. It is not in `docker-compose.yml`.
