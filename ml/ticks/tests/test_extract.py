@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from conftest import P1, P2, P3
@@ -178,3 +179,29 @@ def test_freeze_flag_combines_players_and_ignores_missing_values():
     flags = pd.array([False, False, True, None, None, None], dtype="boolean")
     raw = pd.DataFrame({"tick": [2, 1, 1, 2, 3, 3], "is_freeze_period": flags}, index=[2, 2, 1, 1, 0, 0])
     assert phases(raw, np.array([], dtype=int)).to_dict() == {1: "freeze", 2: "live", 3: "live"}
+
+
+def test_tick_storage_keeps_arrow_schema_categories_and_float_bits(tables, tmp_path):
+    ticks = tables["ticks"]
+    ticks.loc[[0, 1, 2], "x"] = np.array([0.0, -0.0, np.nan], dtype=np.float32)
+    ticks.loc[1, "weapon"] = None
+    ticks.loc[1, "ammo"] = pd.NA
+    validated = schema.to_arrow(ticks, "ticks")
+    original, result = tmp_path / "legacy.parquet", tmp_path / "new" / "ticks.parquet"
+    pq.write_table(validated, original, compression="zstd")
+    schema.write(ticks, "ticks", result)
+
+    legacy_schema = pq.read_schema(original)
+    assert pq.read_schema(result).equals(legacy_schema, check_metadata=True)
+    assert legacy_schema.equals(schema.TICKS, check_metadata=False)
+    before, after = schema.read(original), schema.read(result)
+    pd.testing.assert_frame_equal(before, after, check_exact=True)
+    before_bits = validated["x"].combine_chunks().view(pa.uint32())
+    after_bits = pq.read_table(result)["x"].combine_chunks().view(pa.uint32())
+    assert before_bits.equals(after_bits)
+
+    first_group = pq.ParquetFile(result).metadata.row_group(0)
+    encodings = {name: first_group.column(i).encodings for i, name in enumerate(schema.TICKS.names)}
+    assert "RLE_DICTIONARY" in encodings["steamid"]
+    assert "DELTA_BINARY_PACKED" in encodings["tick"]
+    assert "PLAIN" in encodings["x"] and "RLE_DICTIONARY" not in encodings["x"]
