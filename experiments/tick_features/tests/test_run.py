@@ -84,3 +84,15 @@ def test_a_player_missing_from_the_first_live_tick_loses_only_that_route(tmp_pat
     assert len(out["B"]["routes"]["T"][0]) == 2  # both of B's rounds
     assert len(out["A"]["routes"]["T"][0]) == 1  # round 1 only
     assert out["A"]["movement"].sum() > 0  # A's other vectors are still computed
+
+
+def test_a_late_player_has_no_route_but_the_opponent_keeps_the_ct_route(tmp_path):
+    b = [(1, 0, "freeze")] + [(t, 0, "live") for t in range(2, 20)]
+    ticks = _tick_rows({"A": [t for t in b if t[0] != 2], "B": b})
+    ticks.loc[ticks["steamid"] == "B", "side"] = "CT"
+    schema.write(ticks, "ticks", tmp_path / "ticks.parquet")
+    schema.write(schema.empty("events"), "events", tmp_path / "events.parquet")
+    out = r.tick_vectors(tmp_path)
+    assert out["A"]["routes"] == {}
+    assert out["A"]["movement"].sum() > 0
+    assert set(out["B"]["routes"]) == {"CT"}
