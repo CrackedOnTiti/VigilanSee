@@ -21,7 +21,7 @@ Not built, don't describe as existing: the real scheduler stages (intake/quarant
 
 ## Branches and merging
 
-`dev` and `main` are protected: changes go through a pull request with one approval from someone other than the author and green checks (`check`, `build (vigilansee)`, `build (portal)`). Nobody can bypass this. `main` only receives promotions from `dev` (tag `v0.1.0` was the first).
+`dev` and `main` are protected: changes go through a pull request with one approval from someone other than the author and green checks (`check`, `build (vigilansee)`, `build (portal)`, `attribution`, `portal`). Nobody can bypass this. `main` only receives promotions from `dev` (tag `v0.1.0` was the first).
 
 ## Commands that work
 
