@@ -79,8 +79,16 @@ def data_of(features: str) -> Data:
     return Data(features)
 
 
-def verification(evaluation: str, config: str, results: list, data: Data, s: Settings) -> list[dict]:
-    """AUC and detect@5% of evaluate.py trials, with 95% intervals over query players and query matches."""
+def verification(evaluation: str, config: str, results: list, data: Data, s: Settings, *,
+                 needs: str = "") -> list[dict]:
+    """AUC and detect@5% of evaluate.py trials, with 95% intervals over query players and query matches.
+    With no trial (no query met the row's condition `needs`), the row is reported as unavailable."""
+    if not results:
+        reason = f"no queries: {needs}" if needs else "no queries"
+        return [{"evaluation": evaluation, "config": config, "metric": metric, "value": np.nan,
+                 **{f"{unit}_{side}": np.nan for unit in ("player", "match") for side in ("lo", "hi")},
+                 "queries": 0, "players": 0, "unavailable": reason}
+                for metric in ("auc", "detect")]
     genuine, impostor = split_scores(results)
     point = {"auc": auc(genuine, impostor), "detect": detection_at(genuine, impostor)}
     units = {"player": [player for player, _ in results],
@@ -117,12 +125,14 @@ class Row:
     label: str
     trials: Callable[[Data, ev.Context | None], list] | None = None
     pending: str | None = None  # why the row is empty
+    needs: str = ""  # what a query needs; shown when no query has it
 
 
 ROWS = {
-    "lomo": Row("Leave-one-match-out, strict", lomo),
-    "chrono": Row("Chronological (past: all maps)", chrono),
-    "xteam": Row("Cross-team, strict", xteam),
+    "lomo": Row("Leave-one-match-out, strict", lomo, needs="no player has maps in another match"),
+    "chrono": Row("Chronological (past: all maps)", chrono,
+                  needs="no map has earlier maps in the time window"),
+    "xteam": Row("Cross-team, strict", xteam, needs="no player has maps with another team"),
     "teammate": Row("Teammate impostor", pending="issue #33"),
     "zhang-a": Row("Zhang Test A (pairwise, no profile)"),
     "zhang-b": Row("Zhang Test B"),
@@ -134,7 +144,8 @@ def trial_task(task: tuple[str, str, Settings]) -> tuple[list[dict], float]:
     key, config, s = task
     start, data = time.perf_counter(), data_of(s.features)
     results = ROWS[key].trials(data, CONFIGS[config])
-    return verification(ROWS[key].label, config, results, data, s), time.perf_counter() - start
+    records = verification(ROWS[key].label, config, results, data, s, needs=ROWS[key].needs)
+    return records, time.perf_counter() - start
 
 
 def zhang_record(evaluation: str, config: str, table: pd.DataFrame, reps: np.ndarray) -> list[dict]:
@@ -177,6 +188,8 @@ def zhang_task(task: tuple[tuple[str, ...], tuple[str, ...], Settings]) -> tuple
 def cell(record: pd.Series | None, unit: str) -> str:
     if record is None:
         return ""
+    if isinstance(record.get("unavailable"), str):
+        return f"unavailable ({record['unavailable']})"
     value, lo, hi = record["value"], record.get(f"{unit}_lo"), record.get(f"{unit}_hi")
     if pd.isna(lo):  # Zhang rows have no match clusters: fall back on players
         lo, hi = record["player_lo"], record["player_hi"]
@@ -213,6 +226,14 @@ def table(records: pd.DataFrame, keys: list[str], configs: list[str], unit: str)
     return "\n".join("  ".join(str(v).ljust(widths[c]) for c, v in row.items()).rstrip()
                      for row in [dict(zip(frame.columns, frame.columns, strict=True)),
                                  *frame.to_dict("records")])
+
+
+def unavailable_rows(records: pd.DataFrame) -> dict[str, str]:
+    """'evaluation / config' -> reason, for every row that had no query."""
+    if "unavailable" not in records:
+        return {}
+    gone = records.dropna(subset=["unavailable"]).drop_duplicates(["evaluation", "config"])
+    return {f"{r.evaluation} / {r.config}": r.unavailable for r in gone.itertuples()}
 
 
 def git_commit() -> str:
@@ -275,6 +296,7 @@ def main() -> None:
     frame.round(6).to_csv(OUT / f"{name}.csv", index=False)
     run = {"date": today, "features": features, "configs": configs, "rows": keys,
            "pending_rows": {k: ROWS[k].pending for k in keys if ROWS[k].pending},
+           "unavailable_rows": unavailable_rows(frame),
            "seed": s.seed, "bootstrap_resamples": s.resamples, "fast": args.fast,
            "zhang_folds": zhang.FOLDS, "git_commit": git_commit(),
            "python": platform.python_version(), "numpy": version("numpy"), "pandas": version("pandas"),
