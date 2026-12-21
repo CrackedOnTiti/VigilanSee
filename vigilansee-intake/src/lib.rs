@@ -172,12 +172,14 @@ impl Intake {
         #[cfg(unix)]
         builder.mode(0o700);
         match builder.create(&pending) {
-            Ok(()) => sync_directory(&rejected)?,
+            Ok(()) => {}
             Err(error)
                 if error.kind() == io::ErrorKind::AlreadyExists
                     && fs::symlink_metadata(&pending)?.is_dir() => {}
             Err(error) => return Err(error),
         }
+        // A previous attempt may have created .pending but failed to sync its parent.
+        sync_directory(&rejected)?;
         Ok(Intake {
             incoming,
             quarantine,
@@ -843,6 +845,32 @@ mod tests {
         use std::ffi::CString;
         use std::os::unix::ffi::OsStrExt;
         use std::os::unix::fs::{PermissionsExt, symlink};
+
+        #[test]
+        fn retry_syncs_the_parent_of_an_existing_pending_directory() {
+            let dirs = setup();
+            fs::remove_dir(&dirs.intake.pending).unwrap();
+            let open = || Intake::new(&dirs.incoming, &dirs.quarantine, &dirs.rejected, LIMIT);
+            // Allow creating .pending but deny opening its parent for fsync.
+            let original = dirs.rejected.metadata().unwrap().permissions();
+            fs::set_permissions(&dirs.rejected, fs::Permissions::from_mode(0o300)).unwrap();
+            if File::open(&dirs.rejected).is_ok() {
+                fs::set_permissions(&dirs.rejected, original).unwrap();
+                eprintln!("skipping permission test: this user can still open the directory");
+                return;
+            }
+            let first = open();
+            let retry = open();
+            fs::set_permissions(&dirs.rejected, original).unwrap();
+
+            assert!(dirs.intake.pending.is_dir());
+            for result in [first, retry] {
+                assert!(
+                    matches!(result, Err(err) if err.kind() == io::ErrorKind::PermissionDenied)
+                );
+            }
+            open().unwrap();
+        }
 
         #[test]
         fn recovery_keeps_the_claim_until_incoming_can_be_synced() {
