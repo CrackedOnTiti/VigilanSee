@@ -1,22 +1,22 @@
 ---
 title: Demo intake
 status: draft
-last_reviewed: 2026-12-14
+last_reviewed: 2026-12-15
 ---
 
 # Demo intake
 
-> Draft, written while issue #88 is in progress. Describes what is **built**; the reasons and the team's open questions are in the [threat model](../explanation/threat-model-demo-intake.md), and the decision is ADR 0008 in the [decision record](../explanation/decisions/README.md). Update this page in the same PR as any change to `vigilansee-intake` or `vigilansee-sandbox`. To run the tests: [Run the demo intake tests](../how-to/run-the-demo-intake-tests.md).
+> This draft covers the parts of #88 that are in place. See the [threat model](../explanation/threat-model-demo-intake.md) for the risks. The team is preparing ADR 0008 in [#121](https://github.com/CrackedOnTiti/VigilanSee/issues/121). See the [decision record](../explanation/decisions/README.md) for published decisions. Update this page when you change intake or the sandbox. See [Run the demo intake tests](../how-to/run-the-demo-intake-tests.md).
 
-Every demo, ours included, enters through one folder, `incoming/`, and is treated as hostile until it has been copied, scanned and parsed in isolation. Nothing here is wired into the service yet: the scheduler that calls these steps is still to be written (architecture page in PR #104).
+The intake starts at `incoming/`. The service still needs to call these steps. The first scheduler implementation is under review in PR #124.
 
 ## Progress on #88
 
 | Step | What | Where | Status |
 |---|---|---|---|
-| 0 | Threat model; decision record ADR 0008 | `docs/explanation/` | Threat model: draft, for team review. ADR 0008: written with the team (#121) |
-| 1 | CI checks and tests every crate | PR #108 | Open |
-| 2 | Copy into quarantine, validation | `vigilansee-intake` | Built |
+| 0 | Threat model; decision record ADR 0008 | `docs/explanation/` | The team is reviewing the threat model and preparing ADR 0008 (#121). |
+| 1 | CI checks and tests every crate | PR #108 | Merged into `dev` |
+| 2 | Claim the file, validate it and publish it to quarantine | `vigilansee-intake` | Built |
 | 3 | One throwaway container per demo | `vigilansee-sandbox` | Built |
 | 3b | Malware scan with ClamAV | `vigilansee-sandbox::scan` | Built |
 | 4 | Parser in the sandbox, output checks, pseudonymisation | | Waiting for the extracted fields (PR #91) |
@@ -32,17 +32,17 @@ flowchart LR
     quarantine -- "Scanner::scan" --> scanned{clean?}
     scanned -- yes --> parse["Sandbox::run<br/>parser, step 4"]
     parse -- "stdout, untrusted" --> next["checks, pseudonymisation,<br/>database (steps 4-5)"]
-    incoming -. "Rejected(reason)" .-> rejected["rejected/ (to build)"]
-    scanned -. "Infected / NotScanned" .-> rejected
-    parse -. "Rejected(failure)" .-> rejected
+    incoming -. "Rejected(reason)" .-> rejected["rejected/<claim>/"]
+    scanned -. "Infected / NotScanned" .-> later["scan or parse refusal (caller)"]
+    parse -. "Rejected(failure)" .-> later
 ```
 
 Every step answers in one of two ways, and the caller must treat them differently:
 
 | Answer | Meaning | What the caller does |
 |---|---|---|
-| `Rejected(...)` | The file is at fault | Move it to `rejected/` with the reason. Never retry |
-| `Io(...)` or `Podman { .. }` | Our side failed (disk, permissions, missing image) | Leave the file where it is and retry later, a limited number of times |
+| `Rejected(...)` | Intake, scan or parse refused the input | Intake records refusals of claimed files. The caller handles refusals from scan and parse. |
+| `Io(...)` or `Podman { .. }` | Our side failed (disk, permissions, missing image) | Retry with a limit. Intake can retry an unfinished claim. |
 
 A parser can fake Podman's exit codes 125 to 127 to look like our failure, so retries must be capped.
 
@@ -50,34 +50,41 @@ No step puts the original file name in an error, because names can contain Steam
 
 ## `vigilansee-intake`
 
-Copies one file from `incoming/` into quarantine. Never parses it.
+Moves a submission out of `incoming/` before validating it. An accepted file goes into quarantine under its SHA-256. A refused file and its reason go into `rejected/`.
 
 ```rust
-let intake = Intake::new("incoming", "quarantine", 500_000_000)?;
+let intake = Intake::new("incoming", "quarantine", "rejected", 500_000_000)?;
 let admitted = intake.admit(OsStr::new("match.dem"))?; // admitted.sha256, .size, .path
 ```
 
 Checks, in order:
 1. **Name:** one plain file name. Refused: `..`, `a/b`, absolute paths, drive letters, names starting with `.`.
-2. **File type:** regular file only. On Unix, opened with `O_NOFOLLOW | O_NONBLOCK`, so a link or named pipe swapped in at the last moment fails instead of being followed or blocking. Then it checks that the opened file is the one inspected (device and inode) and has a single hard link.
-3. **Size:** refused if empty or over the limit, before copying.
-4. **Copy:** at most limit + 1 bytes into a temporary `.partial-*` file in quarantine, hashing with SHA-256 on the way.
-5. **On the copy only:** same size as announced, source unchanged (size, modification time), signature `PBDEMS2\0`.
-6. **Store:** `fsync`, made read-only (`0400` on Unix), renamed to `quarantine/<sha256>`. If that name exists, the file is a duplicate.
+2. **Claim:** rename the input to `rejected/.pending/<claim>/input`. A second worker can no longer claim that directory entry.
+3. **File type:** regular file only. On Unix, open with `O_NOFOLLOW | O_NONBLOCK` and check the device, inode and link count.
+4. **Size:** refuse empty files and files over the limit.
+5. **Copy:** copy and hash up to limit + 1 bytes. Check the copied header for `PBDEMS2\0` and verify that the source size and modification time did not change.
+6. **Store:** make the copy read-only (`0400` on Unix), sync it and publish it at `quarantine/<sha256>` without replacing an existing file.
 
 | `Reason` | When |
 |---|---|
 | `InvalidName` | step 1 |
 | `NotRegularFile` | link, folder, named pipe, socket, device, or hard-linked file |
-| `Empty`, `TooLarge { limit }` | step 3, or the file grew during the copy |
+| `Empty`, `TooLarge { limit }` | step 4, or the file grew during the copy |
 | `NotCs2Demo` | does not start with `PBDEMS2\0`, including files shorter than 8 bytes |
 | `Source1Demo` | starts with `HL2DEMO\0` (CS:GO) |
 | `Compressed(format)` | gzip, bzip2, zstd, xz, zip, 7z or rar signature |
 | `ChangedDuringCopy` | step 5, or a different file was opened than inspected |
 | `Duplicate { sha256 }` | the same bytes are already in quarantine |
 
-Not done here, on purpose:
-- The source stays in `incoming/`. The caller deletes it after success or moves it to `rejected/`.
+Publish complete uploads by renaming them from a hidden temporary name. `incoming/` and `rejected/` must be on the same filesystem. All three directories must be disjoint. Only the intake service should have write access to `quarantine/` and `rejected/`.
+
+On Unix, [intake](../../vigilansee-intake/src/lib.rs) syncs the claim directory and `incoming/` before processing the claimed file. Recovery repeats both syncs. If either fails, the claim stays in `.pending/`.
+
+Intake also syncs the quarantine directory even when the hash already exists. If that sync fails, the claim stays in `.pending/`. A retry reports a duplicate only after the sync succeeds.
+
+When intake refuses a claimed file, it publishes `input` and `reason.txt` together under `rejected/<claim>/`. On startup, `recover_pending()` can retry claims that remain in `.pending/`. Run it before starting intake workers. Resuming work after publication to quarantine needs a separate record of which demos still need processing.
+
+Deployment notes:
 - No per-tester quota: it needs the submitter's identity (`SUBMITTER.daily_limit` in the data model proposed in PR #104).
 - `noexec` is a property of the quarantine volume, set where it is mounted.
 - Near duplicates (same match, different bytes) need the parsed match: step 4.
@@ -201,7 +208,8 @@ The parser image does not exist yet (step 4). Updating a digest: [Run the demo i
 | Fake parser: invalid output | needs the output format | Step 4 |
 | File above the scanner limit | `file_above_the_scanner_limit_is_not_scanned` | Done |
 | Malware detected | `eicar_test_file_is_detected` (not on Windows), `infected_file_gives_the_signature` | Done |
-| Exact duplicate | `exact_duplicate_is_reported_once` | Done |
+| Claim recovery after a failed incoming directory sync | `recovery_keeps_the_claim_until_incoming_can_be_synced` | Done on Unix (unprivileged) |
+| Exact duplicate and retry after a failed quarantine directory sync | `exact_duplicate_is_reported_once`, `recovery_keeps_the_claim_until_quarantine_can_be_synced` | Done on Unix |
 | Near duplicate | needs the parsed match | Step 4 |
 | Known Steam ID and name absent from logs | `errors_do_not_contain_the_file_name`, `returns_standard_output_and_discards_standard_error` | Partly; database and dataset: steps 5-6 |
 | Purge of a demo and of a tester | | Step 5 |
