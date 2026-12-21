@@ -37,8 +37,10 @@ def parse_demo(path: Path) -> tuple[pd.DataFrame, dict[str, pd.DataFrame], dict]
     absent = [p for p in VERIFIED_PROPS if p not in raw_ticks]
     if absent:
         raise RuntimeError(f"{path.name}: demoparser2 returned no column for {absent}")
-    # An event absent from the demo comes back as an empty list; transform.clean_events() drops it.
-    raw_events = {name: parser.parse_event(name) for name in [*GAME_EVENTS, MATCH_START]}
+    event_names = [*GAME_EVENTS, MATCH_START]
+    parsed_events = dict(parser.parse_events(event_names))
+    # Keep the requested order and the single-event API's empty list for absent events.
+    raw_events = {name: parsed_events.get(name, []) for name in event_names}
     return raw_ticks, raw_events, parser.parse_header()
 
 
