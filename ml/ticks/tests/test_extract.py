@@ -172,3 +172,9 @@ def test_empty_event_kinds_are_fine(raw_ticks):
         schema.to_arrow(table, name)
     assert set(tables["events"]["type"]) <= {"weapon_switch", "inspect", "jump", "scroll_jump", "takeoff"}
     assert P2 in set(tables["demo"]["steamid"])
+
+
+def test_freeze_flag_combines_players_and_ignores_missing_values():
+    flags = pd.array([False, False, True, None, None, None], dtype="boolean")
+    raw = pd.DataFrame({"tick": [2, 1, 1, 2, 3, 3], "is_freeze_period": flags}, index=[2, 2, 1, 1, 0, 0])
+    assert phases(raw, np.array([], dtype=int)).to_dict() == {1: "freeze", 2: "live", 3: "live"}

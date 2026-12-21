@@ -140,13 +140,19 @@ def buttons(raw: pd.DataFrame) -> tuple[dict[str, np.ndarray], list[str]]:
     return out, missing
 
 
+def _freeze_by_tick(rows: pd.DataFrame) -> pd.Series:
+    """A tick is frozen if any player reports it. Missing flags count as false."""
+    flags = rows["is_freeze_period"].fillna(False).astype(bool)
+    return flags.groupby(rows["tick"]).any()
+
+
 def phases(raw: pd.DataFrame, round_end_ticks: np.ndarray) -> pd.Series:
     """Phase of every tick: 'post' (from a round_end event until the next freeze time starts),
     'freeze' (is_freeze_period) or 'live'. Returned indexed by tick.
 
     'post' wins over the freeze flag: after the last round the server sets is_freeze_period on the
     round_end tick itself (match-end intermission), which is not the start of a new round."""
-    freeze = raw.groupby("tick")["is_freeze_period"].agg(lambda s: s.fillna(False).astype(bool).any())
+    freeze = _freeze_by_tick(raw)
     ticks = freeze.index.to_numpy()
     starts = ticks[freeze.to_numpy() & ~np.r_[False, freeze.to_numpy()[:-1]]]
     bounds = np.r_[starts, np.asarray(round_end_ticks, dtype=ticks.dtype)]
@@ -348,7 +354,7 @@ def match_start_tick(raw: pd.DataFrame, raw_events: dict[str, pd.DataFrame]) -> 
         return None
     announced = int(start["tick"].max())
     rows = playing_rows(raw)
-    freeze = rows.groupby("tick")["is_freeze_period"].agg(lambda s: s.fillna(False).astype(bool).any())
+    freeze = _freeze_by_tick(rows)
     on = freeze.to_numpy()
     starts = freeze.index.to_numpy()[on & ~np.r_[False, on[:-1]]]
     starts = starts[starts <= announced]
