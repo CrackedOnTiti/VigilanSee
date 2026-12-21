@@ -245,7 +245,17 @@ def sample_pairs(obs: pd.DataFrame, rng: np.random.Generator, cross_match: bool)
 
 def transfer_pairs(obs: pd.DataFrame, transfers: dict = TRANSFERS) -> pd.DataFrame:
     """Each transfer player's after-maps (query, column a) against his before-maps and every other
-    player's maps outside the query's match."""
+    player's maps outside the query's match. Raises ValueError if a name matches more than one SteamID
+    or if a before prefix and an after prefix match a common match."""
+    matches = obs["match"].drop_duplicates()
+    for name, (before, after) in transfers.items():
+        ids = sorted(obs.loc[obs["name"].str.lower() == name.lower(), "player"].unique())
+        if len(ids) > 1:
+            raise ValueError(f"transfer {name!r} matches several SteamIDs: {ids}")
+        common = sorted(set(matches[matches.str.startswith(before)])
+                        & set(matches[matches.str.startswith(after)]))
+        if common:
+            raise ValueError(f"transfer {name!r}: before {before!r} and after {after!r} both match {common}")
     rows = []
     for name, (before, after) in transfers.items():
         mine = obs["name"].str.lower() == name.lower()

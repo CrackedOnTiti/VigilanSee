@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 HERE = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("tick_features_run", HERE / "run.py")
@@ -108,3 +109,19 @@ def test_matches_without_a_team_change_give_no_transfer_pair():
     assert r.transfer_pairs(obs).empty  # the 14-map transfers name other matches
     pairs = r.transfer_pairs(obs, {"a": ("x-1", "x-2")})
     assert pairs[["a", "b", "same"]].values.tolist() == [[1, 0, True], [1, 2, False]]
+
+
+def test_a_transfer_name_on_two_steamids_is_rejected():
+    obs = pd.DataFrame({"player": ["1", "2", "3"], "name": ["a", "A", "b"],
+                        "match": ["x-1", "y-1", "x-1"], "demo": ["d1", "d2", "d1"]})
+    with pytest.raises(ValueError, match="several SteamIDs"):
+        r.transfer_pairs(obs, {"a": ("x", "y")})
+
+
+def test_transfer_prefixes_sharing_a_match_are_rejected():
+    obs = pd.DataFrame({"player": ["1", "1", "2"], "name": ["a", "a", "b"],
+                        "match": ["x-1", "x-2", "y-1"], "demo": ["d1", "d2", "d3"]})
+    with pytest.raises(ValueError, match="both match"):
+        r.transfer_pairs(obs, {"a": ("x", "x-2")})
+    with pytest.raises(ValueError, match="both match"):  # the shared match need not be the player's
+        r.transfer_pairs(obs, {"a": ("y", "")})
