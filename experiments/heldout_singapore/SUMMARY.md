@@ -21,6 +21,11 @@ uv run experiments/tick_features/run.py --ticks data/heldout_singapore/ticks \
 uv run experiments/tick_features/run.py --ticks data/heldout_singapore/all11/ticks \
   --fingerprints data/heldout_singapore/all11/fingerprints --cache data/heldout_singapore/cache_all11 \
   --out experiments/heldout_singapore/all_matches
+# held-out transfer test (own section below): same data as the 11-match run, transfer list from a file
+uv run experiments/tick_features/run.py --ticks data/heldout_singapore/all11/ticks \
+  --fingerprints data/heldout_singapore/all11/fingerprints --cache data/heldout_singapore/cache_heldout_transfer \
+  --out experiments/heldout_singapore/heldout_transfer \
+  --transfers experiments/heldout_singapore/heldout_transfers.json
 ```
 
 The only code change is plumbing: `fingerprints.py` and `run.py` take their data folders as arguments
@@ -29,7 +34,8 @@ defaults, `run.py` still writes the published 14-map `results.csv` and `transfer
 
 Results: `heldout/` and `all_matches/` each hold `results.csv` (every feature set and test, with the paired
 difference against the baseline) and `transfer_ranks.csv`. The held-out `transfer_ranks.csv` is empty: see
-below.
+below. `heldout_transfer/` holds the held-out transfer test; only its `transfer` rows are new, the others
+are the 11-match run again.
 
 ## Samples
 
@@ -86,6 +92,39 @@ Transfer ranks, mean rank of the true player over each player's query maps (1 = 
 | all 11 matches (not held-out) | best set | 1.0 | 1.7 | 1.0 | 1.2 | 1.2 | 58 |
 | published 14 maps | baseline | 1.0 | 2.3 | 1.0 | 3.5 | 2.1 | 34 |
 | published 14 maps | best set | 1.0 | 1.7 | 1.0 | 1.0 | 1.2 | 34 |
+
+## Held-out transfer test (Jimpphat and xfl0ud)
+
+A separate run, with the same method and the same data as the 11-match run. Only the transfer list
+changes: it comes from `heldout_transfers.json`, passed with `--transfers`, and the default list in
+`run.py` is untouched.
+
+- **Queries:** only the two players' post-move Singapore maps.
+  - Jimpphat: 3 maps with Aurora in Aurora vs Falcons.
+  - xfl0ud: 5 maps with FUT, in FUT vs Spirit and MOUZ vs FUT.
+- **References (positives):** their pre-move dev maps.
+  - Jimpphat: 2 maps with MOUZ at IEM Rio.
+  - xfl0ud: 2 maps with HEROIC at PGL Astana.
+- **Their other post-move dev maps:** Jimpphat at BLAST and xfl0ud at the Esports World Cup are neither
+  queries nor references.
+- **Negatives:** every other player's maps outside the query's match, from the dev and the held-out
+  matches.
+- **Standardisation:** as in the 11-match run, the reference pairs are the 11-match "all" pairs.
+
+Sample: 2 players, 8 query maps, 16 positive pairs, 2123 negative pairs. Candidates: 58 for Jimpphat's
+queries, 63 for xfl0ud's.
+
+| Feature set | AUC (95% CI) | detect@5% (95% CI) | mean rank | Jimpphat | xfl0ud |
+|---|---|---|---|---|---|
+| habits,buy (baseline) | 0.858 (0.760-0.962) | 67% (55-86%) | 6.0 | 1.7 | 8.6 |
+| habits,buy + jump + movement + inspect | 0.981 (0.967-0.990) | 95% (83-98%) | 1.0 | 1.0 | 1.0 |
+
+- **Paired difference, best set minus baseline:** AUC +0.122 (+0.015 to +0.221), detect@5% +28%
+  (+3 to +41%).
+- **Ranks:** with the best set, the true player ranks first on all 8 query maps. With the baseline,
+  xfl0ud's ranks are 3, 4, 9, 11 and 16, and Jimpphat's are 1, 1 and 3.
+- **Sample:** 2 players and 16 positive pairs are very few. The intervals are wide, and the
+  bootstrap redraws only 2 transfer players.
 
 ## Against the 14-map run
 
