@@ -123,7 +123,16 @@ def write(df: pd.DataFrame, table: str, path: Path) -> None:
     """Validate then write one table as a zstd-compressed Parquet file."""
     arrow = to_arrow(df, table)
     path.parent.mkdir(parents=True, exist_ok=True)
-    pq.write_table(arrow, path, compression="zstd")
+    if table == "ticks":
+        # Tick numbers repeat in order. Keep dictionaries for low-cardinality columns only.
+        categories = [field.name for field in TICKS if pa.types.is_dictionary(field.type)]
+        pq.write_table(
+            arrow, path, compression="zstd",
+            use_dictionary=[*categories, "round", "ammo"],
+            column_encoding={"tick": "DELTA_BINARY_PACKED"},
+        )
+    else:
+        pq.write_table(arrow, path, compression="zstd")
 
 
 def read(path: Path) -> pd.DataFrame:
