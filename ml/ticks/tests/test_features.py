@@ -222,6 +222,18 @@ def test_player_timeline_reads_triggers_and_actions_from_the_tables(raw_ticks, r
     assert trig3["own_kill"].tolist() == [] and trig3["round_start"].tolist() == [5]  # dead in round 1
 
 
+def test_teammate_death_uses_the_side_at_the_kill_tick(raw_ticks, raw_events):
+    t = transform(raw_ticks, raw_events, {}, DemoId.of(Path("m/d.dem")), None)
+    ticks = t["ticks"]
+    victim = (ticks["steamid"] == P3) & (ticks["tick"] == 22)
+    assert not ticks.loc[victim, "alive"].item()
+    ticks.loc[victim, "side"] = "T"
+    triggers, _ = f.player_timeline(ticks, t["events"], P2)
+    assert triggers["teammate_death"].tolist() == [22]
+    missing, _ = f.player_timeline(ticks[~victim], t["events"], P2)
+    assert missing["teammate_death"].size == 0
+
+
 # ---------- shrinkage ----------
 
 
