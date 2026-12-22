@@ -42,7 +42,7 @@ once that fix lands.
 
 Usage (repo root, after experiments/tick_features/run.py has built its cache):
   uv run experiments/typicality/run.py [--resamples 1000]
-Writes experiments/typicality/{auc,typicality,references}.csv.
+Writes experiments/typicality/{auc,typicality,references,profiles,profile_shares}.csv.
 """
 import argparse
 import importlib.util
@@ -165,6 +165,13 @@ def main(resamples: int, out: Path = HERE) -> None:
     columns = ["test", "score", "auc", "auc_lo", "auc_hi", "pos", "neg", "d_auc"]
     print(auc[columns].round(4).to_string(index=False))
     print(table.round(3).to_string(index=False))
+    spec = importlib.util.spec_from_file_location("typicality_profile", HERE / "profile.py")
+    profile = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(profile)
+    curve, curve_shares = profile.main(run, out)
+    print(curve[["variant", "k", "auc", "auc_lo", "auc_hi", "pos", "neg", "pos_players", "reference_min"]]
+          .round(3).to_string(index=False))
+    print(curve_shares.round(3).to_string(index=False))
 
 
 if __name__ == "__main__":
