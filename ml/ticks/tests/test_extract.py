@@ -8,6 +8,7 @@ import pyarrow.parquet as pq
 import pytest
 from conftest import P1, P2, P3
 
+import extract_ticks as extractor
 import schema
 from transform import DemoId, buttons, phases, transform
 
@@ -221,3 +222,32 @@ def test_tick_storage_keeps_arrow_schema_categories_and_float_bits(tables, tmp_p
     assert "RLE_DICTIONARY" in encodings["steamid"]
     assert "DELTA_BINARY_PACKED" in encodings["tick"]
     assert "PLAIN" in encodings["x"] and "RLE_DICTIONARY" not in encodings["x"]
+
+
+def test_extract_validates_once_before_writing(tables, tmp_path, monkeypatch):
+    calls = []
+    convert = schema.to_arrow
+
+    def counted(df, name):
+        calls.append(name)
+        return convert(df, name)
+
+    monkeypatch.setattr(schema, "to_arrow", counted)
+    monkeypatch.setattr(extractor, "parse_demo", lambda _: (None, None, None))
+    monkeypatch.setattr(extractor, "transform", lambda *_: tables.copy())
+    source = tmp_path / "map.dem"
+    source.touch()
+    out = tmp_path / "out"
+    demo = tables["demo"]
+    tables["demo"] = demo.drop(columns=["steamid"])
+    with pytest.raises(schema.SchemaError):
+        extractor.extract_one(source, out)
+    assert not out.exists()
+
+    calls.clear()
+    tables["demo"] = demo
+    extractor.extract_one(source, out)
+    assert calls == list(tables)
+    for name, frame in tables.items():
+        path = DemoId.of(source).output_path(out, name)
+        assert pq.read_table(path).equals(convert(frame, name), check_metadata=True)
