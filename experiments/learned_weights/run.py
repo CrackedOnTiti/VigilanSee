@@ -1,0 +1,146 @@
+# /// script
+# requires-python = ">=3.12,<3.14"
+# dependencies = ["pandas==3.1.1", "numpy==2.5.5", "pyarrow==26.0.1", "scikit-learn==1.10.0"]
+# ///
+"""Learned weights over the group distances: a logistic model instead of the equal-weight mean.
+
+Every combined set in experiments/tick_features/ is the plain mean of its standardised group distances, so
+a weak group weighs as much as a strong one. A logistic model on the same standardised distances learns
+one weight per group and gives a probability that the two maps are the same player.
+
+Fixed before any result was seen:
+  inputs     the standardised group distances of the tick-features pipeline: habits,buy, jump, movement,
+             inspect, pitch. routes is left out: it only exists for two maps with the same map name.
+  missing    a group distance that is missing (NaN) enters as 0 plus a missing indicator for that group,
+             one indicator per group.
+  model      scikit-learn LogisticRegression, L2, C = 1.0 (alpha = 1 / C), lbfgs, no class weights,
+             no search.
+  fitting    one model per pair of folds (fa, fb) of the evaluated pairs, fitted on the reference pairs
+             whose players are all outside fa and fb (tf.reference_distances: the same pairs and the same
+             fold-disjoint habits,buy distances as the standardisation). The inputs are standardised with
+             the mean / std of those training pairs. Training pairs: the test's own sampled pairs, and the
+             'all' pairs for the transfer test (as the standardisation does).
+  sets       habits,buy (baseline); the best set with equal weights; the logistic model on the best-set
+             groups; the logistic model on the best-set groups plus pitch.
+  metrics    as tick_features: AUC and detect@5% with identity-bootstrap 95% intervals, paired
+             differences on the same draws, transfer ranks. The logistic score is 1 - probability.
+
+Same data, pairs, folds, seeds and bootstrap draws as experiments/tick_features/run.py: this script
+imports it and repeats its main() setup in the same order.
+
+Usage (repo root, after experiments/tick_features/run.py has built its cache):
+  uv run experiments/learned_weights/run.py [--resamples 1000]
+Writes experiments/learned_weights/{results,transfer_ranks,weights}.csv.
+"""
+import argparse
+import importlib.util
+import warnings
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+
+HERE = Path(__file__).resolve().parent
+_spec = importlib.util.spec_from_file_location("tick_features_run", HERE.parent / "tick_features" / "run.py")
+tf = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(tf)
+
+BASELINE, BEST = tf.BASELINE, "habits,buy + jump + movement + inspect"
+C = 1.0
+MODELS = {"logistic, best-set groups": tf.FEATURE_SETS[BEST],
+          "logistic, best set + pitch": [*tf.FEATURE_SETS[BEST], "pitch"]}
+SETS = [BASELINE, f"{BEST} (equal weights)", *MODELS]
+
+
+def design(z: pd.DataFrame, groups: list[str]) -> np.ndarray:
+    """Model inputs: each group's standardised distance (0 where missing), then one missing indicator per
+    group."""
+    values = z[groups].to_numpy(float)
+    missing = np.isnan(values)
+    return np.c_[np.where(missing, 0.0, values), missing.astype(float)]
+
+
+def feature_names(groups: list[str]) -> list[str]:
+    return [*groups, *(f"{g} missing" for g in groups)]
+
+
+def fit(x: np.ndarray, y: np.ndarray) -> LogisticRegression:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # a convergence warning stops the run instead of passing silently
+        # scikit-learn 1.10 takes the strength as alpha = 1 / C (same model as C, which is deprecated)
+        return LogisticRegression(alpha=1 / C, max_iter=1000).fit(x, y)
+
+
+def fold_scores(dist: pd.DataFrame, pairs: pd.DataFrame, reference: pd.DataFrame, ref_dist: pd.DataFrame,
+                fold: np.ndarray) -> tuple[pd.DataFrame, list[dict]]:
+    """Score of every set for every evaluated pair (smaller = more likely the same player), and the
+    weights of each fitted model. Everything for a pair from folds (fa, fb) is fitted on reference pairs
+    whose players are all outside fa and fb."""
+    ref_folds = np.c_[fold[reference["a"]], fold[reference["b"]]]
+    pair_folds = np.sort(np.c_[fold[pairs["a"]], fold[pairs["b"]]], axis=1)
+    scores = pd.DataFrame(np.nan, index=dist.index, columns=SETS)
+    weights = []
+    for fa, fb in sorted({tuple(x) for x in pair_folds.tolist()}):
+        rows = (pair_folds == [fa, fb]).all(axis=1)
+        ref = tf.reference_distances(ref_dist, ref_folds, fa, fb)
+        y = reference.loc[ref.index, "same"].to_numpy(bool)
+        mean, std = ref.mean(), ref.std()
+        z_eval = (dist.loc[rows, ref.columns] - mean) / std
+        z_train = (ref - mean) / std
+        scores.loc[rows, BASELINE] = dist.loc[rows, BASELINE].to_numpy()
+        scores.loc[rows, SETS[1]] = tf.set_distance(z_eval, tf.FEATURE_SETS[BEST])
+        for label, groups in MODELS.items():
+            model = fit(design(z_train, groups), y)
+            scores.loc[rows, label] = 1 - model.predict_proba(design(z_eval, groups))[:, 1]
+            weights.append({"fa": fa, "fb": fb, "model": label, "train_pairs": len(y),
+                            "train_positives": int(y.sum()), "intercept": model.intercept_[0],
+                            **dict(zip(feature_names(groups), model.coef_[0], strict=True))})
+    return scores, weights
+
+
+def main(resamples: int, out: Path = HERE) -> None:
+    obs, features, tick = tf.load_observations()
+    ids, player = np.unique(obs["player"], return_inverse=True)
+    fold_of = np.random.default_rng([tf.SEED, 1]).permutation(len(ids)) % tf.FOLDS
+    fold = fold_of[player]
+    base = tf.Baseline(features, player)
+    rng = np.random.default_rng(tf.SEED)
+    draws = rng.multinomial(len(ids), np.full(len(ids), 1 / len(ids)), resamples).astype(float)
+    print(f"{len(obs)} observations, {len(ids)} players, {obs['demo'].nunique()} maps")
+
+    tests = {"all": tf.sample_pairs(obs, rng, cross_match=False),
+             "cross-match": tf.sample_pairs(obs, rng, cross_match=True),
+             "transfer": tf.transfer_pairs(obs)}
+    raw = {name: tf.group_distances(p, obs, tick, base, fold) for name, p in tests.items()}
+    results, ranks, weights = [], [], []
+    for name, pairs in tests.items():
+        ref = "all" if name == "transfer" else name
+        scores, fitted = fold_scores(raw[name], pairs, tests[ref], raw[ref], fold)
+        weights += [{"test": name, **w} for w in fitted]
+        a, b, same = (pairs[c].to_numpy() for c in ("a", "b", "same"))
+        on = {"same": same, "pa": player[a], "pb": player[b], "draws": draws}
+        for label in SETS:
+            distance = scores[label].to_numpy()
+            row = {"test": name, "features": label, **tf.measure(distance, **on)}
+            if label != BASELINE:
+                row |= tf.paired(distance, scores[BASELINE].to_numpy(), **on)
+            if label in MODELS:
+                vs = tf.paired(distance, scores[SETS[1]].to_numpy(), **on)
+                row |= {k.replace("d_", "vs_equal_", 1): v for k, v in vs.items()}
+            results.append(row)
+            if name == "transfer":
+                ranks.append(tf.transfer_ranks(pairs, distance, obs).assign(features=label))
+    table = pd.DataFrame(results)
+    out.mkdir(parents=True, exist_ok=True)
+    table.round(4).to_csv(out / "results.csv", index=False)
+    pd.concat(ranks, ignore_index=True).to_csv(out / "transfer_ranks.csv", index=False)
+    pd.DataFrame(weights).round(4).to_csv(out / "weights.csv", index=False)
+    print(table[["test", "features", "auc", "auc_lo", "auc_hi", "detect", "detect_lo", "detect_hi"]]
+          .round(3).to_string(index=False))
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description="Logistic weights over the group distances, 14 dev maps.")
+    cli.add_argument("--resamples", type=int, default=tf.RESAMPLES)
+    main(cli.parse_args().resamples)
