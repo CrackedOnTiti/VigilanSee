@@ -343,22 +343,29 @@ def group_distances(pairs: pd.DataFrame, obs: pd.DataFrame, tick: list[dict], ba
     return pd.DataFrame({BASELINE: baseline.pop(BASELINE), **out, **baseline}, index=pairs.index)
 
 
+def reference_distances(ref_dist: pd.DataFrame, ref_folds: np.ndarray, fa: int, fb: int) -> pd.DataFrame:
+    """The reference pairs for a pair from folds (fa, fb): those whose players are all outside fa and fb,
+    with their habits,buy distance fitted without fa and fb as well (their held_out() column)."""
+    groups = [BASELINE, *TICK_GROUPS]
+    train = ~np.isin(ref_folds, [fa, fb]).any(axis=1)
+    ref = ref_dist.loc[train, groups].copy()
+    columns = pd.Series([held_out((fa, fb, c, d)) for c, d in ref_folds[train].tolist()], index=ref.index)
+    for column, index in columns.groupby(columns).groups.items():
+        ref.loc[index, BASELINE] = ref_dist.loc[index, column]
+    return ref
+
+
 def standardised(dist: pd.DataFrame, pairs: pd.DataFrame, reference: pd.DataFrame, ref_dist: pd.DataFrame,
                  fold: np.ndarray) -> pd.DataFrame:
     """Each group's distance in units of its mean / std over the reference pairs whose players are all
-    outside the folds of the pair's two players (identity-disjoint). A reference pair's habits,buy
-    distance is the one fitted without the evaluated pair's folds as well (its held_out() column)."""
+    outside the folds of the pair's two players (identity-disjoint, reference_distances())."""
     groups = [BASELINE, *TICK_GROUPS]
     ref_folds = np.c_[fold[reference["a"]], fold[reference["b"]]]
     out = pd.DataFrame(np.nan, index=dist.index, columns=groups)
     pair_folds = np.c_[fold[pairs["a"]], fold[pairs["b"]]]
     for fa, fb in {tuple(sorted(x)) for x in pair_folds.tolist()}:
         rows = (np.sort(pair_folds, axis=1) == [fa, fb]).all(axis=1)
-        train = ~np.isin(ref_folds, [fa, fb]).any(axis=1)
-        ref = ref_dist.loc[train, groups].copy()
-        columns = pd.Series([held_out((fa, fb, c, d)) for c, d in ref_folds[train].tolist()], index=ref.index)
-        for column, index in columns.groupby(columns).groups.items():
-            ref.loc[index, BASELINE] = ref_dist.loc[index, column]
+        ref = reference_distances(ref_dist, ref_folds, fa, fb)
         mean, std = ref.mean(), ref.std()
         out.loc[rows] = ((dist.loc[rows, groups] - mean) / std).to_numpy()
     return out
