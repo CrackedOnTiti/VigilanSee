@@ -1,0 +1,102 @@
+# Do placement and fire mode by distance improve identification?
+
+No gain on the five development matches. We keep the reference from [the tick experiment](../SUMMARY.md).
+The reference combines habits and buy, jump, movement and inspect. We leave its inputs unchanged.
+
+## Reproduce
+
+Use the same tick tables and fingerprints as the 14-map tick experiment. Keep the matching raw demos in
+`data/demos/<match>/<map_game>.dem`. The command bit is absent from the tick tables. The script checks
+the sorted list of fingerprint filenames against the development list before opening a demo. It does
+not verify file contents. Use the original, unsplit files and keep the inputs fixed during a run.
+
+From the repository root with the ML dependencies installed (Python 3.12, demoparser2 0.42.2):
+
+```bash
+python experiments/tick_features/crosshair.py
+python -m pytest -q experiments/tick_features/tests
+```
+
+Use `--ticks`, `--fingerprints`, `--demos` and `--out` to change directories. The default output is
+`data/crosshair/`. Keep the cache and per-player counts in `support.csv` private. Each row counts
+engagements by class and distance band and moving ticks by player and map, for one variant.
+Map numbers start at zero in sorted fingerprint order. The aggregate `scores.csv` gives AUC, detection
+at 5% false alarms, player bootstrap intervals and transfer ranks. Rows with `added=True` compare
+against the reference on the same pairs. Other rows measure one group on its own.
+
+## Method
+
+- Start with live shots from living players. Use the closest enemy by angle within a 5 degree half-angle.
+  Estimate eye height at 64 units standing and 46 crouched. We do not check visibility. The selected
+  enemy may be behind a wall. The angle uses the recorded view at the shot tick.
+- After acquisition, keep the target while the same weapon fires under one uninterrupted press.
+  Stop on release, a missing tick, target change, death, round change or a gap over 24 ticks (375 ms).
+  A shot without a confirmed press can start a tap but cannot extend a sequence. This can overcount taps.
+  Use bit 0 of usercmd_buttonstate_1. Compare with the stored attack flag because their timing differs
+  on four maps (#166). We do not shift the input by a fixed number of ticks.
+- Compare first-shot angle by weapon class (median and interquartile range). Compare shares of taps
+  (1 shot), bursts (2 to 4) and sprays (5 or more) by starting distance. The bands are below 600,
+  600 to below 1,200 and 1,200 units or more. Weapon mechanics also affect these choices.
+- For moving pitch, compare the median and interquartile range of vertical view angle at speeds of
+  at least 25 units/s. Exclude attack ticks and the five ticks centred on each shot. Missing commands
+  count as inactive for this comparison.
+- Average root mean square differences over shared classes or bands. For additions, standardise each
+  distance outside both evaluated player folds and give each available group equal weight.
+  Use seed 0, five player folds and 1,000 paired player bootstrap draws as in run.py.
+  Transfer uses the all-pairs reference for standardisation.
+
+## Results
+
+The five matches give 140 player-map profiles for 40 players. Of 31,200 live shots across 21 firearms,
+the command variant gives 7,062 engagements. Near, middle and far account for 2,013, 3,166 and 1,883.
+The median profile has 14, 22.5 and 11 engagements in those bands. Some profiles lack near or far shots.
+Rifles account for 3,680 engagements, pistols 2,827, SMGs 298, sniper rifles 256 and heavy weapons one.
+The moving pitch summaries cover 9,669,801 player ticks.
+
+| AUC | All | Cross-match | Transfer |
+| --- | ---: | ---: | ---: |
+| Reference | 0.9864 | 0.9601 | 0.9871 |
+| Placement alone | 0.5317 | 0.4505 | 0.3939 |
+| Mode by distance alone | 0.5454 | 0.5199 | 0.5060 |
+| Moving pitch alone | 0.6145 | 0.6335 | 0.6355 |
+| Reference + placement | 0.9712 | 0.9344 | 0.9477 |
+| Reference + mode | 0.9694 | 0.9381 | 0.9468 |
+| Reference + moving pitch | 0.9782 | 0.9458 | 0.9820 |
+| Reference + all three | 0.9434 | 0.9022 | 0.9080 |
+
+| Paired AUC change with all three | Change | 95% interval |
+| --- | ---: | ---: |
+| All | -0.0430 | -0.0623 to -0.0261 |
+| Cross-match | -0.0579 | -0.0929 to -0.0276 |
+| Transfer | -0.0791 | -0.1135 to -0.0295 |
+
+Moving pitch alone separates some pairs. Adding it to the reference changes cross-match AUC by
+-0.0142 (-0.0270 to -0.0046). Adding only mode gives -0.0220 (-0.0456 to +0.0025).
+Transfer first ranks fall from 12 to 9 out of 13 queries with all three groups. Only four players
+contribute transfer queries. Only ten players contribute positive cross-match pairs.
+
+## Sensitivity
+
+Change one setting at a time. Each AUC below includes the reference and all three groups.
+
+| Variant | Engagements | Cross-match AUC |
+| --- | ---: | ---: |
+| Command, 5 degrees, 375 ms, 600 and 1,200 units | 7,062 | 0.9022 |
+| Stored attack flag | 7,613 | 0.8902 |
+| Require the cone on each shot | 7,144 | 0.9114 |
+| Also allow the last live position on a confirmed kill | 7,651 | 0.9027 |
+| 3 degrees | 5,595 | 0.9194 |
+| 8 degrees | 8,345 | 0.9016 |
+| 250 ms or 500 ms | 7,062 | 0.9022 |
+| 500 and 1,000 units | 7,062 | 0.8807 |
+| 700 and 1,400 units | 7,062 | 0.9060 |
+
+The last live position requires a kill by this shooter with the same weapon at this tick, a victim
+already marked dead and a live position exactly one tick earlier. This check stays separate from the
+main result.
+
+The cone trades coverage for ambiguity. The central bands give observations at all three ranges.
+The gap has little room to act once a continuous press is required. We did not tune these choices
+on a final test set. Each of the 62 positive cross-match pairs spans older and newer builds, compared
+with 273 of 558 negative pairs. Match and build effects cannot be separated here. The intervals do
+not account for selecting matches or comparing many variants.
