@@ -9,8 +9,10 @@ data/ticks/<match_folder>/<map_game>/demo.parquet
 ```
 
 `<match_folder>` and `<map_game>` follow `ml/extract.py` / `ml/common.py`: the parent folder of the
-`.dem`, and the file stem without `-pN`. A map split in two files writes `ticks-p1.parquet`,
-`ticks-p2.parquet` (same for the other tables) in the same folder. `demo_id` = `<match_folder>__<stem>`,
+`.dem`, and the file stem without `-pN`. Split recordings write `ticks-p1.parquet`,
+`ticks-p2.parquet`, etc. in the same folder. The extractor submits parts in numeric order and rejects
+duplicate destinations before starting workers.
+`demo_id` = `<match_folder>__<stem>`,
 the same key as `data/fingerprints/<match_folder>__<stem>.csv`.
 
 The column definitions live in `schema.py` (pyarrow schemas); this file explains them.

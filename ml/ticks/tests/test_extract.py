@@ -32,6 +32,43 @@ def test_demo_id_follows_extract_naming_with_part_suffix():
     assert single.output_path(Path("o"), "events") == Path("o/m/a-vs-b-m1-nuke/events.parquet")
 
 
+def test_submit_parts_in_numeric_order_and_skip_existing_outputs(tmp_path):
+    out = tmp_path / "out"
+    demos = [tmp_path / f"map-p{i}.dem" for i in (1, 2, 3, 9, 10)]
+    for path in reversed(demos):
+        path.touch()
+    existing = DemoId.of(demos[1]).output_path(out, "ticks")
+    existing.parent.mkdir(parents=True)
+    existing.touch()
+    assert extractor.demos_to_process(tmp_path, out, force=True) == demos
+    assert extractor.demos_to_process(tmp_path, out, force=False) == [demos[0], *demos[2:]]
+
+
+@pytest.mark.parametrize("force", [False, True])
+def test_duplicate_destinations_rejected_before_skip_or_pool(tmp_path, monkeypatch, force):
+    out = tmp_path / "out"
+    first = tmp_path / "map-p01.dem"
+    second = tmp_path / "map-p1.dem"
+    first.touch()
+    second.touch()
+    existing = DemoId.of(first).output_path(out, "ticks")
+    existing.parent.mkdir(parents=True)
+    existing.touch()
+    monkeypatch.setattr(extractor, "ProcessPoolExecutor", lambda workers: pytest.fail("pool started"))
+    with pytest.raises(ValueError, match="Duplicate output") as error:
+        extractor.main(tmp_path, out, force=force, workers=2)
+    assert str(first) in str(error.value) and str(second) in str(error.value)
+
+
+def test_duplicate_match_and_map_from_different_folders(tmp_path):
+    for folder in ("first", "second"):
+        demo = tmp_path / folder / "match" / "map.dem"
+        demo.parent.mkdir(parents=True)
+        demo.touch()
+    with pytest.raises(ValueError, match="Duplicate output"):
+        extractor.demos_to_process(tmp_path, tmp_path / "out", force=False)
+
+
 def test_ticks_drop_warmup_and_non_players(tables):
     ticks = tables["ticks"]
     assert ticks["tick"].min() == 5
