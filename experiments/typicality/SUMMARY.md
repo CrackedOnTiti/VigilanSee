@@ -50,9 +50,14 @@ Written in `run.py`'s docstring and committed before the first run on real data:
 
 ## Verdict
 
-- **The score is honest.** On held-out genuine pairs, the share above 0.90 / 0.95 / 0.99 is 9.9% / 6.4%
-  / 1.5% on all pairs with the pooled reference (expected 10% / 5% / 1%). Cross-match is close too. On
-  transfer it is lower (3.9% / 3.9% / 0.0%), with only 26 genuine pairs from 4 players.
+- **The score is honest against references like its own.** On held-out genuine pairs, the share above
+  0.90 / 0.95 / 0.99 is 9.9% / 6.4% / 1.5% on all pairs with the pooled reference (expected 10% / 5% /
+  1%). Cross-match is close too. On transfer it is lower (3.9% / 3.9% / 0.0%), with only 26 genuine
+  pairs from 4 players. This holds because the held-out pairs look like the reference pairs, and the
+  all-pairs reference is made mostly of same-day pairs (140 of the 202 genuine pairs of that test come
+  from the same match, see `experiments/tick_features/SUMMARY.md`). A genuine game compared with games
+  from other days is usually further away, so in production false alarms will run above the nominal
+  10% / 5% / 1% until the reference is built from pairs across days.
 - **Two references by context do not help on 14 maps.** The same-map reference holds only 4 to 8
   genuine pairs per pair of folds, so its score moves in steps of at least 0.125 and the high cut-offs
   mean "further than all of them". Honesty is about the same for both, but separation and AUC are
@@ -64,11 +69,14 @@ Written in `run.py`'s docstring and committed before the first run on real data:
   zero. The score is monotone in the distance only inside one pair of folds; each pair of folds has its
   own reference, and many impostors tie at the top of the scale. A single reference fitted on all
   labelled pairs, as in production, would be monotone.
-- **Profiles: three maps is where the score settles.** On the 'all' variant the AUC goes 0.987, 0.992,
-  0.997, 0.995 for k = 1 to 4, and impostors above 0.99 go 60.8%, 76.9%, 90.3%, 89.0%. Honesty holds at
-  every k. Beyond k = 4 there are fewer than 20 genuine queries (stop at k = 4; cross-match stops at
-  k = 3). The players change with k (40 at k = 1, 19 at k = 3, 10 at k = 4): a larger k keeps only the
-  players with many maps.
+- **Profiles: no established gain from more maps.** On the 'all' variant the AUC goes 0.987, 0.992,
+  0.997, 0.995 for k = 1 to 4, and impostors above 0.99 go 60.8%, 76.9%, 90.3%, 89.0%. Two things weaken
+  that rise. The 'all' profiles can include maps from the query's own match. And the players change
+  with k (40 at k = 1, 30 at k = 2, 19 at k = 3, 10 at k = 4): a larger k keeps only the players with
+  many maps, so the rows are not the same population and were not compared pairwise. The cross-match
+  variant, closer to how the product will compare games, stays flat: 0.974, 0.978, 0.976 for k = 1 to
+  3. Honesty holds at every k. Beyond k = 4 there are fewer than 20 genuine queries (stop at k = 4;
+  cross-match stops at k = 3).
 - **Cross-match profiles are coarse.** Their reference holds 10 to 25 profiles, so 0.95 and 0.99 often
   give the same share.
 
