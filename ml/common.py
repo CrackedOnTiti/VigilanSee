@@ -7,6 +7,8 @@ from pathlib import Path
 import pandas as pd
 from demoparser2 import DemoParser
 
+from ticks.command_buttons import HELD, prefer_command
+
 TICKRATE = 64
 PLAYING_TEAMS = [2, 3]  # 2 = T, 3 = CT; 0/1 = unassigned/spectators (coaches, casters)
 
@@ -20,8 +22,9 @@ class Demo:
     """One .dem file. Every event / tick query is parsed at most once and cached on the instance,
     so several vectors can read the same data without paying the parsing cost again."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, *, command_buttons: bool = False):
         self.path = path
+        self.command_buttons = command_buttons
         self.match = path.parent.name
         self.map_game = re.sub(r"-p\d+$", "", path.stem)  # -p1/-p2 = same map split in two files
         # Day the match was played = the .dem file's date, kept by 7z and `rsync -a` (a plain `cp` resets it).
@@ -50,8 +53,14 @@ class Demo:
     def state(self) -> pd.DataFrame:
         """STATE_PROPS on every tick outside warmup, indexed by (steamid, tick), flags cleaned to bool."""
         def parse():
-            df = self.parser.parse_ticks(STATE_PROPS)
+            props = [*STATE_PROPS, HELD] if self.command_buttons else STATE_PROPS
+            df = self.parser.parse_ticks(props)
             df[FLAGS] = df[FLAGS].fillna(False).astype(bool)  # None: player disconnected / not spawned
+            if self.command_buttons:
+                fallback = {key.lower(): df[key].to_numpy() for key in KEYS}
+                for key, values in prefer_command(df, fallback).items():
+                    df[key.upper()] = values
+                df = df.drop(columns=HELD, errors="ignore")
             df = df[~df["is_warmup_period"]]
             return df.assign(steamid=df["steamid"].astype(str)).set_index(["steamid", "tick"]).sort_index()
         return self._cached("state", parse)
