@@ -34,9 +34,35 @@ Fixed before any result was seen:
 Same data, pairs, folds, seeds and bootstrap draws as experiments/tick_features/run.py: this script
 imports it and repeats its main() setup in the same order.
 
+Prior correction (--prior-correction, default off), fixed before any corrected result was seen:
+  why        each model is fitted on the reference pairs outside its own pair of folds. A pair of one fold
+             (every genuine pair, some impostors) leaves one fold out; a pair of two folds (impostors only)
+             leaves two out. So the share of genuine pairs differs between training sets, and so does each
+             model's intercept. Pooling the scores of different models into one ranking then shifts it, even
+             with no signal (found by Keyne, comment on PR #177).
+  formula    corrected logit = the model's genuine-class logit (decision_function) minus the training log
+             odds of that model, log(n_genuine / n_impostor) over its training pairs. Score = minus the
+             corrected logit (smaller = more likely the same player). The training scores behind the
+             fold-fitted threshold get the same correction. The models themselves are fitted exactly as
+             without the correction.
+  unchanged  pairs, seed-0 folds, the 1,000 player bootstrap draws (seed 0), models, sets and metrics.
+  calibration  with the correction, the probability of every model is put on one common prior:
+             sigmoid(corrected logit + L), L = log odds of the test's whole reference pair set (its own
+             sampled pairs; the 'all' pairs for transfer). Brier score and the 10 bins as above.
+  outputs    the corrected run writes new files only: {results,transfer_ranks,weights,thresholds,
+             reliability}_prior.csv. weights_prior.csv adds each model's training log odds and its
+             corrected intercept (intercept minus training log odds). The default run writes the published
+             files and must keep them byte for byte.
+  null test  tests/test_prior_correction.py: 40 synthetic players with 4 maps each, folds by the rule of
+             run.py (default_rng([seed, 1]).permutation % 5), pairs by tf.sample_pairs (every genuine pair,
+             9 impostors each, 25% same-demo), every group distance and held-out column drawn N(0, 1), no
+             signal. Seeds 0 to 19. Pass: mean corrected AUC within 0.03 of 0.5, and mean uncorrected AUC
+             below 0.45 (the bias). Expected run time: well under 30 s.
+
 Usage (repo root, after experiments/tick_features/run.py has built its cache):
-  uv run experiments/learned_weights/run.py [--resamples 1000]
-Writes experiments/learned_weights/{results,transfer_ranks,weights,thresholds,reliability}.csv.
+  uv run experiments/learned_weights/run.py [--resamples 1000] [--prior-correction]
+Writes experiments/learned_weights/{results,transfer_ranks,weights,thresholds,reliability}.csv, or the
+*_prior.csv files with --prior-correction.
 """
 import argparse
 import importlib.util
