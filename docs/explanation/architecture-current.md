@@ -1,0 +1,143 @@
+---
+title: Current architecture
+status: current
+last_reviewed: 2026-12-23
+---
+
+# Current architecture
+
+What exists on 23 December 2026. The system we are building is described in [Target architecture](https://github.com/CrackedOnTiti/VigilanSee/blob/dev/docs/explanation/architecture-target.md).
+
+VigilanSee is in two halves that are not connected yet. The research code recognises players from real demos, but it is run by hand. The service that will do it automatically has its structure in place, but does not process real demos yet.
+
+## 1. Overview
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontSize":"17px","lineColor":"#64748b","textColor":"#1f2937","primaryTextColor":"#1f2937","edgeLabelBackground":"#ffffff"},"flowchart":{"nodeSpacing":35,"rankSpacing":50}}}%%
+flowchart LR
+    subgraph service["Service, in Rust, on dev"]
+        portal["<b>Portal</b><br/>a landing page"]
+        api["<b>API</b><br/>placeholder"]
+        core["<b>Core</b><br/>scheduler works,<br/>its stages are stand-ins"]
+        pg[("<b>Postgres</b><br/>one empty table")]
+        api --> pg
+    end
+    intake["<b>Intake</b><br/>built in part,<br/>not merged"]
+    subgraph research["Research, in Python, on branches"]
+        extract["<b>Extraction</b><br/>works on real demos"] --> bench["<b>Benchmark</b><br/>works on real demos"]
+    end
+    service ~~~ intake ~~~ research
+    classDef portalLight fill:#dbeafe,stroke:#2563eb,color:#1f2937,stroke-width:2px,rx:8,ry:8
+    classDef core fill:#7c3aed,stroke:#4c1d95,color:#ffffff,stroke-width:2px,rx:8,ry:8
+    classDef dataLight fill:#fce7f3,stroke:#be185d,color:#1f2937,stroke-width:2px,rx:8,ry:8
+    classDef missing fill:#ffffff,stroke:#94a3b8,color:#475569,stroke-width:2px,stroke-dasharray:6 4
+    classDef outside fill:#f1f5f9,stroke:#64748b,color:#1f2937,stroke-width:2px
+    classDef zone fill:#f8fafc,stroke:#cbd5e1,color:#1f2937,stroke-width:1px
+    class portal,api portalLight
+    class core core
+    class pg dataLight
+    class intake missing
+    class extract,bench outside
+    class service,research zone
+    linkStyle 0 stroke:#be185d,stroke-width:3px
+    linkStyle 1 stroke:#64748b,stroke-width:3px
+```
+
+| Block | Today | Missing compared with the target |
+|---|---|---|
+| Portal | A landing page and an API with placeholder routes | Import page, dashboard, real API |
+| Intake | File checks, quarantine, virus scan and isolated containers are built, on a branch | Merge into `dev`, the parser itself, hashed identities |
+| Core | The scheduler runs, with stand-in stages | Real stages, scoring engine |
+| Data | Postgres runs, with one empty table | Profiles, scores, data balancer, Hugging Face sync |
+| Research | Works on real demos | Merge into `dev`, connection to the service |
+
+## 2. The service
+
+One command, `docker compose up`, starts three containers on a developer's computer.
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontSize":"17px","lineColor":"#64748b","textColor":"#1f2937","primaryTextColor":"#1f2937","edgeLabelBackground":"#ffffff"},"flowchart":{"nodeSpacing":35,"rankSpacing":50}}}%%
+flowchart LR
+    browser(["Browser"]) --> portal["<b>Portal</b><br/>static page<br/>port 3000"]
+    browser --> api["<b>API</b><br/>2 placeholder routes<br/>port 8080"]
+    api -- "creates the table<br/>at startup" --> pg[("<b>Postgres</b><br/>players table,<br/>nothing in it")]
+    classDef outside fill:#f1f5f9,stroke:#64748b,color:#1f2937,stroke-width:2px
+    classDef portal fill:#2563eb,stroke:#1e3a8a,color:#ffffff,stroke-width:2px,rx:8,ry:8
+    classDef portalLight fill:#dbeafe,stroke:#2563eb,color:#1f2937,stroke-width:2px,rx:8,ry:8
+    classDef dataLight fill:#fce7f3,stroke:#be185d,color:#1f2937,stroke-width:2px,rx:8,ry:8
+    class browser outside
+    class portal portal
+    class api portalLight
+    class pg dataLight
+    linkStyle 0,1 stroke:#2563eb,stroke-width:3px
+    linkStyle 2 stroke:#be185d,stroke-width:3px
+```
+
+- **Portal:** presents the project. It has no form and does not call the API.
+- **API:** answers a greeting, and has one test route that stores nothing.
+- **Postgres:** the service creates a `players` table with a Steam ID and a RiskFactor. Nothing writes to it. The target replaces it, because we will not store Steam IDs.
+
+To run it: [Run the stack locally](https://github.com/CrackedOnTiti/VigilanSee/blob/dev/docs/how-to/run-the-stack-locally.md).
+
+## 3. The scheduler
+
+The part of the core that is built. It runs on its own, outside the three containers.
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontSize":"17px","lineColor":"#64748b","textColor":"#1f2937","primaryTextColor":"#1f2937","edgeLabelBackground":"#ffffff"},"flowchart":{"nodeSpacing":35,"rankSpacing":50}}}%%
+flowchart LR
+    watch["<b>Watch</b><br/>incoming/"] --> queue["<b>Queue</b>"]
+    queue --> workers["<b>Workers</b><br/>several at once"]
+    workers --> parse["<b>Parse</b><br/>stand-in"]
+    parse --> store["<b>Store</b><br/>stand-in"]
+    store --> score["<b>Score</b><br/>stand-in"]
+    classDef core fill:#7c3aed,stroke:#4c1d95,color:#ffffff,stroke-width:2px,rx:8,ry:8
+    classDef missing fill:#ffffff,stroke:#94a3b8,color:#475569,stroke-width:2px,stroke-dasharray:6 4
+    class watch,queue,workers core
+    class parse,store,score missing
+    linkStyle 0,1 stroke:#7c3aed,stroke-width:3px
+    linkStyle 2,3,4 stroke:#94a3b8,stroke-width:3px
+```
+
+- **Works today:** it finds new files, queues them, and processes several at once. It sets the number of workers from the free memory and processor cores, stops waiting for a parse that takes too long, and shuts down cleanly.
+- **Stand-ins:** parse, store and score only write a line in the log. The files are not read or moved.
+
+This lets us test the scheduler before the other blocks are ready. To run it: [Run the scheduler](https://github.com/CrackedOnTiti/VigilanSee/blob/dev/docs/how-to/run-the-scheduler.md).
+
+## 4. The research code
+
+Separate Python programs, run by hand on a developer's computer.
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontSize":"17px","lineColor":"#64748b","textColor":"#1f2937","primaryTextColor":"#1f2937","edgeLabelBackground":"#ffffff"},"flowchart":{"nodeSpacing":35,"rankSpacing":50}}}%%
+flowchart LR
+    hltv(["Pro demos<br/>from HLTV"]) -- "downloaded<br/>by hand" --> parser["<b>demoparser2</b><br/>reads the demo"]
+    parser --> ticks["<b>Match data</b><br/>every moment<br/>of the match"]
+    parser --> prints["<b>Player habits</b><br/>one file per map"]
+    ticks --> bench["<b>Benchmark</b><br/>do we recognise<br/>the player?"]
+    prints --> bench
+    classDef outside fill:#f1f5f9,stroke:#64748b,color:#1f2937,stroke-width:2px
+    classDef intake fill:#15803d,stroke:#14532d,color:#ffffff,stroke-width:2px,rx:8,ry:8
+    classDef data fill:#be185d,stroke:#fbcfe8,color:#ffffff,stroke-width:2px,rx:8,ry:8
+    classDef core fill:#7c3aed,stroke:#4c1d95,color:#ffffff,stroke-width:2px,rx:8,ry:8
+    class hltv outside
+    class parser,ticks intake
+    class prints data
+    class bench core
+    linkStyle 0,1 stroke:#15803d,stroke-width:3px
+    linkStyle 2 stroke:#be185d,stroke-width:3px
+    linkStyle 3,4 stroke:#7c3aed,stroke-width:3px
+```
+
+- **Tested on:** 14 maps from 5 professional matches.
+- **Speed:** 29 to 65 seconds per map, with about 3 GB of memory for the largest one. Details: [research log](https://github.com/CrackedOnTiti/VigilanSee/blob/dev/docs/explanation/research-log/2026-12-04-tick-extractor-verified.md).
+- **Privacy:** the research files still contain real Steam IDs. Hashed identities arrive with the intake.
+- **Where it is:** on separate branches, not on `dev` yet.
+
+## 5. Automatic checks
+
+Every pull request into `dev` is checked before it can be merged: code format, common mistakes, build and tests. The two container images are also built. One other person must approve.
+
+## What connects the two halves
+
+Three pieces are missing between the research and the service: the real parser in the intake, the storage of its results, and the scoring engine that applies what the research found.

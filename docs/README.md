@@ -19,6 +19,7 @@ Tutorials (guided first run of the stack) will be added once the application sta
 ## Reference
 - [CI workflows](reference/ci-workflows.md)
 - [Repository rules](reference/repo-rules.md)
+- [Data model](reference/data-model.md)
 - [Workspace crates](reference/crates.md)
 - [Environment variables](reference/environment-variables.md)
 - [Devlog format](reference/devlog-format.md)
@@ -31,7 +32,8 @@ Tutorials (guided first run of the stack) will be added once the application sta
 
 ## Explanation
 - [Contributing workflow](explanation/contributing-workflow.md)
-- [Architecture overview](explanation/architecture.md)
+- [Target architecture](explanation/architecture-target.md)
+- [Current architecture](explanation/architecture-current.md)
 - [Architecture decision records](explanation/decisions/README.md)
 - [Research log](explanation/research-log/README.md): one dated entry per research finding
 
