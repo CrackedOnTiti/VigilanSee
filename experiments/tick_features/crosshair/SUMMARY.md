@@ -1,7 +1,10 @@
 # Do placement and fire mode by distance improve identification?
 
-No gain on the five development matches. We keep the reference from [the tick experiment](../SUMMARY.md).
+No gain on the five development matches. The primary test compares different matches.
+The all-pairs test includes within-match pairs and is an upper bound. We keep the reference from [the tick experiment](../SUMMARY.md).
 The reference combines habits and buy, jump, movement and inspect. We leave its inputs unchanged.
+These results use the tables and fingerprints from before the input correction in #166.
+Only the new shooting groups use command input in the main comparison.
 
 ## Reproduce
 

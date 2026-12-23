@@ -7,6 +7,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import run
+from crosshair_inputs import CLASSES, EVENT_COLUMNS, TICK_COLUMNS, extract
+from crosshair_score import score
 
 KEY = ["mapid", "id"]
 # Hash of the sorted development fingerprint stems, one per line. Fail before reading a demo.
@@ -23,25 +25,16 @@ def inventory(fingerprints):
 def episodes(shots, press, deaths, *, cone=5, gap=24, strict=False, previous=False):
     """Acquire the nearest angular target. Never join separate presses by time alone."""
     pool = shots[(shots.angle <= cone) & (shots.fallback.eq(False) | previous)]
-    target = pool.sort_values(KEY + ["angle", "steamid_v"]).drop_duplicates(KEY)
-    s = shots.drop_duplicates(KEY).drop(
-        columns=["angle", "dist", "steamid_v", "fallback"]
-    )
+    target = pool.sort_values([*KEY, "angle", "steamid_v"]).drop_duplicates(KEY)
+    s = shots.drop_duplicates(KEY).drop(columns=["angle", "dist", "steamid_v", "fallback"])
     s = s.merge(press, on=KEY, how="outer", validate="1:1", indicator=True)
     if not s.pop("_merge").eq("both").all():
         raise ValueError("Shot and press keys differ")
-    s = s.merge(
-        target[KEY + ["steamid_v", "angle", "dist"]], on=KEY, how="left", validate="1:1"
-    )
-    s = s.sort_values(["mapid", "round", "steamid", "tick", "id"]).reset_index(
-        drop=True
-    )
+    s = s.merge(target[[*KEY, "steamid_v", "angle", "dist"]], on=KEY, how="left", validate="1:1")
+    s = s.sort_values(["mapid", "round", "steamid", "tick", "id"]).reset_index(drop=True)
     keys = s[["mapid", "round", "steamid", "press", "weapon"]]
     new = (
-        ~keys.eq(keys.shift()).all(axis=1)
-        | s.tick.diff().gt(gap)
-        | ~s.held
-        | ~s.held.shift(fill_value=False)
+        ~keys.eq(keys.shift()).all(axis=1) | s.tick.diff().gt(gap) | ~s.held | ~s.held.shift(fill_value=False)
     )
     if not strict:
         s["steamid_v"] = s.groupby(new.cumsum()).steamid_v.ffill()
@@ -50,13 +43,11 @@ def episodes(shots, press, deaths, *, cone=5, gap=24, strict=False, previous=Fal
     start = new | s.steamid_v.ne(s.steamid_v.shift()).fillna(True)
     s["length"] = s.groupby(start.cumsum()).tick.transform("size")
     h = s[start & s.steamid_v.notna()].copy()
-    h["mode"] = np.select(
-        [h.length == 1, h.length >= 5], ["tap", "spray"], default="burst"
-    )
+    h["mode"] = np.select([h.length == 1, h.length >= 5], ["tap", "spray"], default="burst")
     return h
 
 
-def profile(keys, h, moving, classes, low=600, high=1200):
+def profile(keys, h, moving, classes, *, low=600, high=1200):
     """Return distances' inputs in baseline order and counts for each player on each map."""
     h = h.copy()
     h["class"] = h.weapon.map(classes)
@@ -71,7 +62,7 @@ def profile(keys, h, moving, classes, low=600, high=1200):
         if key in moving.index:
             v["moving"][i]["pitch"] = moving.loc[key, ["median", "iqr"]].to_numpy(float)
     for field in ("class", "band"):
-        groups = h.groupby(ids + [field], observed=True)
+        groups = h.groupby([*ids, field], observed=True)
         support = support.join(groups.size().unstack().add_prefix(field + "_"))
         for (m, player, category), rows in groups:
             if (m, player) not in index:
@@ -81,17 +72,12 @@ def profile(keys, h, moving, classes, low=600, high=1200):
                 a, b, c = np.quantile(rows.angle, [0.25, 0.5, 0.75])
                 v["placement"][i][category] = np.array([b, c - a])
             else:
-                counts = (
-                    rows["mode"]
-                    .value_counts()
-                    .reindex(["tap", "burst", "spray"], fill_value=0)
-                )
+                counts = rows["mode"].value_counts().reindex(["tap", "burst", "spray"], fill_value=0)
                 v["mode"][i][category] = counts.to_numpy() / len(rows)
     return v, support.fillna(0).astype(int).reset_index()
 
 
 def main(ticks, fingerprints, demos, out):
-    from crosshair_inputs import CLASSES, EVENT_COLUMNS, TICK_COLUMNS, extract
 
     names = inventory(fingerprints)
     frames = []
@@ -129,11 +115,10 @@ def main(ticks, fingerprints, demos, out):
         h = episodes(shots, stored if old else command, deaths, **options)
         low = {"bands500": 500, "bands700": 700}.get(label, 600)
         variants[label], support = profile(
-            keys, h, original if old else moving, CLASSES, low, low * 2
+            keys, h, original if old else moving, CLASSES, low=low, high=low * 2
         )
         counts.append(support.assign(source=label))
         print(label, len(h), flush=True)
-    from crosshair_score import score
 
     result = score(obs, features, tick, variants)
     pd.concat(counts).to_csv(out / "support.csv", index=False)

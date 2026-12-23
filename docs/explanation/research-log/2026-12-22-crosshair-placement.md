@@ -24,7 +24,9 @@ coverage, alternative inputs and sensitivity checks.
 ## Result
 
 Across matches, placement scored 0.4505, fire mode 0.5199 and moving pitch 0.6335 on their own.
-Adding pitch alone reduced reference AUC from 0.9601 to 0.9458. Adding all three gave 0.9022,
+Of the three new groups, only moving pitch had a cross-match AUC interval above chance
+(0.5415 to 0.7202). It is worth revisiting with more matches. The reference uses the
+extraction from before #166. Adding pitch alone reduced reference AUC from 0.9601 to 0.9458. Adding all three gave 0.9022,
 a paired change of -0.0579 (95% interval -0.0929 to -0.0276). Using the stored flag gave 0.8902.
 Changing the cone, gap or distance bands did not reverse the result.
 
