@@ -4,6 +4,7 @@ Reproduce from the repo root (after `experiments/tick_features/run.py`, which bu
 
 ```bash
 uv run experiments/learned_weights/run.py        # models, bootstrap, calibration, about 20 s
+uv run experiments/learned_weights/run.py --prior-correction   # the corrected run, *_prior.csv
 python3 experiments/learned_weights/tables.py    # the tables below, from the CSVs
 ```
 
@@ -15,6 +16,94 @@ holds aggregates only: `results.csv`, `transfer_ranks.csv`, `weights.csv`, `thre
 
 **Button lag.** These numbers use the current extraction, where FIRE and inspect start one tick late on
 the four maps of patches 14141 and 14160. They will be rerun once Keyne's fix for that lag lands.
+
+## Correction of 2026-12-23: one prior per model
+
+Thanks to Keyne, who found this bias and showed it with a no-signal check.
+
+**What was wrong.** Each logistic model is fitted on the reference pairs outside its own pair of folds.
+A genuine pair leaves one fold out of training; many impostor pairs leave two out. So the share of
+genuine pairs in training differs from model to model, and so does each model's intercept. The scores of
+all models were then pooled into one ranking, where those intercepts move pairs up or down even when the
+weights carry nothing. With random distances (the test below), the pooled uncorrected scores rank
+genuine pairs well below chance instead of at 0.5.
+
+**What changed.** `run.py --prior-correction` scores each pair with its model's genuine-class logit minus
+that model's training log odds, log(n_genuine / n_impostor). The models are fitted exactly as before.
+Same pairs, folds, seed and 1,000 bootstrap draws as the published run. The choices were committed before
+the run (`run.py` docstring). The default run still writes the published CSVs byte for byte. The
+corrected run writes `results_prior.csv`, `thresholds_prior.csv`, `reliability_prior.csv`,
+`weights_prior.csv` and `transfer_ranks_prior.csv`.
+
+**No-signal test.** `tests/test_prior_correction.py`: 40 synthetic players with 4 maps each, pairs and
+folds by the same rules, every distance random. Over 20 seeds the pooled AUC must be within 0.03 of 0.5
+with the correction and below 0.45 without it. It passes in about 20 s.
+
+**New conclusion: learned weights still do not beat equal weights.** The correction closes part of the
+gap, but the logistic model on the best-set groups stays lower on all pairs (-0.006) and cross-match
+(-0.023), with intervals below zero. On transfer (4 players) it is also lower (-0.004), with an interval
+that reaches zero. Issue #41's conclusion stands, now on a fair comparison.
+
+| Test | Model | AUC uncorrected | AUC corrected | vs equal weights, uncorrected | vs equal weights, corrected |
+|---|---|---|---|---|---|
+| all pairs | equal-weight best set | 0.986 (0.974-0.996) | same | | |
+| all pairs | logistic, best-set groups | 0.978 (0.961-0.991) | 0.980 (0.964-0.993) | -0.009 (-0.014 to -0.004) | -0.006 (-0.011 to -0.002) |
+| all pairs | logistic, best set + pitch | 0.978 (0.961-0.991) | 0.980 (0.965-0.993) | -0.009 (-0.013 to -0.004) | -0.006 (-0.010 to -0.002) |
+| cross-match | equal-weight best set | 0.960 (0.914-0.993) | same | | |
+| cross-match | logistic, best-set groups | 0.930 (0.854-0.983) | 0.937 (0.866-0.987) | -0.030 (-0.062 to -0.007) | -0.023 (-0.050 to -0.003) |
+| cross-match | logistic, best set + pitch | 0.933 (0.854-0.986) | 0.939 (0.867-0.989) | -0.027 (-0.062 to -0.004) | -0.021 (-0.049 to 0.000) |
+| transfer (4 players) | equal-weight best set | 0.987 (0.968-1.000) | same | | |
+| transfer (4 players) | logistic, best-set groups | 0.980 (0.955-1.000) | 0.983 (0.961-1.000) | -0.007 (-0.017 to 0.000) | -0.004 (-0.011 to 0.000) |
+| transfer (4 players) | logistic, best set + pitch | 0.981 (0.955-1.000) | 0.983 (0.960-1.000) | -0.006 (-0.015 to 0.000) | -0.004 (-0.010 to 0.000) |
+
+The equal-weight and habits,buy rows are identical in both runs. With pitch, the cross-match interval now
+reaches zero (upper limit 0.000 at three decimals).
+
+**What depends on it.**
+
+- **Weights.** Unchanged. `weights_prior.csv` has the same weights and intercepts as `weights.csv` for
+  all 84 models, plus each model's training log odds (-2.09 to -1.52) and corrected intercept.
+- **Fold-fitted threshold.** Within one model the correction is one constant shift of the logit, so the
+  order of the pairs does not change. The threshold is an interpolated percentile, and the interpolation
+  differs slightly between the probability and the logit scale, so a few pairs near it can flip. False
+  alarms and detection are unchanged at the precision shown, except the cross-match model with pitch (16%
+  to 15% false alarms). The cross-match logistic models still miss the 5% target.
+- **Calibration.** For the corrected run every model's probability is put on one common prior, the log
+  odds of the test's whole reference pair set. The Brier score improves on all three tests. The
+  probabilities are still too high between 0.1 and 0.9, by less: on all pairs, every bin from 0.1 to 0.9
+  is still above its observed rate (8 of 8, best-set groups), but the gaps shrink. On transfer it is
+  still too high in 7 of 8 bins. The probability is still not a usable confidence score.
+
+| Test | Model | False alarms, uncorrected | False alarms, corrected | Detection, uncorrected | Detection, corrected | Brier, uncorrected | Brier, corrected |
+|---|---|---|---|---|---|---|---|
+| all pairs | logistic, best-set groups | 6% (1-13%) | 6% (1-13%) | 92% (88-97%) | 92% (88-97%) | 0.032 (0.020-0.049) | 0.028 (0.018-0.041) |
+| all pairs | logistic, best set + pitch | 6% (1-13%) | 6% (1-13%) | 93% (88-96%) | 93% (88-96%) | 0.032 (0.021-0.049) | 0.028 (0.018-0.042) |
+| cross-match | logistic, best-set groups | 15% (2-31%) | 15% (2-31%) | 88% (81-94%) | 88% (81-94%) | 0.049 (0.030-0.072) | 0.042 (0.025-0.062) |
+| cross-match | logistic, best set + pitch | 16% (2-35%) | 15% (0-33%) | 88% (82-93%) | 88% (81-93%) | 0.046 (0.028-0.068) | 0.040 (0.024-0.060) |
+| transfer (4 players) | logistic, best-set groups | 4% (0-17%) | 4% (0-17%) | 90% (82-98%) | 90% (82-98%) | 0.023 (0.005-0.043) | 0.016 (0.003-0.030) |
+| transfer (4 players) | logistic, best set + pitch | 4% (0-17%) | 4% (0-17%) | 91% (83-98%) | 91% (83-98%) | 0.023 (0.004-0.045) | 0.016 (0.002-0.031) |
+
+Reliability, logistic model on the best-set groups, all pairs:
+
+| Probability bin | Pairs, uncorrected | Predicted | Observed | Pairs, corrected | Predicted | Observed |
+|---|---|---|---|---|---|---|
+| 0.0-0.1 | 1624 | 0.009 | 0.006 | 1665 | 0.007 | 0.006 |
+| 0.1-0.2 | 67 | 0.143 | 0.060 | 66 | 0.146 | 0.076 |
+| 0.2-0.3 | 44 | 0.244 | 0.045 | 40 | 0.253 | 0.125 |
+| 0.3-0.4 | 32 | 0.348 | 0.188 | 23 | 0.356 | 0.304 |
+| 0.4-0.5 | 30 | 0.449 | 0.333 | 16 | 0.442 | 0.438 |
+| 0.5-0.6 | 17 | 0.560 | 0.412 | 21 | 0.548 | 0.524 |
+| 0.6-0.7 | 18 | 0.636 | 0.444 | 15 | 0.647 | 0.600 |
+| 0.7-0.8 | 22 | 0.743 | 0.636 | 25 | 0.750 | 0.560 |
+| 0.8-0.9 | 32 | 0.848 | 0.469 | 25 | 0.851 | 0.520 |
+| 0.9-1.0 | 134 | 0.973 | 0.940 | 124 | 0.972 | 0.976 |
+
+- **Not affected.** The equal-weight results do not use the logistic models (their rows are identical
+  above). The typicality score (`experiments/typicality/`) imports only `fold_frames` and `weights_of`
+  from this file, neither of which changed. Neither is rerun.
+
+**Button lag.** All numbers above use the current extraction and will be rerun after the button timing
+fix (#166).
 
 ## Fixed before looking
 
@@ -35,7 +124,11 @@ Written in `run.py`'s docstring and committed before any result was read:
   unchanged to the held-out pairs.
 - **Calibration.** Brier score and 10 equal-width probability bins, on held-out pairs.
 
-## Verdict
+## Verdict (superseded on 2026-12-23)
+
+The logistic numbers in this section and in "Results" below are from the uncorrected pooling and are
+superseded by the correction at the top. They are kept for the record. The habits,buy and equal-weight
+numbers are unchanged.
 
 **Learned weights do not beat equal weights here.** The logistic model on the best-set groups is lower
 on all pairs (AUC -0.009) and cross-match (-0.030), with intervals below zero, and level on transfer.
@@ -64,7 +157,7 @@ on all pairs (AUC -0.009) and cross-match (-0.030), with intervals below zero, a
 - **Sample.** 40 players. Cross-match has 10 players with a genuine pair (62 genuine pairs), transfer 4
   players (26 genuine pairs), so their intervals are wide.
 
-## Results
+## Results (logistic rows superseded on 2026-12-23)
 
 AUC (95% CI):
 
