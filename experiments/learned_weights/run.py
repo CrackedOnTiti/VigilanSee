@@ -85,23 +85,31 @@ def threshold(train_scores: np.ndarray, same: np.ndarray) -> float:
     return float(np.quantile(genuine, 1 - tf.FALSE_ALARMS)) if len(genuine) else np.nan
 
 
-def fold_scores(dist: pd.DataFrame, pairs: pd.DataFrame, reference: pd.DataFrame, ref_dist: pd.DataFrame,
-                fold: np.ndarray) -> tuple[pd.DataFrame, list[dict], pd.DataFrame]:
-    """Score of every set for every evaluated pair (smaller = more likely the same player), the weights of
-    each fitted model, and each pair's threshold per set. Everything for a pair from folds (fa, fb) is
-    fitted on reference pairs whose players are all outside fa and fb."""
+def fold_frames(dist: pd.DataFrame, pairs: pd.DataFrame, reference: pd.DataFrame, ref_dist: pd.DataFrame,
+                fold: np.ndarray):
+    """For every pair of folds (fa, fb) of the evaluated pairs: which evaluated pairs come from it, the
+    labels and raw distances of its training pairs (reference pairs whose players are all outside fa and
+    fb, tf.reference_distances), and the standardised distances of the evaluated and the training pairs,
+    both in units of the training pairs' mean / std."""
     ref_folds = np.c_[fold[reference["a"]], fold[reference["b"]]]
     pair_folds = np.sort(np.c_[fold[pairs["a"]], fold[pairs["b"]]], axis=1)
-    scores = pd.DataFrame(np.nan, index=dist.index, columns=SETS)
-    thresholds = scores.copy()
-    weights = []
     for fa, fb in sorted({tuple(x) for x in pair_folds.tolist()}):
         rows = (pair_folds == [fa, fb]).all(axis=1)
         ref = tf.reference_distances(ref_dist, ref_folds, fa, fb)
         y = reference.loc[ref.index, "same"].to_numpy(bool)
         mean, std = ref.mean(), ref.std()
-        z_eval = (dist.loc[rows, ref.columns] - mean) / std
-        z_train = (ref - mean) / std
+        yield fa, fb, rows, y, ref, (dist.loc[rows, ref.columns] - mean) / std, (ref - mean) / std
+
+
+def fold_scores(dist: pd.DataFrame, pairs: pd.DataFrame, reference: pd.DataFrame, ref_dist: pd.DataFrame,
+                fold: np.ndarray) -> tuple[pd.DataFrame, list[dict], pd.DataFrame]:
+    """Score of every set for every evaluated pair (smaller = more likely the same player), the weights of
+    each fitted model, and each pair's threshold per set. Everything for a pair from folds (fa, fb) is
+    fitted on reference pairs whose players are all outside fa and fb (fold_frames)."""
+    scores = pd.DataFrame(np.nan, index=dist.index, columns=SETS)
+    thresholds = scores.copy()
+    weights = []
+    for fa, fb, rows, y, ref, z_eval, z_train in fold_frames(dist, pairs, reference, ref_dist, fold):
         scores.loc[rows, BASELINE] = dist.loc[rows, BASELINE].to_numpy()
         thresholds.loc[rows, BASELINE] = threshold(ref[BASELINE].to_numpy(), y)
         scores.loc[rows, SETS[1]] = tf.set_distance(z_eval, tf.FEATURE_SETS[BEST])
