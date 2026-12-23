@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import run
-from crosshair_inputs import CLASSES, EVENT_COLUMNS, TICK_COLUMNS, extract
+from crosshair_inputs import CLASSES, EVENT_COLUMNS, extract, tick_columns
 from crosshair_score import score
 
 KEY = ["mapid", "id"]
@@ -80,13 +80,14 @@ def profile(keys, h, moving, classes, *, low=600, high=1200):
 def main(ticks, fingerprints, demos, out):
 
     names = inventory(fingerprints)
+    columns = tick_columns(ticks.joinpath(*name.split("__", 1), "ticks.parquet") for name in names)
     frames = []
     for i, name in enumerate(names):
         match, game = name.split("__", 1)
         folder = ticks / match / game
         frames.append(
             extract(
-                pd.read_parquet(folder / "ticks.parquet", columns=TICK_COLUMNS),
+                pd.read_parquet(folder / "ticks.parquet", columns=columns),
                 pd.read_parquet(folder / "events.parquet", columns=EVENT_COLUMNS),
                 demos / match / (game + ".dem"),
                 i,

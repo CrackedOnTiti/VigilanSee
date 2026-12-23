@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 
 KEY = ["round", "tick", "steamid"]
 POSITION = [*KEY, "side", "alive", "phase", "x", "y", "z", "pitch", "yaw", "ducking"]
@@ -109,6 +110,17 @@ def _summary(moving, attack):
     return pd.DataFrame({"n": p.size(), "median": q[0.5], "iqr": q[0.75] - q[0.25]}).reset_index()
 
 
+def tick_columns(paths):
+    """Use a single extraction generation across the comparison."""
+    extra = ["has_command", "legacy_btn_attack"]
+    found = {tuple(k in names for k in extra) for names in (pq.read_schema(path).names for path in paths)}
+    if found == {(False, False)}:
+        return TICK_COLUMNS
+    if found == {(True, True)}:
+        return [*TICK_COLUMNS, *extra]
+    raise ValueError("Mixed or incomplete command columns. Rebuild all maps together.")
+
+
 def _command(ticks, dem):
     from demoparser2 import DemoParser  # noqa: PLC0415  Only raw demo parsing needs this dependency.
 
@@ -131,8 +143,16 @@ def extract(ticks, events, dem, mapid=0, *, exclude_unknown=False):
     exclude_unknown removes missing commands instead of counting them as inactive.
     """
     ticks = ticks.reset_index(drop=True)
-    command, missing = _command(ticks, dem)
-    original = ticks.btn_attack
+    if "legacy_btn_attack" in ticks:
+        original = ticks.legacy_btn_attack
+        missing = ~ticks.has_command
+        if missing.all():
+            raise ValueError("No command data matches this map")
+        # A fallback value is not evidence of a continuous press.
+        command = ticks.btn_attack & ~missing
+    else:
+        command, missing = _command(ticks, dem)
+        original = ticks.btn_attack
     shots = candidates(ticks, events)
     unique = shots.drop_duplicates("id")[[*KEY, "id", "weapon"]]
     deaths = (
