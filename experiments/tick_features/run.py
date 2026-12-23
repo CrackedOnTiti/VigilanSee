@@ -186,7 +186,8 @@ def load_observations(ticks: Path = TICKS, fingerprints: Path = FINGERPRINTS,
                 _, vectors, obs, features = old
             else:
                 # Only ticks and events affect the expensive per-player vectors.
-                vectors = old[1] if old is not None and old[0][:2] == hashes[:2] else tick_vectors(tick_path.parent)
+                reuse = old is not None and old[0][:2] == hashes[:2]
+                vectors = old[1] if reuse else tick_vectors(tick_path.parent)
                 obs, features = _map_rows(csv, demo, vectors)
             current[key] = (hashes, vectors, obs, features)
             if obs.empty:
