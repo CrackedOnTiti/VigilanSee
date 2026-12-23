@@ -70,6 +70,18 @@ GAP_CAP = 9.0  # ml/evaluate.py: one feature counts at most 3 pooled standard de
 FALSE_ALARMS = 0.05
 ROUTE_POINTS, ROUTE_THRESHOLD = 32, 250.0  # resampled points per route; template merge distance (units)
 BASELINE, TICK_GROUPS = "habits,buy", ("pitch", "inspect", "jump", "movement", "routes")
+# Where each feature group comes from. config: set partly by key bindings and game config (buy binds,
+# jump on the scroll wheel or the spacebar), so someone playing on another person's account with the
+# same config inherits it. behaviour: how the player plays. habits,buy is one distance over both kinds.
+GROUP_KIND = {"habits": "behaviour", "buy": "config", "pitch": "behaviour", "inspect": "behaviour",
+              "jump": "config", "movement": "behaviour", "routes": "behaviour"}
+
+
+def kinds(members: list[str]) -> set[str]:
+    """The kinds of the feature groups in a set; habits,buy counts as habits and buy."""
+    return {GROUP_KIND[part] for group in members for part in group.split(",")}
+
+
 FEATURE_SETS = {
     BASELINE: [BASELINE], **{g: [g] for g in TICK_GROUPS},
     "tick (all groups)": list(TICK_GROUPS),

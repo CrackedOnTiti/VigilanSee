@@ -219,3 +219,15 @@ def test_transfer_prefixes_sharing_a_match_are_rejected():
         r.transfer_pairs(obs, {"a": ("x", "x-2")})
     with pytest.raises(ValueError, match="both match"):  # the shared match need not be the player's
         r.transfer_pairs(obs, {"a": ("y", "")})
+
+
+# ---------- feature kinds ----------
+
+
+def test_every_feature_group_is_labelled_config_or_behaviour():
+    parts = {part for members in r.FEATURE_SETS.values() for group in members for part in group.split(",")}
+    assert parts == set(r.GROUP_KIND)
+    assert set(r.GROUP_KIND.values()) == {"config", "behaviour"}
+    assert r.kinds([r.BASELINE]) == {"behaviour", "config"}
+    assert r.kinds(["movement", "inspect"]) == {"behaviour"}
+    assert r.kinds(["jump"]) == {"config"}
