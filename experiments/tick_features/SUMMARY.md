@@ -45,6 +45,101 @@ habits,buy on its own, and pitch and routes don't help.**
 - **Tick groups alone, combined.** They are level with the baseline (AUC +0.013, interval -0.025 to
   +0.056). The value is in the combination: the tick groups carry information habits,buy doesn't.
 
+- **Intervals and folds.** A match-level bootstrap (5 matches redrawn) gives intervals of about the same
+  width as the player-level ones, not wider; with 5 matches it is coarse too, and 10% of its draws have
+  no cross-match or transfer pair left. Redrawing the folds with 5 other seeds moves AUC by about
+  0.015 at most (see "Robustness" below). Neither changes a reading.
+- **Simpler jump and inspect lose.** A scroll share for jump and two inspect scalars (share of rounds
+  with an inspect, median first-inspect delay) score below the current versions on every test, alone
+  and in the sets; the paired intervals are below zero on all pairs and reach zero on cross-match and
+  transfer. The current vectors stay (see "Scalar jump and inspect" below).
+
+## Robustness: match-level intervals and fold seeds
+
+From `robustness.py` (`results_match_ci.csv`, `results_seeds.csv`), with every choice fixed in its
+docstring before the run. Numbers use the current extraction and will be rerun once the button-lag fix
+lands.
+
+Match-level bootstrap: the 5 matches redrawn with replacement, 2,000 draws. A pair weighs by its match,
+or by both matches when it spans two. The player-level intervals are those of `results.csv`.
+
+| Test | Feature set | AUC (player-level 95% CI) | AUC match-level 95% CI | detect@5% (player-level) | detect@5% match-level | Draws with a value |
+|---|---|---|---|---|---|---|
+| cross-match | habits,buy | 0.894 (0.821-0.953) | 0.874-0.964 | 61% (47-83%) | 56-91% | 90% |
+| cross-match | habits,buy + jump + movement + inspect | 0.960 (0.914-0.993) | 0.931-1.000 | 82% (49-98%) | 56-100% | 90% |
+| all (upper bound) | habits,buy | 0.929 (0.892-0.962) | 0.913-0.949 | 66% (54-83%) | 58-82% | 100% |
+| all (upper bound) | habits,buy + jump + movement + inspect | 0.986 (0.974-0.996) | 0.972-0.997 | 94% (84-98%) | 86-99% | 100% |
+| transfer (4 players) | habits,buy | 0.933 (0.873-0.991) | 0.849-0.986 | 86% (40-96%) | 34-95% | 90% |
+| transfer (4 players) | habits,buy + jump + movement + inspect | 0.987 (0.968-1.000) | 0.959-1.000 | 98% (81-100%) | 81-100% | 90% |
+
+- The match-level intervals are not wider than the player-level ones on all pairs and cross-match, and
+  only somewhat wider on transfer. With 5 matches there are only 126 distinct draws, so this interval is
+  coarse as well; it does not show that the player-level intervals are wide enough.
+- On cross-match and transfer, 10% of the draws leave no genuine pair, because those pairs need two
+  given matches. The interval is taken over the other 90%.
+
+Fold seeds: the fold assignment redrawn with seeds 1 to 5 (seed 0 is the published one), with the
+habits,buy distances and the standardisation refitted. Pairs and bootstrap draws are unchanged.
+
+| Test | Feature set | seed 0 | seed 1 | seed 2 | seed 3 | seed 4 | seed 5 | Range (min to max) |
+|---|---|---|---|---|---|---|---|---|
+| cross-match | habits,buy | 0.894 | 0.901 | 0.898 | 0.890 | 0.905 | 0.897 | 0.890 to 0.905 |
+| cross-match | habits,buy + jump + movement + inspect | 0.960 | 0.963 | 0.962 | 0.950 | 0.963 | 0.960 | 0.950 to 0.963 |
+| all (upper bound) | habits,buy | 0.929 | 0.929 | 0.930 | 0.923 | 0.933 | 0.928 | 0.923 to 0.933 |
+| all (upper bound) | habits,buy + jump + movement + inspect | 0.986 | 0.985 | 0.985 | 0.982 | 0.987 | 0.985 | 0.982 to 0.987 |
+| transfer (4 players) | habits,buy | 0.933 | 0.927 | 0.925 | 0.932 | 0.935 | 0.932 | 0.925 to 0.935 |
+| transfer (4 players) | habits,buy + jump + movement + inspect | 0.987 | 0.987 | 0.988 | 0.986 | 0.987 | 0.986 | 0.986 to 0.988 |
+
+The spread over seeds (about 0.015 AUC at most) is small next to the bootstrap intervals.
+
+## Scalar jump and inspect
+
+From `scalar.py` (`results_scalar.csv`), with every choice fixed in its docstring before the run.
+jump (scalar): scroll jumps / (scroll jumps + spacebar jumps) per player-map, absolute difference.
+inspect (scalar): share of live rounds with at least one inspect, and median delay from freeze end to
+the first inspect, each z-scored with the fold rule of habits,buy, summed absolute differences. The rows
+of the current versions are those of `results.csv`. Numbers use the current extraction and will be
+rerun once the button-lag fix lands.
+
+| Test | Feature set | AUC (95% CI) | detect@5% (95% CI) | Scalar minus current, AUC (95% CI) |
+|---|---|---|---|---|
+| cross-match | jump | 0.894 (0.829-0.948) | 71% (61-85%) |  |
+| cross-match | jump (scalar) | 0.842 (0.761-0.915) | 58% (45-81%) | -0.052 (-0.139 to +0.039) |
+| cross-match | inspect | 0.782 (0.682-0.898) | 27% (16-63%) |  |
+| cross-match | inspect (scalar) | 0.656 (0.535-0.786) | 13% (5-45%) | -0.121 (-0.256 to +0.001) |
+| cross-match | habits,buy + jump | 0.960 (0.928-0.982) | 84% (74-94%) |  |
+| cross-match | habits,buy + jump (scalar) | 0.940 (0.893-0.976) | 76% (64-93%) | -0.019 (-0.048 to +0.006) |
+| cross-match | habits,buy + jump + movement + inspect | 0.960 (0.914-0.993) | 82% (49-98%) |  |
+| cross-match | habits,buy + jump (scalar) + movement + inspect (scalar) | 0.927 (0.843-0.989) | 66% (31-94%) | -0.033 (-0.079 to +0.004) |
+| all (upper bound) | jump | 0.917 (0.869-0.953) | 80% (71-87%) |  |
+| all (upper bound) | jump (scalar) | 0.839 (0.795-0.875) | 56% (45-67%) | -0.077 (-0.142 to -0.022) |
+| all (upper bound) | inspect | 0.836 (0.782-0.893) | 38% (23-56%) |  |
+| all (upper bound) | inspect (scalar) | 0.681 (0.622-0.743) | 23% (13-35%) | -0.149 (-0.234 to -0.075) |
+| all (upper bound) | habits,buy + jump | 0.977 (0.964-0.988) | 88% (83-95%) |  |
+| all (upper bound) | habits,buy + jump (scalar) | 0.966 (0.941-0.983) | 85% (75-93%) | -0.011 (-0.029 to +0.004) |
+| all (upper bound) | habits,buy + jump + movement + inspect | 0.986 (0.974-0.996) | 94% (84-98%) |  |
+| all (upper bound) | habits,buy + jump (scalar) + movement + inspect (scalar) | 0.967 (0.938-0.987) | 84% (62-94%) | -0.020 (-0.039 to -0.007) |
+| transfer (4 players) | jump | 0.885 (0.716-0.993) | 68% (53-98%) |  |
+| transfer (4 players) | jump (scalar) | 0.779 (0.730-0.867) | 51% (43-77%) | -0.107 (-0.177 to +0.070) |
+| transfer (4 players) | inspect | 0.772 (0.632-0.948) | 43% (26-87%) |  |
+| transfer (4 players) | inspect (scalar) | 0.682 (0.445-0.881) | 24% (13-78%) | -0.086 (-0.237 to +0.052) |
+| transfer (4 players) | habits,buy + jump | 0.973 (0.934-1.000) | 95% (67-100%) |  |
+| transfer (4 players) | habits,buy + jump (scalar) | 0.969 (0.940-0.995) | 92% (65-98%) | -0.004 (-0.020 to +0.012) |
+| transfer (4 players) | habits,buy + jump + movement + inspect | 0.987 (0.968-1.000) | 98% (81-100%) |  |
+| transfer (4 players) | habits,buy + jump (scalar) + movement + inspect (scalar) | 0.976 (0.958-0.997) | 92% (83-99%) | -0.011 (-0.032 to +0.010) |
+
+- **Jump.** The scroll share alone is below the current jump vector on every test (-0.052 cross-match,
+  -0.077 all pairs, -0.107 transfer with 4 players). Only the all-pairs interval is below zero. The
+  burst lengths and the spacebar count add identity beyond the share.
+- **Inspect.** The two scalars are below the current histograms (-0.121 cross-match, -0.149 all pairs,
+  -0.086 transfer with 4 players). Only the all-pairs interval is below zero; the cross-match one just
+  reaches it (+0.001). The current distance does track how active a player is, but
+  that activity, and the shape of the histograms, identify players better than these two values.
+- **In the sets.** Replacing both in the best set lowers AUC by 0.033 (cross-match), 0.020 (all pairs)
+  and 0.011 (transfer), with the interval below zero on all pairs only. The current versions stay.
+- 2 of the 140 player-maps have no live-phase inspect, so their delay is missing, and their pairs drop
+  the inspect term.
+
 ## Correction: fold-disjoint reference distances (2026-12-17)
 
 Keyne found a leak in the standardisation (comment on PR #93). The habits,buy distance of each
