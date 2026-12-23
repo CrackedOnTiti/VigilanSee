@@ -15,7 +15,8 @@ come out identical to experiments/tick_features/results.csv.
 
 Usage (repo root, after experiments/tick_features/run.py has built its cache):
   uv run experiments/behaviour_only/run.py [--resamples 1000]
-Writes experiments/behaviour_only/{results,transfer_ranks}.csv.
+Writes experiments/behaviour_only/{results,transfer_ranks,paired_inspect}.csv. paired_inspect.csv: each
+set with inspect minus the same set without it, on the same pairs and bootstrap draws.
 """
 import argparse
 import importlib.util
@@ -42,6 +43,9 @@ SETS = {
     "habits + movement + inspect + pitch + routes": ["habits", "movement", "inspect", "pitch", "routes"],
     "habits + movement + pitch + routes": ["habits", "movement", "pitch", "routes"],
 }
+# (with inspect, without inspect): the paired difference that measures what inspect adds
+INSPECT_PAIRS = [("habits + movement + inspect", "habits + movement"),
+                 ("habits + movement + inspect + pitch + routes", "habits + movement + pitch + routes")]
 
 
 def kind(members: list[str]) -> str:
@@ -69,7 +73,7 @@ def main(resamples: int, out: Path = HERE) -> None:
              "transfer": tf.transfer_pairs(obs)}
     raw = {name: tf.group_distances(p, obs, tick, both, fold) for name, p in tests.items()}
     raw_h = {name: tf.group_distances(p, obs, tick, habits, fold) for name, p in tests.items()}
-    results, ranks = [], []
+    results, ranks, inspect_rows = [], [], []
     for name, pairs in tests.items():
         ref = "all" if name == "transfer" else name  # as in tick_features: transfer is standardised on 'all'
         z = tf.standardised(raw[name], pairs, tests[ref], raw[ref], fold)
@@ -90,11 +94,15 @@ def main(resamples: int, out: Path = HERE) -> None:
             results.append(row)
             if name == "transfer":
                 ranks.append(tf.transfer_ranks(pairs, distances[label], obs).assign(features=label))
+        for with_inspect, without in INSPECT_PAIRS:
+            inspect_rows.append({"test": name, "with": with_inspect, "without": without,
+                                 **tf.paired(distances[with_inspect], distances[without], **on)})
     table = pd.DataFrame(results)
     rank_table = pd.concat(ranks, ignore_index=True)
     out.mkdir(parents=True, exist_ok=True)
     table.round(4).to_csv(out / "results.csv", index=False)
     rank_table.to_csv(out / "transfer_ranks.csv", index=False)
+    pd.DataFrame(inspect_rows).round(4).to_csv(out / "paired_inspect.csv", index=False)
 
     show = table.assign(
         AUC=lambda t: t.apply(lambda r: f"{r.auc:.3f} ({r.auc_lo:.3f}-{r.auc_hi:.3f})", axis=1),
