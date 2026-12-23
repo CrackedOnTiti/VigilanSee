@@ -113,8 +113,9 @@ def shares(score: np.ndarray, *, same: np.ndarray, pa: np.ndarray, pb: np.ndarra
             above = sc > cut
             with np.errstate(invalid="ignore", divide="ignore"):
                 reps = (w[:, cls] * above[cls]).sum(axis=1) / w[:, cls].sum(axis=1)
-            lo, hi = np.nanpercentile(reps, [2.5, 97.5])
-            rows.append({"class": label, "cut": cut, "share": float(above[cls].mean()), "share_lo": lo,
+            lo, hi = np.nanpercentile(reps, [2.5, 97.5]) if np.isfinite(reps).any() else (np.nan, np.nan)
+            share = float(above[cls].mean()) if cls.any() else np.nan
+            rows.append({"class": label, "cut": cut, "share": share, "share_lo": lo,
                          "share_hi": hi, "pairs": int(cls.sum())})
     return rows
 
