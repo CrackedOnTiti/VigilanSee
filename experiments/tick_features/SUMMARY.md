@@ -14,23 +14,34 @@ transfer query map).
 
 ## Verdict
 
-**The jump group beats the baseline. Added to habits,buy, it raises AUC on all three tests, with the
-paired 95% interval above zero every time. No tick group beats habits,buy on its own, and pitch and
-routes don't help.**
+**On the cross-match test, the one closest to how the product will compare games, adding jump to
+habits,buy raises AUC from 0.894 to 0.959 (+0.066, paired interval +0.020 to +0.121). The all-pairs
+test is an upper bound: 140 of its 202 genuine pairs come from the same match. No tick group beats
+habits,buy on its own, and pitch and routes don't help.**
 
-- **What carries the gain.** habits,buy + jump: AUC +0.048 (all pairs), +0.066 (cross-match),
-  +0.040 (transfer). detect@5% goes up 9 to 23 points.
-- **Inspect.** It adds a smaller gain on top: +0.028 on all pairs, with the interval above zero. On the
-  other two tests its interval reaches zero.
+- **Comparisons run.** 15 feature sets plus 2 same-map control rows, on 3 tests: 51 AUC rows and 42
+  paired differences against the baseline, all on the same 14 maps. No correction was made for the
+  number of comparisons: at 95%, about 2 of 42 intervals can exclude zero by chance alone. Later
+  experiments on the same 14 maps (behaviour-only, per-map normalisation, learned weights, typicality)
+  add more comparisons.
+- **Jump is mostly a key-binding habit.** It mainly tells scroll-wheel jumpers from spacebar jumpers, a
+  setting in the player's config, like the buy binds. It is strong against ban evasion but says little
+  about play itself (see Reading, point 4).
+- **What carries the gain.** habits,buy + jump: AUC +0.066 (cross-match), +0.048 (all pairs, upper
+  bound), +0.040 (transfer, 4 players). detect@5% goes up 9 to 23 points.
+- **Inspect.** It adds a smaller gain on top: +0.028 on all pairs, with the interval above zero. On
+  cross-match and transfer (4 players) its interval reaches zero.
 - **Movement.** Adding it gives no established gain: the interval reaches zero on every test.
 - **Pitch and routes.** Pitch alone is weak (0.63 to 0.79), and adding it to the baseline lowers AUC on
   all pairs (-0.043, interval below zero). Routes can only be scored on same-map pairs, and there are
   only 9 positive same-map pairs here, so they can't be judged.
-- **Best set.** habits,buy + jump + movement + inspect: AUC 0.986 / 0.960 / 0.987 (all / cross-match /
-  transfer) against the baseline's 0.929 / 0.894 / 0.933. detect@5% is 94% / 82% / 98% against
-  66% / 61% / 86%. On cross-match, habits,buy + jump alone is level with it (0.959).
-- **Transfers.** The mean rank of the true player among 34 candidates goes from 2.1 (baseline) to 1.2.
-  The true player ranks first for every query map except one of Jimpphat's (third).
+- **Best set.** habits,buy + jump, plus movement and inspect, whose gains are not established: AUC
+  0.960 (cross-match), 0.986 (all pairs, upper bound) and 0.987 (transfer, 4 players), against the
+  baseline's 0.894 / 0.929 / 0.933. detect@5% is 82% / 94% / 98% against 61% / 66% / 86%. On
+  cross-match, habits,buy + jump alone is level with it (0.959).
+- **Transfers (4 players, 13 query maps).** The mean rank of the true player among 34 candidates goes
+  from 2.1 (baseline) to 1.2. The true player ranks first for every query map except one of Jimpphat's
+  (third).
 - **Tick groups alone, combined.** They are level with the baseline (AUC +0.013, interval -0.025 to
   +0.056). The value is in the combination: the tick groups carry information habits,buy doesn't.
 
@@ -63,7 +74,7 @@ query drops from second to third.
 
 AUC (95% CI):
 
-| Feature set | all: before | all: after | cross-match: before | cross-match: after | transfer: before | transfer: after |
+| Feature set | all: before | all: after | cross-match: before | cross-match: after | transfer (4 players): before | transfer (4 players): after |
 |---|---|---|---|---|---|---|
 | habits,buy + all tick groups | 0.978 (0.961-0.992) | 0.976 (0.958-0.991) | 0.953 (0.892-0.992) | 0.948 (0.883-0.990) | 0.985 (0.962-1.000) | 0.984 (0.960-1.000) |
 | habits,buy + pitch | 0.898 (0.867-0.930) | 0.886 (0.852-0.919) | 0.898 (0.843-0.949) | 0.884 (0.825-0.939) | 0.940 (0.893-0.994) | 0.930 (0.884-0.990) |
@@ -75,7 +86,7 @@ AUC (95% CI):
 
 detect@5% (95% CI):
 
-| Feature set | all: before | all: after | cross-match: before | cross-match: after | transfer: before | transfer: after |
+| Feature set | all: before | all: after | cross-match: before | cross-match: after | transfer (4 players): before | transfer (4 players): after |
 |---|---|---|---|---|---|---|
 | habits,buy + all tick groups | 86% (76-97%) | 86% (76-96%) | 76% (39-97%) | 74% (37-96%) | 97% (75-100%) | 97% (74-100%) |
 | habits,buy + pitch | 55% (42-70%) | 51% (38-66%) | 54% (35-82%) | 52% (33-76%) | 79% (34-98%) | 73% (31-97%) |
@@ -87,7 +98,7 @@ detect@5% (95% CI):
 
 Paired AUC difference against the baseline (95% CI):
 
-| Added to habits,buy | all: before | all: after | cross-match: before | cross-match: after | transfer: before | transfer: after |
+| Added to habits,buy | all: before | all: after | cross-match: before | cross-match: after | transfer (4 players): before | transfer (4 players): after |
 |---|---|---|---|---|---|---|
 | all tick groups | +0.049 (+0.017 to +0.085) | +0.047 (+0.014 to +0.084) | +0.059 (-0.009 to +0.132) | +0.054 (-0.017 to +0.129) | +0.052 (+0.009 to +0.118) | +0.051 (+0.009 to +0.116) |
 | pitch | -0.031 (-0.068 to +0.003) | -0.043 (-0.083 to -0.007) | +0.004 (-0.040 to +0.050) | -0.010 (-0.057 to +0.036) | +0.007 (-0.023 to +0.057) | -0.003 (-0.030 to +0.042) |
@@ -162,7 +173,7 @@ positives come from the same match (same day).
 AUC (95% CI) and detect@5% (95% CI). Mean rank = rank of the true player among 34 candidates (median),
 averaged over the 13 transfer query maps (1 = best; chance would be about 17).
 
-| Feature set | all: AUC | all: detect@5% | cross-match: AUC | cross-match: detect@5% | transfer: AUC | transfer: detect@5% | transfer: mean rank |
+| Feature set | all: AUC | all: detect@5% | cross-match: AUC | cross-match: detect@5% | transfer (4 players): AUC | transfer (4 players): detect@5% | transfer (4 players): mean rank |
 |---|---|---|---|---|---|---|---|
 | **habits,buy (baseline)** | 0.929 (0.892-0.962) | 66% (54-83%) | 0.894 (0.821-0.953) | 61% (47-83%) | 0.933 (0.873-0.991) | 86% (40-96%) | 2.1 |
 | pitch | 0.628 (0.569-0.681) | 11% (5-18%) | 0.730 (0.634-0.810) | 31% (9-51%) | 0.791 (0.668-0.884) | 46% (31-75%) | 4.2 |
@@ -183,7 +194,7 @@ For the routes row: the baseline on the same same-map pairs scores AUC 0.851 / 0
 
 Paired difference against the baseline (same pairs, same bootstrap draws), AUC with 95% CI:
 
-| Added to habits,buy | all | cross-match | transfer |
+| Added to habits,buy | all | cross-match | transfer (4 players) |
 |---|---|---|---|
 | jump | +0.048 (+0.023 to +0.077) | +0.066 (+0.020 to +0.121) | +0.040 (+0.008 to +0.082) |
 | inspect | +0.028 (+0.010 to +0.048) | +0.011 (-0.030 to +0.063) | +0.011 (-0.010 to +0.056) |
@@ -204,11 +215,11 @@ Transfer ranks per player, mean over that player's query maps:
 ## Reading
 
 1. **Something beats the baseline:** adding the jump group to habits,buy improves AUC on every test,
-   with the paired interval above zero: +0.05 on all pairs, +0.07 across matches, +0.04 on transfers.
+   with the paired interval above zero: +0.05 on all pairs, +0.07 across matches, +0.04 on transfers (4 players).
 2. **The gain comes from jump, then inspect** (established on all pairs only); movement adds nothing
    established. Pitch lowers the baseline on all pairs, and routes can't be assessed on 14 maps. No
    tick group beats habits,buy alone.
-3. **On transfers,** the true player goes from a mean rank of 2.1 to 1.2 of 34. The baseline already
+3. **On transfers (4 players),** the true player goes from a mean rank of 2.1 to 1.2 of 34. The baseline already
    ranks Brollan and MartinezSa first; the gain is on Jimpphat (2.3 to 1.7) and xfl0ud (3.5 to 1.0).
 4. **The jump group is partly a bind.** Scroll vs spacebar jumping depends on a key binding stored in
    the account's config, like the buy binds (`ml/vectors/buy.py`). That makes it strong for ban evasion
