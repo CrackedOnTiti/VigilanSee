@@ -39,7 +39,10 @@ habits,buy + jump + movement + inspect, AUC is lower on all three tests and ever
   cross-match (0.883 against 0.876) and transfer (0.932 against 0.927). No paired difference between these
   two sets was computed. routes is only defined for two maps with the same map name.
 - **Without inspect** (habits + movement), AUC is lower than with it on all three tests (0.910, 0.844,
-  0.917 against 0.947, 0.876, 0.927). detect@5% on transfer is the exception (80% against 76%).
+  0.917 against 0.947, 0.876, 0.927). The paired difference (with minus without inspect, same pairs and
+  draws, `paired_inspect.csv`) is established on all pairs only: +0.037 (+0.018 to +0.060). On
+  cross-match (+0.033, -0.010 to +0.086) and transfer (+0.010, -0.010 to +0.058) the interval reaches
+  zero. detect@5% on transfer is the exception (80% against 76%).
 - **Transfers.** The behaviour sets keep the true player near the top: mean rank 1.3 for habits +
   movement + inspect and 1.0 with pitch and routes, against 2.1 (baseline) and 1.2 (best set). This is 13
   query maps from 4 players, so it weighs little against the AUC rows.
