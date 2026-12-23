@@ -31,7 +31,8 @@ Numbers use the current extraction and will be rerun after the button timing fix
 
 Usage (repo root, after experiments/tick_features/run.py and extract.py):
   uv run experiments/mouse_sensitivity/run.py
-Writes coverage.csv, estimates.csv, players.csv, stability.csv, pro_check.csv and results.csv here.
+Writes coverage.csv, estimates.csv, players.csv, stability.csv, results.csv and, if pro_settings.csv
+exists, pro_check.csv here.
 """
 import importlib.util
 import sys
@@ -186,7 +187,9 @@ def main(out: Path = HERE) -> None:
     steps.round(6).to_csv(out / "estimates.csv", index=False)
     table.round(6).to_csv(out / "players.csv", index=False)
     stability(steps).round(5).to_csv(out / "stability.csv", index=False)
-    pro_check(table).round(4).to_csv(out / "pro_check.csv", index=False)
+    checked = pro_check(table)
+    if len(checked):  # no pro_settings.csv: the check was skipped (SUMMARY says why)
+        checked.round(4).to_csv(out / "pro_check.csv", index=False)
     results.round(4).to_csv(out / "results.csv", index=False)
     print(cover.round(3).to_string(index=False))
     print(stability(steps).round(4).to_string(index=False))
