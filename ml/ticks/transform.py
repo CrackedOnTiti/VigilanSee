@@ -236,30 +236,43 @@ def from_game_event(raw: pd.DataFrame, spec: dict) -> pd.DataFrame:
     })
 
 
-def rising_edges(ticks: pd.DataFrame, column: str) -> pd.DataFrame:
-    """Rows where `column` turns on for a player (ticks sorted by steamid, tick)."""
+def _same_player(ticks: pd.DataFrame) -> np.ndarray:
+    sid = ticks["steamid"].to_numpy()
+    same = np.zeros(len(ticks), dtype=bool)
+    same[1:] = sid[1:] == sid[:-1]
+    return same
+
+
+def _starts(ticks: pd.DataFrame, column: str, same: np.ndarray) -> np.ndarray:
+    """First true row of each run. The first row of a player starts a new run."""
     flag = ticks[column].to_numpy(bool)
-    same = ticks["steamid"].to_numpy() == np.r_[None, ticks["steamid"].to_numpy()[:-1]]
-    before = np.r_[False, flag[:-1]] & same
-    return ticks[flag & ~before]
+    start = flag.copy()
+    start[1:] &= ~(same[1:] & flag[:-1])
+    return start
 
 
-def takeoffs(ticks: pd.DataFrame) -> np.ndarray:
-    """Mask of real jump take-offs on ticks sorted by (steamid, tick): `airborne` turns on and `vz`
-    exceeds TAKEOFF_VZ within TAKEOFF_LAG ticks of the same player (excludes falling off ledges)."""
-    sid = ticks["steamid"].astype(str).to_numpy()
-    air = ticks["airborne"].to_numpy(bool)
-    vz = ticks["vz"].to_numpy(float)
+def rising_edges(ticks: pd.DataFrame, column: str, same: np.ndarray | None = None) -> pd.DataFrame:
+    """Rows where a flag turns on, within a player sorted by tick."""
+    return ticks[_starts(ticks, column, _same_player(ticks) if same is None else same)]
+
+
+def takeoffs(ticks: pd.DataFrame, same: np.ndarray | None = None) -> np.ndarray:
+    """Keep airborne starts with upward speed in the existing look-ahead window."""
+    if same is None:
+        same = _same_player(ticks)
+    start = _starts(ticks, "airborne", same) & ticks["alive"].to_numpy(bool)
+    fast = ticks["vz"].to_numpy(float) > TAKEOFF_VZ
+    up = fast.copy()
     tick = ticks["tick"].to_numpy(np.int64)
-    start = air.copy()
-    start[1:] &= ~((sid[1:] == sid[:-1]) & air[:-1])
-    up = vz > TAKEOFF_VZ
-    # Missing samples can put two adjacent rows many ticks apart.
+    # Only inspect the small set of airborne starts. The rows are sorted by player.
+    candidates = np.flatnonzero(start & ~up)
     for lag in range(1, TAKEOFF_LAG + 1):
-        same = sid[lag:] == sid[:-lag]
-        within = tick[lag:] - tick[:-lag] <= TAKEOFF_LAG
-        up[:-lag] |= same & within & (vz[lag:] > TAKEOFF_VZ)
-    return start & up & ticks["alive"].to_numpy(bool)
+        candidates = candidates[candidates + lag < len(ticks)]
+        later = candidates + lag
+        within = tick[later] - tick[candidates] <= TAKEOFF_LAG
+        candidates = candidates[same[later] & within]
+        up[candidates] |= fast[candidates + lag]
+    return start & up
 
 
 def derived_events(ticks: pd.DataFrame) -> pd.DataFrame:
@@ -269,23 +282,28 @@ def derived_events(ticks: pd.DataFrame) -> pd.DataFrame:
     A weapon switch is any change of the active weapon between two ticks of a live player, so it also
     counts automatic switches (grenade thrown, weapon dropped or picked up). `scroll_jump` is one event
     per tick carrying a scroll-wheel jump input (several notches in one tick count once)."""
-    t = ticks.sort_values(["steamid", "tick"], kind="stable")
-    weapon = t["weapon"].astype(object).to_numpy()
-    sid = t["steamid"].astype(str).to_numpy()
+    columns = ["tick", "steamid", "weapon", "alive", "airborne", "vz",
+               "btn_inspect", "btn_jump", "btn_scroll_jump"]
+    # ticks_table already puts ticks in order. Stable grouping keeps that order for each player.
+    keys = ["steamid"] if ticks["tick"].is_monotonic_increasing else ["steamid", "tick"]
+    t = ticks[columns].sort_values(keys, kind="stable")
+    # Compare compact codes and materialise names only for actual weapon changes.
+    weapon, _ = t["weapon"].factorize()
     alive = t["alive"].to_numpy(bool)
-    prev_weapon = np.r_[None, weapon[:-1]]
-    valid = (sid == np.r_[None, sid[:-1]]) & alive & np.r_[False, alive[:-1]]
-    valid &= pd.notna(weapon) & pd.notna(prev_weapon)
-    switch = valid & (weapon != prev_weapon)
+    same = _same_player(t)
+    prev_weapon = np.roll(weapon, 1)
+    valid = same & alive & np.roll(alive, 1)
+    valid &= (weapon >= 0) & (prev_weapon >= 0)
+    switch = np.flatnonzero(valid & (weapon != prev_weapon))
     rows = [pd.DataFrame({"tick": t["tick"].to_numpy()[switch], "type": "weapon_switch",
-                          "steamid": sid[switch], "weapon": weapon[switch],
-                          "prev_weapon": prev_weapon[switch]})]
-    t = t.assign(steamid=sid)
-    picks = {"inspect": rising_edges(t, "btn_inspect"), "jump": rising_edges(t, "btn_jump"),
-             "scroll_jump": t[t["btn_scroll_jump"].to_numpy(bool)], "takeoff": t[takeoffs(t)]}
+                          "steamid": t["steamid"].iloc[switch].astype(str).to_numpy(),
+                          "weapon": t["weapon"].iloc[switch].astype(object).to_numpy(),
+                          "prev_weapon": t["weapon"].iloc[switch - 1].astype(object).to_numpy()})]
+    picks = {"inspect": rising_edges(t, "btn_inspect", same), "jump": rising_edges(t, "btn_jump", same),
+             "scroll_jump": t[t["btn_scroll_jump"].to_numpy(bool)], "takeoff": t[takeoffs(t, same)]}
     for kind, picked in picks.items():
         rows.append(pd.DataFrame({"tick": picked["tick"].to_numpy(), "type": kind,
-                                  "steamid": picked["steamid"].to_numpy(),
+                                  "steamid": picked["steamid"].astype(str).to_numpy(),
                                   "weapon": picked["weapon"].to_numpy()}))
     return pd.concat(rows, ignore_index=True)
 
