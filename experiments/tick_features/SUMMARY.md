@@ -14,25 +14,131 @@ transfer query map).
 
 ## Verdict
 
-**The jump group beats the baseline. Added to habits,buy, it raises AUC on all three tests, with the
-paired 95% interval above zero every time. No tick group beats habits,buy on its own, and pitch and
-routes don't help.**
+**On the cross-match test, the one closest to how the product will compare games, adding jump to
+habits,buy raises AUC from 0.894 to 0.959 (+0.066, paired interval +0.020 to +0.121). The all-pairs
+test is an upper bound: 140 of its 202 genuine pairs come from the same match. No tick group beats
+habits,buy on its own, and pitch and routes don't help.**
 
-- **What carries the gain.** habits,buy + jump: AUC +0.048 (all pairs), +0.066 (cross-match),
-  +0.040 (transfer). detect@5% goes up 9 to 23 points.
-- **Inspect.** It adds a smaller gain on top: +0.028 on all pairs, with the interval above zero. On the
-  other two tests its interval reaches zero.
+- **Comparisons run.** 15 feature sets plus 2 same-map control rows, on 3 tests: 51 AUC rows and 42
+  paired differences against the baseline, all on the same 14 maps. No correction was made for the
+  number of comparisons: at 95%, about 2 of 42 intervals can exclude zero by chance alone. Later
+  experiments on the same 14 maps (behaviour-only, per-map normalisation, learned weights, typicality)
+  add more comparisons.
+- **Jump is mostly a key-binding habit.** It mainly tells scroll-wheel jumpers from spacebar jumpers, a
+  setting in the player's config, like the buy binds. It is strong against ban evasion but says little
+  about play itself (see Reading, point 4).
+- **What carries the gain.** habits,buy + jump: AUC +0.066 (cross-match), +0.048 (all pairs, upper
+  bound), +0.040 (transfer, 4 players). detect@5% goes up 9 to 23 points.
+- **Inspect.** It adds a smaller gain on top: +0.028 on all pairs, with the interval above zero. On
+  cross-match and transfer (4 players) its interval reaches zero.
 - **Movement.** Adding it gives no established gain: the interval reaches zero on every test.
 - **Pitch and routes.** Pitch alone is weak (0.63 to 0.79), and adding it to the baseline lowers AUC on
   all pairs (-0.043, interval below zero). Routes can only be scored on same-map pairs, and there are
   only 9 positive same-map pairs here, so they can't be judged.
-- **Best set.** habits,buy + jump + movement + inspect: AUC 0.986 / 0.960 / 0.987 (all / cross-match /
-  transfer) against the baseline's 0.929 / 0.894 / 0.933. detect@5% is 94% / 82% / 98% against
-  66% / 61% / 86%. On cross-match, habits,buy + jump alone is level with it (0.959).
-- **Transfers.** The mean rank of the true player among 34 candidates goes from 2.1 (baseline) to 1.2.
-  The true player ranks first for every query map except one of Jimpphat's (third).
+- **Best set.** habits,buy + jump, plus movement and inspect, whose gains are not established: AUC
+  0.960 (cross-match), 0.986 (all pairs, upper bound) and 0.987 (transfer, 4 players), against the
+  baseline's 0.894 / 0.929 / 0.933. detect@5% is 82% / 94% / 98% against 61% / 66% / 86%. On
+  cross-match, habits,buy + jump alone is level with it (0.959).
+- **Transfers (4 players, 13 query maps).** The mean rank of the true player among 34 candidates goes
+  from 2.1 (baseline) to 1.2. The true player ranks first for every query map except one of Jimpphat's
+  (third).
 - **Tick groups alone, combined.** They are level with the baseline (AUC +0.013, interval -0.025 to
   +0.056). The value is in the combination: the tick groups carry information habits,buy doesn't.
+
+- **Intervals and folds.** A match-level bootstrap (5 matches redrawn) gives intervals of about the same
+  width as the player-level ones, not wider; with 5 matches it is coarse too, and 10% of its draws have
+  no cross-match or transfer pair left. Redrawing the folds with 5 other seeds moves AUC by about
+  0.015 at most (see "Robustness" below). Neither changes a reading.
+- **Simpler jump and inspect lose.** A scroll share for jump and two inspect scalars (share of rounds
+  with an inspect, median first-inspect delay) score below the current versions on every test, alone
+  and in the sets; the paired intervals are below zero on all pairs and reach zero on cross-match and
+  transfer. The current vectors stay (see "Scalar jump and inspect" below).
+
+## Robustness: match-level intervals and fold seeds
+
+From `robustness.py` (`results_match_ci.csv`, `results_seeds.csv`), with every choice fixed in its
+docstring before the run. Numbers use the current extraction and will be rerun once the button-lag fix
+lands.
+
+Match-level bootstrap: the 5 matches redrawn with replacement, 2,000 draws. A pair weighs by its match,
+or by both matches when it spans two. The player-level intervals are those of `results.csv`.
+
+| Test | Feature set | AUC (player-level 95% CI) | AUC match-level 95% CI | detect@5% (player-level) | detect@5% match-level | Draws with a value |
+|---|---|---|---|---|---|---|
+| cross-match | habits,buy | 0.894 (0.821-0.953) | 0.874-0.964 | 61% (47-83%) | 56-91% | 90% |
+| cross-match | habits,buy + jump + movement + inspect | 0.960 (0.914-0.993) | 0.931-1.000 | 82% (49-98%) | 56-100% | 90% |
+| all (upper bound) | habits,buy | 0.929 (0.892-0.962) | 0.913-0.949 | 66% (54-83%) | 58-82% | 100% |
+| all (upper bound) | habits,buy + jump + movement + inspect | 0.986 (0.974-0.996) | 0.972-0.997 | 94% (84-98%) | 86-99% | 100% |
+| transfer (4 players) | habits,buy | 0.933 (0.873-0.991) | 0.849-0.986 | 86% (40-96%) | 34-95% | 90% |
+| transfer (4 players) | habits,buy + jump + movement + inspect | 0.987 (0.968-1.000) | 0.959-1.000 | 98% (81-100%) | 81-100% | 90% |
+
+- The match-level intervals are not wider than the player-level ones on all pairs and cross-match, and
+  only somewhat wider on transfer. With 5 matches there are only 126 distinct draws, so this interval is
+  coarse as well; it does not show that the player-level intervals are wide enough.
+- On cross-match and transfer, 10% of the draws leave no genuine pair, because those pairs need two
+  given matches. The interval is taken over the other 90%.
+
+Fold seeds: the fold assignment redrawn with seeds 1 to 5 (seed 0 is the published one), with the
+habits,buy distances and the standardisation refitted. Pairs and bootstrap draws are unchanged.
+
+| Test | Feature set | seed 0 | seed 1 | seed 2 | seed 3 | seed 4 | seed 5 | Range (min to max) |
+|---|---|---|---|---|---|---|---|---|
+| cross-match | habits,buy | 0.894 | 0.901 | 0.898 | 0.890 | 0.905 | 0.897 | 0.890 to 0.905 |
+| cross-match | habits,buy + jump + movement + inspect | 0.960 | 0.963 | 0.962 | 0.950 | 0.963 | 0.960 | 0.950 to 0.963 |
+| all (upper bound) | habits,buy | 0.929 | 0.929 | 0.930 | 0.923 | 0.933 | 0.928 | 0.923 to 0.933 |
+| all (upper bound) | habits,buy + jump + movement + inspect | 0.986 | 0.985 | 0.985 | 0.982 | 0.987 | 0.985 | 0.982 to 0.987 |
+| transfer (4 players) | habits,buy | 0.933 | 0.927 | 0.925 | 0.932 | 0.935 | 0.932 | 0.925 to 0.935 |
+| transfer (4 players) | habits,buy + jump + movement + inspect | 0.987 | 0.987 | 0.988 | 0.986 | 0.987 | 0.986 | 0.986 to 0.988 |
+
+The spread over seeds (about 0.015 AUC at most) is small next to the bootstrap intervals.
+
+## Scalar jump and inspect
+
+From `scalar.py` (`results_scalar.csv`), with every choice fixed in its docstring before the run.
+jump (scalar): scroll jumps / (scroll jumps + spacebar jumps) per player-map, absolute difference.
+inspect (scalar): share of live rounds with at least one inspect, and median delay from freeze end to
+the first inspect, each z-scored with the fold rule of habits,buy, summed absolute differences. The rows
+of the current versions are those of `results.csv`. Numbers use the current extraction and will be
+rerun once the button-lag fix lands.
+
+| Test | Feature set | AUC (95% CI) | detect@5% (95% CI) | Scalar minus current, AUC (95% CI) |
+|---|---|---|---|---|
+| cross-match | jump | 0.894 (0.829-0.948) | 71% (61-85%) |  |
+| cross-match | jump (scalar) | 0.842 (0.761-0.915) | 58% (45-81%) | -0.052 (-0.139 to +0.039) |
+| cross-match | inspect | 0.782 (0.682-0.898) | 27% (16-63%) |  |
+| cross-match | inspect (scalar) | 0.656 (0.535-0.786) | 13% (5-45%) | -0.121 (-0.256 to +0.001) |
+| cross-match | habits,buy + jump | 0.960 (0.928-0.982) | 84% (74-94%) |  |
+| cross-match | habits,buy + jump (scalar) | 0.940 (0.893-0.976) | 76% (64-93%) | -0.019 (-0.048 to +0.006) |
+| cross-match | habits,buy + jump + movement + inspect | 0.960 (0.914-0.993) | 82% (49-98%) |  |
+| cross-match | habits,buy + jump (scalar) + movement + inspect (scalar) | 0.927 (0.843-0.989) | 66% (31-94%) | -0.033 (-0.079 to +0.004) |
+| all (upper bound) | jump | 0.917 (0.869-0.953) | 80% (71-87%) |  |
+| all (upper bound) | jump (scalar) | 0.839 (0.795-0.875) | 56% (45-67%) | -0.077 (-0.142 to -0.022) |
+| all (upper bound) | inspect | 0.836 (0.782-0.893) | 38% (23-56%) |  |
+| all (upper bound) | inspect (scalar) | 0.681 (0.622-0.743) | 23% (13-35%) | -0.149 (-0.234 to -0.075) |
+| all (upper bound) | habits,buy + jump | 0.977 (0.964-0.988) | 88% (83-95%) |  |
+| all (upper bound) | habits,buy + jump (scalar) | 0.966 (0.941-0.983) | 85% (75-93%) | -0.011 (-0.029 to +0.004) |
+| all (upper bound) | habits,buy + jump + movement + inspect | 0.986 (0.974-0.996) | 94% (84-98%) |  |
+| all (upper bound) | habits,buy + jump (scalar) + movement + inspect (scalar) | 0.967 (0.938-0.987) | 84% (62-94%) | -0.020 (-0.039 to -0.007) |
+| transfer (4 players) | jump | 0.885 (0.716-0.993) | 68% (53-98%) |  |
+| transfer (4 players) | jump (scalar) | 0.779 (0.730-0.867) | 51% (43-77%) | -0.107 (-0.177 to +0.070) |
+| transfer (4 players) | inspect | 0.772 (0.632-0.948) | 43% (26-87%) |  |
+| transfer (4 players) | inspect (scalar) | 0.682 (0.445-0.881) | 24% (13-78%) | -0.086 (-0.237 to +0.052) |
+| transfer (4 players) | habits,buy + jump | 0.973 (0.934-1.000) | 95% (67-100%) |  |
+| transfer (4 players) | habits,buy + jump (scalar) | 0.969 (0.940-0.995) | 92% (65-98%) | -0.004 (-0.020 to +0.012) |
+| transfer (4 players) | habits,buy + jump + movement + inspect | 0.987 (0.968-1.000) | 98% (81-100%) |  |
+| transfer (4 players) | habits,buy + jump (scalar) + movement + inspect (scalar) | 0.976 (0.958-0.997) | 92% (83-99%) | -0.011 (-0.032 to +0.010) |
+
+- **Jump.** The scroll share alone is below the current jump vector on every test (-0.052 cross-match,
+  -0.077 all pairs, -0.107 transfer with 4 players). Only the all-pairs interval is below zero. The
+  burst lengths and the spacebar count add identity beyond the share.
+- **Inspect.** The two scalars are below the current histograms (-0.121 cross-match, -0.149 all pairs,
+  -0.086 transfer with 4 players). Only the all-pairs interval is below zero; the cross-match one just
+  reaches it (+0.001). The current distance does track how active a player is, but
+  that activity, and the shape of the histograms, identify players better than these two values.
+- **In the sets.** Replacing both in the best set lowers AUC by 0.033 (cross-match), 0.020 (all pairs)
+  and 0.011 (transfer), with the interval below zero on all pairs only. The current versions stay.
+- 2 of the 140 player-maps have no live-phase inspect, so their delay is missing, and their pairs drop
+  the inspect term.
 
 ## Correction: fold-disjoint reference distances (2026-12-17)
 
@@ -63,7 +169,7 @@ query drops from second to third.
 
 AUC (95% CI):
 
-| Feature set | all: before | all: after | cross-match: before | cross-match: after | transfer: before | transfer: after |
+| Feature set | all: before | all: after | cross-match: before | cross-match: after | transfer (4 players): before | transfer (4 players): after |
 |---|---|---|---|---|---|---|
 | habits,buy + all tick groups | 0.978 (0.961-0.992) | 0.976 (0.958-0.991) | 0.953 (0.892-0.992) | 0.948 (0.883-0.990) | 0.985 (0.962-1.000) | 0.984 (0.960-1.000) |
 | habits,buy + pitch | 0.898 (0.867-0.930) | 0.886 (0.852-0.919) | 0.898 (0.843-0.949) | 0.884 (0.825-0.939) | 0.940 (0.893-0.994) | 0.930 (0.884-0.990) |
@@ -75,7 +181,7 @@ AUC (95% CI):
 
 detect@5% (95% CI):
 
-| Feature set | all: before | all: after | cross-match: before | cross-match: after | transfer: before | transfer: after |
+| Feature set | all: before | all: after | cross-match: before | cross-match: after | transfer (4 players): before | transfer (4 players): after |
 |---|---|---|---|---|---|---|
 | habits,buy + all tick groups | 86% (76-97%) | 86% (76-96%) | 76% (39-97%) | 74% (37-96%) | 97% (75-100%) | 97% (74-100%) |
 | habits,buy + pitch | 55% (42-70%) | 51% (38-66%) | 54% (35-82%) | 52% (33-76%) | 79% (34-98%) | 73% (31-97%) |
@@ -87,7 +193,7 @@ detect@5% (95% CI):
 
 Paired AUC difference against the baseline (95% CI):
 
-| Added to habits,buy | all: before | all: after | cross-match: before | cross-match: after | transfer: before | transfer: after |
+| Added to habits,buy | all: before | all: after | cross-match: before | cross-match: after | transfer (4 players): before | transfer (4 players): after |
 |---|---|---|---|---|---|---|
 | all tick groups | +0.049 (+0.017 to +0.085) | +0.047 (+0.014 to +0.084) | +0.059 (-0.009 to +0.132) | +0.054 (-0.017 to +0.129) | +0.052 (+0.009 to +0.118) | +0.051 (+0.009 to +0.116) |
 | pitch | -0.031 (-0.068 to +0.003) | -0.043 (-0.083 to -0.007) | +0.004 (-0.040 to +0.050) | -0.010 (-0.057 to +0.036) | +0.007 (-0.023 to +0.057) | -0.003 (-0.030 to +0.042) |
@@ -162,7 +268,7 @@ positives come from the same match (same day).
 AUC (95% CI) and detect@5% (95% CI). Mean rank = rank of the true player among 34 candidates (median),
 averaged over the 13 transfer query maps (1 = best; chance would be about 17).
 
-| Feature set | all: AUC | all: detect@5% | cross-match: AUC | cross-match: detect@5% | transfer: AUC | transfer: detect@5% | transfer: mean rank |
+| Feature set | all: AUC | all: detect@5% | cross-match: AUC | cross-match: detect@5% | transfer (4 players): AUC | transfer (4 players): detect@5% | transfer (4 players): mean rank |
 |---|---|---|---|---|---|---|---|
 | **habits,buy (baseline)** | 0.929 (0.892-0.962) | 66% (54-83%) | 0.894 (0.821-0.953) | 61% (47-83%) | 0.933 (0.873-0.991) | 86% (40-96%) | 2.1 |
 | pitch | 0.628 (0.569-0.681) | 11% (5-18%) | 0.730 (0.634-0.810) | 31% (9-51%) | 0.791 (0.668-0.884) | 46% (31-75%) | 4.2 |
@@ -183,7 +289,7 @@ For the routes row: the baseline on the same same-map pairs scores AUC 0.851 / 0
 
 Paired difference against the baseline (same pairs, same bootstrap draws), AUC with 95% CI:
 
-| Added to habits,buy | all | cross-match | transfer |
+| Added to habits,buy | all | cross-match | transfer (4 players) |
 |---|---|---|---|
 | jump | +0.048 (+0.023 to +0.077) | +0.066 (+0.020 to +0.121) | +0.040 (+0.008 to +0.082) |
 | inspect | +0.028 (+0.010 to +0.048) | +0.011 (-0.030 to +0.063) | +0.011 (-0.010 to +0.056) |
@@ -204,11 +310,11 @@ Transfer ranks per player, mean over that player's query maps:
 ## Reading
 
 1. **Something beats the baseline:** adding the jump group to habits,buy improves AUC on every test,
-   with the paired interval above zero: +0.05 on all pairs, +0.07 across matches, +0.04 on transfers.
+   with the paired interval above zero: +0.05 on all pairs, +0.07 across matches, +0.04 on transfers (4 players).
 2. **The gain comes from jump, then inspect** (established on all pairs only); movement adds nothing
    established. Pitch lowers the baseline on all pairs, and routes can't be assessed on 14 maps. No
    tick group beats habits,buy alone.
-3. **On transfers,** the true player goes from a mean rank of 2.1 to 1.2 of 34. The baseline already
+3. **On transfers (4 players),** the true player goes from a mean rank of 2.1 to 1.2 of 34. The baseline already
    ranks Brollan and MartinezSa first; the gain is on Jimpphat (2.3 to 1.7) and xfl0ud (3.5 to 1.0).
 4. **The jump group is partly a bind.** Scroll vs spacebar jumping depends on a key binding stored in
    the account's config, like the buy binds (`ml/vectors/buy.py`). That makes it strong for ban evasion
