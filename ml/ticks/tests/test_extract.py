@@ -10,7 +10,7 @@ from conftest import P1, P2, P3
 
 import extract_ticks as extractor
 import schema
-from transform import DemoId, buttons, phases, transform
+from transform import DemoId, buttons, phases, takeoffs, transform
 
 IDENT = DemoId.of(Path("data/demos/some-match/team-a-vs-team-b-m1-mirage-p2.dem"))
 
@@ -251,3 +251,19 @@ def test_extract_validates_once_before_writing(tables, tmp_path, monkeypatch):
     for name, frame in tables.items():
         path = DemoId.of(source).output_path(out, name)
         assert pq.read_table(path).equals(convert(frame, name), check_metadata=True)
+
+
+@pytest.mark.parametrize(("times", "expected"), [
+    ([36, 81, 89], []),
+    ([36, 37, 38], [36]),
+    ([36, 38], [36]),
+    ([36, 39], []),
+    ([36], [36]),
+])
+def test_takeoff_uses_elapsed_ticks_across_missing_samples(tables, times, expected):
+    ticks = tables["ticks"].iloc[:len(times)].copy()
+    ticks["tick"] = times
+    ticks["steamid"] = P1
+    ticks["alive"] = ticks["airborne"] = True
+    ticks["vz"] = [0] * (len(times) - 1) + [210]
+    assert ticks.loc[takeoffs(ticks), "tick"].tolist() == expected

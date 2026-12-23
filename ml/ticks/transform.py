@@ -250,12 +250,15 @@ def takeoffs(ticks: pd.DataFrame) -> np.ndarray:
     sid = ticks["steamid"].astype(str).to_numpy()
     air = ticks["airborne"].to_numpy(bool)
     vz = ticks["vz"].to_numpy(float)
-    start = air & ~(np.r_[False, air[:-1]] & (sid == np.r_[None, sid[:-1]]))
-    up = np.zeros(len(ticks), dtype=bool)
-    for lag in range(TAKEOFF_LAG + 1):
-        later = np.r_[vz[lag:], np.full(lag, np.nan)]
-        same = np.r_[sid[lag:], np.full(lag, None)] == sid
-        up |= same & (later > TAKEOFF_VZ)
+    tick = ticks["tick"].to_numpy(np.int64)
+    start = air.copy()
+    start[1:] &= ~((sid[1:] == sid[:-1]) & air[:-1])
+    up = vz > TAKEOFF_VZ
+    # Missing samples can put two adjacent rows many ticks apart.
+    for lag in range(1, TAKEOFF_LAG + 1):
+        same = sid[lag:] == sid[:-lag]
+        within = tick[lag:] - tick[:-lag] <= TAKEOFF_LAG
+        up[:-lag] |= same & within & (vz[lag:] > TAKEOFF_VZ)
     return start & up & ticks["alive"].to_numpy(bool)
 
 
