@@ -54,7 +54,7 @@ def test_samples_drop_firing_neighbours_round_changes_and_gaps():
     t.loc[100, "btn_attack"] = True
     t = t.drop(index=300)  # a missing tick
     s = sv.samples(t)
-    kept = set(t.loc[s.index, "tick"]) if len(s) else set()
+    kept = set(s["tick"])
     assert not kept & {99, 100, 101}  # t-1, t, t+1 of the shot
     assert 200 not in kept  # first tick of round 1
     assert 301 not in kept  # its previous tick is missing

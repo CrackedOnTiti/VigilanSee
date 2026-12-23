@@ -94,7 +94,8 @@ def samples(t: pd.DataFrame) -> pd.DataFrame:
     scoped_now = t["is_scoped"].fillna(False).astype(bool)
     scoped_prev = prev["is_scoped"].fillna(False).astype(bool)
     out = pd.DataFrame({
-        "round": t["round"], "d_yaw": wrap(t["yaw"] - prev["yaw"]), "d_pitch": t["pitch"] - prev["pitch"],
+        "tick": t["tick"], "round": t["round"], "d_yaw": wrap(t["yaw"] - prev["yaw"]),
+        "d_pitch": t["pitch"] - prev["pitch"],
         "dx": t["mouse_dx"], "dy": t["mouse_dy"],
         "pitch_ok": (t["pitch"].abs() < PITCH_CLAMP) & (prev["pitch"].abs() < PITCH_CLAMP),
         "unscoped": ~scoped_now & ~scoped_prev,
