@@ -6,7 +6,7 @@
 
 The method and the tick rules are in sensitivity.py. Fixed before any full run, in addition:
   coverage     per map: live ticks of alive players in the tick tables; share with a mouse_dx and mouse_dy
-               value, share with mouse movement (dx or dy not 0). Build = network_protocol of the header.
+               value, share with mouse movement (dx or dy not 0). Build = patch_version of the header.
   stability    on the unscoped yaw step of each player-map with an estimate, and separately on the scoped
                step: change between two maps = |ln(step_a / step_b)| (a relative change; 0.01 is 1%).
                Same player: every pair of that player's maps. Different players: every pair of player-maps

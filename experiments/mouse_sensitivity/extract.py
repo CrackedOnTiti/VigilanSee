@@ -7,7 +7,7 @@
 The shared extractor (ml/ticks/) is left alone here: this script reads only the extra fields, per player
 and tick, and writes them next to the tick tables, under data/ (never committed):
   data/mouse_sensitivity/<demo_id>.parquet   tick, steamid, mouse_dx, mouse_dy, is_scoped, zoom_lvl
-  data/mouse_sensitivity/headers.csv         demo_id, network_protocol, patch_version (the game build)
+  data/mouse_sensitivity/headers.csv         demo_id, patch_version (the game build)
 
 Only the demos under data/demos/ (the 5 development matches). The held-out folders (data/heldout*/) are
 never read.
@@ -41,8 +41,7 @@ def extract(dem: Path) -> tuple[pd.DataFrame, dict]:
     for prop, name in zip(PROPS, ["mouse_dx", "mouse_dy", "is_scoped", "zoom_lvl"], strict=True):
         out[name] = raw.get(prop, pd.NA)
     header = parser.parse_header()
-    return out, {"demo_id": demo_id(dem), "network_protocol": header.get("network_protocol"),
-                 "patch_version": header.get("patch_version")}
+    return out, {"demo_id": demo_id(dem), "patch_version": header.get("patch_version")}
 
 
 def main(force: bool) -> None:
@@ -56,13 +55,12 @@ def main(force: bool) -> None:
             table, header = extract(dem)
             table.to_parquet(target, index=False)
             headers.append(header)
-            print(f"{dem.name}: {len(table)} rows, build {header['network_protocol']}", flush=True)
+            print(f"{dem.name}: {len(table)} rows, build {header['patch_version']}", flush=True)
         else:
             from demoparser2 import DemoParser  # noqa: PLC0415
 
             h = DemoParser(str(dem)).parse_header()
-            headers.append({"demo_id": demo_id(dem), "network_protocol": h.get("network_protocol"),
-                            "patch_version": h.get("patch_version")})
+            headers.append({"demo_id": demo_id(dem), "patch_version": h.get("patch_version")})
     pd.DataFrame(headers).to_csv(OUT / "headers.csv", index=False)
 
 
