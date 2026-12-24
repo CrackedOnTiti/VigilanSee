@@ -110,7 +110,8 @@ def test_cache_tracks_maps(tmp_path, monkeypatch):
     first = _map(tmp_path, monkeypatch, "m1")
     r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)
     _map(tmp_path, monkeypatch, "m2")
-    assert r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)[0].demo.tolist() == ["match__m1", "match__m2"]
+    obs, _, _ = r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)
+    assert obs.demo.tolist() == ["match__m1", "match__m2"]
     first.rename(tmp_path / "removed")
     with np.testing.assert_raises(FileNotFoundError):
         r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)
@@ -124,7 +125,8 @@ def test_cache_refreshes_changed_vectors(tmp_path, monkeypatch):
     path = _map(tmp_path, monkeypatch, "m1", 15)
     expected = r.tick_vectors(path)["A"]["pitch"]
     assert not np.array_equal(old, expected)
-    np.testing.assert_array_equal(r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)[2][0]["pitch"], expected)
+    _, _, vectors = r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)
+    np.testing.assert_array_equal(vectors[0]["pitch"], expected)
 
 
 def test_refresh_metadata_without_rebuilding_vectors(tmp_path, monkeypatch):
