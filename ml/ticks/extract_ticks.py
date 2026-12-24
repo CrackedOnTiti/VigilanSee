@@ -6,8 +6,8 @@
 
 Usage: uv run ml/ticks/extract_ticks.py <demo.dem | folder> [--out data/ticks] [--force] [--workers N]
 
-Writes data/ticks/<match_folder>/<map_game>/{ticks,events,demo}[-pN].parquet. A map split in two files
-(-p1 / -p2, same convention as ml/extract.py) lands in the same folder with the part as suffix.
+Writes data/ticks/<match_folder>/<map_game>/{ticks,events,demo}[-pN].parquet. Split files share a
+folder and are submitted in numeric part order. Duplicate output paths stop the batch before parsing.
 Demos already extracted are skipped unless --force.
 
 parse_demo() is the only function touching demoparser2; everything it returns goes through
@@ -65,8 +65,19 @@ def extract_one(dem: Path, out: Path) -> str:
 
 
 def demos_to_process(target: Path, out: Path, force: bool) -> list[Path]:
-    demos = [target] if target.suffix == ".dem" else sorted(target.rglob("*.dem"))
-    return [d for d in demos if force or not DemoId.of(d).output_path(out, "ticks").exists()]
+    demos = [target] if target.suffix == ".dem" else target.rglob("*.dem")
+    sources: dict[tuple[Path, int], Path] = {}
+    pending = []
+    for demo in demos:
+        ident = DemoId.of(demo)
+        # All three tables use the same normalized part number (e.g. -p01 and -p1).
+        key = (ident.output_dir(out), ident.part)
+        if key in sources:
+            raise ValueError(f"Duplicate output for {sources[key]} and {demo}: {key[0]}")
+        sources[key] = demo
+        if force or not ident.output_path(out, "ticks").exists():
+            pending.append(key)
+    return [sources[key] for key in sorted(pending)]
 
 
 def main(target: Path, out: Path, force: bool, workers: int) -> None:
