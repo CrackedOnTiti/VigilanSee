@@ -34,9 +34,35 @@ Fixed before any result was seen:
 Same data, pairs, folds, seeds and bootstrap draws as experiments/tick_features/run.py: this script
 imports it and repeats its main() setup in the same order.
 
+Prior correction (--prior-correction, default off), fixed before any corrected result was seen:
+  why        each model is fitted on the reference pairs outside its own pair of folds. A pair of one fold
+             (every genuine pair, some impostors) leaves one fold out; a pair of two folds (impostors only)
+             leaves two out. So the share of genuine pairs differs between training sets, and so does each
+             model's intercept. Pooling the scores of different models into one ranking then shifts it, even
+             with no signal (found by Keyne, comment on PR #177).
+  formula    corrected logit = the model's genuine-class logit (decision_function) minus the training log
+             odds of that model, log(n_genuine / n_impostor) over its training pairs. Score = minus the
+             corrected logit (smaller = more likely the same player). The training scores behind the
+             fold-fitted threshold get the same correction. The models themselves are fitted exactly as
+             without the correction.
+  unchanged  pairs, seed-0 folds, the 1,000 player bootstrap draws (seed 0), models, sets and metrics.
+  calibration  with the correction, the probability of every model is put on one common prior:
+             sigmoid(corrected logit + L), L = log odds of the test's whole reference pair set (its own
+             sampled pairs; the 'all' pairs for transfer). Brier score and the 10 bins as above.
+  outputs    the corrected run writes new files only: {results,transfer_ranks,weights,thresholds,
+             reliability}_prior.csv. weights_prior.csv adds each model's training log odds and its
+             corrected intercept (intercept minus training log odds). The default run writes the published
+             files and must keep them byte for byte.
+  null test  tests/test_prior_correction.py: 40 synthetic players with 4 maps each, folds by the rule of
+             run.py (default_rng([seed, 1]).permutation % 5), pairs by tf.sample_pairs (every genuine pair,
+             9 impostors each, 25% same-demo), every group distance and held-out column drawn N(0, 1), no
+             signal. Seeds 0 to 19. Pass: mean corrected AUC within 0.03 of 0.5, and mean uncorrected AUC
+             below 0.45 (the bias). Expected run time: well under 30 s.
+
 Usage (repo root, after experiments/tick_features/run.py has built its cache):
-  uv run experiments/learned_weights/run.py [--resamples 1000]
-Writes experiments/learned_weights/{results,transfer_ranks,weights,thresholds,reliability}.csv.
+  uv run experiments/learned_weights/run.py [--resamples 1000] [--prior-correction]
+Writes experiments/learned_weights/{results,transfer_ranks,weights,thresholds,reliability}.csv, or the
+*_prior.csv files with --prior-correction.
 """
 import argparse
 import importlib.util
@@ -101,11 +127,26 @@ def fold_frames(dist: pd.DataFrame, pairs: pd.DataFrame, reference: pd.DataFrame
         yield fa, fb, rows, y, ref, (dist.loc[rows, ref.columns] - mean) / std, (ref - mean) / std
 
 
+def log_odds(y: np.ndarray) -> float:
+    """log(n_genuine / n_impostor) of a set of training labels."""
+    return float(np.log(y.sum() / (~y).sum()))
+
+
+def model_scores(model: LogisticRegression, x: np.ndarray, prior: float | None) -> np.ndarray:
+    """Score of a logistic model (smaller = more likely the same player): 1 - probability, or with the
+    prior correction minus (genuine-class logit - training log odds `prior`)."""
+    if prior is None:
+        return 1 - model.predict_proba(x)[:, 1]
+    return -(model.decision_function(x) - prior)
+
+
 def fold_scores(dist: pd.DataFrame, pairs: pd.DataFrame, reference: pd.DataFrame, ref_dist: pd.DataFrame,
-                fold: np.ndarray) -> tuple[pd.DataFrame, list[dict], pd.DataFrame]:
+                fold: np.ndarray, *,
+                prior_correction: bool = False) -> tuple[pd.DataFrame, list[dict], pd.DataFrame]:
     """Score of every set for every evaluated pair (smaller = more likely the same player), the weights of
     each fitted model, and each pair's threshold per set. Everything for a pair from folds (fa, fb) is
-    fitted on reference pairs whose players are all outside fa and fb (fold_frames)."""
+    fitted on reference pairs whose players are all outside fa and fb (fold_frames). With
+    prior_correction, each logistic score has its model's training log odds taken out (docstring)."""
     scores = pd.DataFrame(np.nan, index=dist.index, columns=SETS)
     thresholds = scores.copy()
     weights = []
@@ -114,13 +155,16 @@ def fold_scores(dist: pd.DataFrame, pairs: pd.DataFrame, reference: pd.DataFrame
         thresholds.loc[rows, BASELINE] = threshold(ref[BASELINE].to_numpy(), y)
         scores.loc[rows, SETS[1]] = tf.set_distance(z_eval, tf.FEATURE_SETS[BEST])
         thresholds.loc[rows, SETS[1]] = threshold(tf.set_distance(z_train, tf.FEATURE_SETS[BEST]), y)
+        prior = log_odds(y) if prior_correction else None
         for label, groups in MODELS.items():
             model = fit(design(z_train, groups), y)
-            scores.loc[rows, label] = 1 - model.predict_proba(design(z_eval, groups))[:, 1]
-            thresholds.loc[rows, label] = threshold(1 - model.predict_proba(design(z_train, groups))[:, 1], y)
+            scores.loc[rows, label] = model_scores(model, design(z_eval, groups), prior)
+            thresholds.loc[rows, label] = threshold(model_scores(model, design(z_train, groups), prior), y)
             weights.append({"fa": fa, "fb": fb, "model": label, "train_pairs": len(y),
                             "train_positives": int(y.sum()), "intercept": model.intercept_[0],
                             **dict(zip(feature_names(groups), model.coef_[0], strict=True))})
+            if prior is not None:
+                weights[-1] |= {"train_log_odds": prior, "intercept_corrected": model.intercept_[0] - prior}
     return scores, weights, thresholds
 
 
@@ -173,7 +217,16 @@ def reliability(p: np.ndarray, same: np.ndarray) -> pd.DataFrame:
     return out.reset_index(drop=True)
 
 
-def main(resamples: int, out: Path = HERE) -> None:
+def probability(score: np.ndarray, common_prior: float | None) -> np.ndarray:
+    """Probability of a logistic score: 1 - score, or with the prior correction the corrected logit put on
+    one common prior (sigmoid(corrected logit + common_prior))."""
+    if common_prior is None:
+        return 1 - score
+    return 1 / (1 + np.exp(score - common_prior))
+
+
+def main(resamples: int, out: Path = HERE, *, prior_correction: bool = False) -> None:
+    suffix = "_prior" if prior_correction else ""
     obs, features, tick = tf.load_observations()
     ids, player = np.unique(obs["player"], return_inverse=True)
     fold_of = np.random.default_rng([tf.SEED, 1]).permutation(len(ids)) % tf.FOLDS
@@ -190,7 +243,9 @@ def main(resamples: int, out: Path = HERE) -> None:
     results, ranks, weights, fixed, bins = [], [], [], [], []
     for name, pairs in tests.items():
         ref = "all" if name == "transfer" else name
-        scores, fitted, limits = fold_scores(raw[name], pairs, tests[ref], raw[ref], fold)
+        scores, fitted, limits = fold_scores(raw[name], pairs, tests[ref], raw[ref], fold,
+                                             prior_correction=prior_correction)
+        common = log_odds(tests[ref]["same"].to_numpy(bool)) if prior_correction else None
         weights += [{"test": name, **w} for w in fitted]
         a, b, same = (pairs[c].to_numpy() for c in ("a", "b", "same"))
         on = {"same": same, "pa": player[a], "pb": player[b], "draws": draws}
@@ -206,20 +261,21 @@ def main(resamples: int, out: Path = HERE) -> None:
             fixed.append({"test": name, "features": label, "detect_at_5": row["detect"],
                           **fixed_threshold(distance, limits[label].to_numpy(), **on)})
             if label in MODELS:
-                fixed[-1] |= brier(1 - distance, **on)
-                bins.append(reliability(1 - distance, same).assign(test=name, features=label))
+                fixed[-1] |= brier(probability(distance, common), **on)
+                p = probability(distance, common)
+                bins.append(reliability(p, same).assign(test=name, features=label))
             if name == "transfer":
                 ranks.append(tf.transfer_ranks(pairs, distance, obs).assign(features=label))
     table = pd.DataFrame(results)
     out.mkdir(parents=True, exist_ok=True)
-    table.round(4).to_csv(out / "results.csv", index=False)
-    pd.concat(ranks, ignore_index=True).to_csv(out / "transfer_ranks.csv", index=False)
-    pd.DataFrame(weights).round(4).to_csv(out / "weights.csv", index=False)
+    table.round(4).to_csv(out / f"results{suffix}.csv", index=False)
+    pd.concat(ranks, ignore_index=True).to_csv(out / f"transfer_ranks{suffix}.csv", index=False)
+    pd.DataFrame(weights).round(4).to_csv(out / f"weights{suffix}.csv", index=False)
     calibration = pd.DataFrame(fixed)
-    calibration.round(4).to_csv(out / "thresholds.csv", index=False)
+    calibration.round(4).to_csv(out / f"thresholds{suffix}.csv", index=False)
     reliable = pd.concat(bins, ignore_index=True)[["test", "features", "lower", "upper", "pairs", "predicted",
                                                     "observed"]]
-    reliable.round(4).to_csv(out / "reliability.csv", index=False)
+    reliable.round(4).to_csv(out / f"reliability{suffix}.csv", index=False)
     print(table[["test", "features", "auc", "auc_lo", "auc_hi", "detect", "detect_lo", "detect_hi"]]
           .round(3).to_string(index=False))
     print(calibration.round(3).to_string(index=False))
@@ -229,4 +285,7 @@ def main(resamples: int, out: Path = HERE) -> None:
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description="Logistic weights over the group distances, 14 dev maps.")
     cli.add_argument("--resamples", type=int, default=tf.RESAMPLES)
-    main(cli.parse_args().resamples)
+    cli.add_argument("--prior-correction", action="store_true",
+                     help="take each model's training log odds out of its logit; writes *_prior.csv")
+    args = cli.parse_args()
+    main(args.resamples, prior_correction=args.prior_correction)
