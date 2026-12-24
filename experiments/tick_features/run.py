@@ -397,6 +397,8 @@ class Ranked:
         self.starts = np.flatnonzero(np.r_[True, self.similarity[1:] != self.similarity[:-1]])
 
     def metrics(self, weights: np.ndarray) -> tuple[float, float]:
+        if not len(self.order):
+            return np.nan, np.nan
         w = weights[self.order]
         positive = np.add.reduceat(w * self.same, self.starts)
         negative = np.add.reduceat(w * ~self.same, self.starts)
@@ -435,12 +437,21 @@ def replicates(distance: np.ndarray, keep: np.ndarray, *, same: np.ndarray, pa: 
     return ranked.metrics(np.ones(len(d))), reps
 
 
+def _interval(reps: np.ndarray) -> np.ndarray:
+    """A missing metric has no interval when no bootstrap draw can estimate it."""
+    valid = np.isfinite(reps).any(axis=0)
+    bounds = np.full((2, reps.shape[1]), np.nan)
+    if valid.any():
+        bounds[:, valid] = np.nanpercentile(reps[:, valid], [2.5, 97.5], axis=0)
+    return bounds
+
+
 def measure(distance: np.ndarray, *, same: np.ndarray, pa: np.ndarray, pb: np.ndarray,
             draws: np.ndarray) -> dict:
     """AUC and detect@5% with 95% identity-bootstrap intervals, on the pairs where `distance` exists."""
     keep = np.isfinite(distance)
     point, reps = replicates(distance, keep, same=same, pa=pa, pb=pb, draws=draws)
-    lo, hi = np.nanpercentile(reps, [2.5, 97.5], axis=0)
+    lo, hi = _interval(reps)
     s, a = same[keep], pa[keep]
     return {"auc": point[0], "auc_lo": lo[0], "auc_hi": hi[0], "detect": point[1], "detect_lo": lo[1],
             "detect_hi": hi[1], "pos": int(s.sum()), "neg": int((~s).sum()),
@@ -454,7 +465,7 @@ def paired(distance: np.ndarray, reference: np.ndarray, *, same: np.ndarray, pa:
     keep = np.isfinite(distance) & np.isfinite(reference)
     p1, r1 = replicates(distance, keep, same=same, pa=pa, pb=pb, draws=draws)
     p0, r0 = replicates(reference, keep, same=same, pa=pa, pb=pb, draws=draws)
-    lo, hi = np.nanpercentile(r1 - r0, [2.5, 97.5], axis=0)
+    lo, hi = _interval(r1 - r0)
     return {"d_auc": p1[0] - p0[0], "d_auc_lo": lo[0], "d_auc_hi": hi[0],
             "d_detect": p1[1] - p0[1], "d_detect_lo": lo[1], "d_detect_hi": hi[1]}
 

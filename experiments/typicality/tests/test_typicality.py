@@ -94,3 +94,37 @@ def test_shares_count_genuine_and_impostor_pairs_above_each_cut():
     assert rows[("genuine", 0.99)]["share"] == 1 / 4
     assert rows[("impostor", 0.95)]["share"] == 1 / 2
     assert rows[("genuine", 0.90)]["pairs"] == 4  # the pair without a score is left out
+
+
+def test_unrepresented_context_reports_zero_coverage():
+    pairs, dist, fold, maps = _synthetic()
+    same_map = maps[pairs["a"]] == maps[pairs["b"]]
+    # Training has only same-map pairs, evaluation has only different-map pairs.
+    train, test = pairs[same_map], pairs[~same_map]
+    scored, _ = ty.fold_typicality(dist[~same_map], test, train, dist[same_map], fold, maps=maps)
+    player = np.arange(len(maps)) // 3
+    on = {"same": test["same"].to_numpy(), "pa": player[test["a"]], "pb": player[test["b"]],
+          "draws": np.ones((2, 10))}
+    score = scored["by context"].to_numpy()
+    assert np.isfinite(scored["pooled"]).all()
+    result = tf.measure(score, **on)
+    assert result["pos"] == result["neg"] == result["players"] == 0
+    assert np.isnan(result["auc"])
+    assert np.isnan(tf.paired(score, scored["distance"].to_numpy(), **on)["d_auc"])
+    rows = ty.shares(score, **on)
+    assert len(rows) == 2 * len(ty.CUTS)
+    assert all(r["pairs"] == 0 and np.isnan(r["share"]) for r in rows)
+
+
+def test_report_shows_unavailable_score_and_per_score_counts(monkeypatch, capsys):
+    spec = importlib.util.spec_from_file_location("typicality_tables", RUN.with_name("tables.py"))
+    tables = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tables)
+    row = {"test": "transfer", "score": "distance", "pos": "2", "neg": "4", "pos_players": "2",
+           "auc": "0.75", "auc_lo": "0.5", "auc_hi": "1", "d_auc": ""}
+    missing = {**row, "score": "by context", "pos": "0", "neg": "0", "pos_players": "0", "auc": ""}
+    monkeypatch.setattr(tables, "read", lambda name: [row, missing] if name == "auc.csv" else [])
+    tables.main()
+    output = capsys.readouterr().out
+    assert "| by context | unavailable |" in output
+    assert "| transfer | by context | 0 | 0 | 0 |" in output
