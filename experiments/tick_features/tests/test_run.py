@@ -67,7 +67,9 @@ def _tick_rows(present: dict[str, list[tuple[int, int, str]]]) -> pd.DataFrame:
                 "x": 10.0 * tick, "y": 0.0, "z": 0.0, "vx": 250.0, "vy": 0.0, "vz": 0.0,
                 "pitch": 0.0, "yaw": 0.0, **{f"btn_{b}": False for b in schema.BUTTONS},
                 "weapon": "AK-47", "ammo": 30, "alive": True,
-                "airborne": False, "ducking": False, "walking": False})
+                "airborne": False, "ducking": False, "walking": False,
+                **{key: False for key in schema.TICKS.names
+                   if key == "has_command" or key.startswith("legacy_btn_")}})
     df = pd.DataFrame(rows)
     return df.astype({"tick": "int32", "round": "int16", "ammo": "int16",
                       **{c: "float32" for c in ("x", "y", "z", "vx", "vy", "vz", "pitch", "yaw")}})

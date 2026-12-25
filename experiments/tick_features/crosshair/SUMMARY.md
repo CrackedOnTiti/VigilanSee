@@ -9,7 +9,10 @@ Only the new shooting groups use command input in the main comparison.
 ## Reproduce
 
 Use the same tick tables and fingerprints as the 14-map tick experiment. Keep the matching raw demos in
-`data/demos/<match>/<map_game>.dem`. The command bit is absent from the tick tables. The script checks
+`data/demos/<match>/<map_game>.dem`. For tables from before #166 the script reads the command bit from the raw demo.
+With #166 tables it uses btn_attack and has_command from the same extraction and compares them
+with legacy_btn_attack. A missing command breaks the press. The script rejects mixed generations.
+Use fingerprints from the matching input generation. The script checks
 the sorted list of fingerprint filenames against the development list before opening a demo. It does
 not verify file contents. Use the original, unsplit files and keep the inputs fixed during a run.
 

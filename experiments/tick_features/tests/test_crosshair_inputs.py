@@ -98,3 +98,23 @@ def test_unknown_attack_does_not_bridge_two_shots(sample):
     ticks.loc[3:5, "weapon"] = "M4A4"
     labels = inputs._label(shots, ticks, ticks.btn_attack)
     assert labels.press.is_unique and not labels.held.any()
+
+
+def test_new_tables_keep_the_original_signal_separate(sample, tmp_path):
+    ticks, events = sample
+    old, new = tmp_path / "old.parquet", tmp_path / "new.parquet"
+    ticks.to_parquet(old)
+    ticks["legacy_btn_attack"] = ticks.btn_attack
+    ticks["has_command"] = True
+    ticks.loc[4, "has_command"] = False
+    ticks.to_parquet(new)
+    assert inputs.tick_columns([old]) == inputs.TICK_COLUMNS
+    with pytest.raises(ValueError, match="Mixed"):
+        inputs.tick_columns([old, new])
+    frame = pd.read_parquet(new, columns=inputs.tick_columns([new]))
+    _, command, stored, *_ = inputs.extract(frame, events, None)
+    assert command.press.nunique() == 2
+    assert stored.press.nunique() == 1
+    frame["has_command"] = False
+    with pytest.raises(ValueError, match="No command"):
+        inputs.extract(frame, events, None)
