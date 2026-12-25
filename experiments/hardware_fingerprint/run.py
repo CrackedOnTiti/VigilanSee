@@ -80,8 +80,8 @@ PAIRED = {f"{BEST_SENS} + {HW}": BEST_SENS, f"{BEHAVIOUR} + {HW}": BEHAVIOUR}
 TESTS = ("all", "cross-match", "transfer")
 
 
-def map_ticks(demo: str) -> tuple[pd.DataFrame, dict, dict]:
-    """Sampled ticks of one map with per-tick fps and scene; coverage row; team of each player."""
+def map_ticks(demo: str) -> tuple[pd.DataFrame, dict, dict, dict]:
+    """Sampled ticks of one map with per-tick fps and scene; coverage row; team and name of each player."""
     folder = tf.TICKS.joinpath(*demo.split("__", 1))
     columns = ["tick", "phase", "steamid", "alive", "x", "y", "z"]
     t = pd.read_parquet(folder / "ticks.parquet", columns=columns)
@@ -101,7 +101,8 @@ def map_ticks(demo: str) -> tuple[pd.DataFrame, dict, dict]:
              "share_4_entries": float((live["entries"] == 4).mean())}
     meta = pd.read_parquet(folder / "demo.parquet")
     teams = dict(zip(meta["steamid"].astype(str), meta["team"].astype(str), strict=True))
-    return t, cover, teams
+    names = dict(zip(meta["steamid"].astype(str), meta["name"], strict=True))
+    return t, cover, teams, names
 
 
 def pair_groups(e: pd.DataFrame) -> pd.DataFrame:
@@ -191,9 +192,10 @@ def identity(run: dict, fps: np.ndarray, step: np.ndarray) -> pd.DataFrame:
 def main(out: Path = HERE) -> None:
     run = rb.setup()
     obs = run["obs"]
-    rows, coverage = [], []
+    rows, coverage, names = [], [], {}
     for demo, group in obs.groupby("demo", sort=False):
-        t, cover, team_of = map_ticks(demo)
+        t, cover, team_of, name_of = map_ticks(demo)
+        names |= name_of
         coverage.append(cover)
         by_player = dict(tuple(t.groupby("steamid", sort=False)))
         for i, sid in group["player"].items():
@@ -202,9 +204,12 @@ def main(out: Path = HERE) -> None:
                          **fr.estimates(g["fps"].to_numpy(), g["scene"].to_numpy())})
     e = pd.DataFrame(rows).set_index("obs").loc[obs.index]
     e.insert(1, "match", e["demo_id"].str.split("__").str[0])
+    public = rb.public_names(names)  # the committed files carry the public name, never the SteamID
     sens = pd.read_csv(SENSITIVITY)[["demo_id", "player", "name", "step_yaw", "counts_per_dx"]]
-    sens["player"] = sens["player"].astype(str)
-    e = e.reset_index().merge(sens, on=["demo_id", "player"], how="left").set_index("obs").loc[obs.index]
+    sens = sens.rename(columns={"player": "public"})  # mouse_sensitivity writes the public name
+    e = (e.reset_index().assign(public=e["player"].map(public).to_numpy())
+         .merge(sens, on=["demo_id", "public"], how="left").drop(columns="public")
+         .set_index("obs").loc[obs.index])
     cover = pd.DataFrame(coverage).merge(pd.read_csv(HEADERS), on="demo_id", how="left")
     stab = stability(e)
     lan_table = lan(e, stab)
@@ -214,7 +219,7 @@ def main(out: Path = HERE) -> None:
     results = identity(run, e["fps_quiet"].to_numpy(float), e["step_yaw"].to_numpy(float))
     out.mkdir(parents=True, exist_ok=True)
     cover.round(4).to_csv(out / "coverage.csv", index=False)
-    e.round(4).to_csv(out / "estimates.csv", index=False)
+    e.assign(player=e["player"].map(public)).round(4).to_csv(out / "estimates.csv", index=False)
     stab.round(4).to_csv(out / "stability.csv", index=False)
     lan_table.round(4).to_csv(out / "lan.csv", index=False)
     setups(e).round(1).to_csv(out / "setups.csv", index=False)

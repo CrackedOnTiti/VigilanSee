@@ -49,3 +49,8 @@ def test_match_draws_follow_the_seed_rule():
     rng = np.random.default_rng(tf.SEED)
     assert np.array_equal(draws, rng.multinomial(5, np.full(5, 0.2), 10).astype(float))
     assert (draws.sum(axis=1) == 5).all()
+
+
+def test_public_names_keep_unique_names_and_split_shared_ones():
+    names = {"3": "Alpha", "1": "alpha", "2": "Bravo"}  # synthetic ids
+    assert rb.public_names(names) == {"1": "alpha-1", "3": "Alpha-2", "2": "Bravo"}

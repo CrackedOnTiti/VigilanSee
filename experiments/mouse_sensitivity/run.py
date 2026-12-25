@@ -183,9 +183,10 @@ def main(out: Path = HERE) -> None:
     table = players(steps)
     results = identity(run, steps["step_yaw"].to_numpy(float))
     out.mkdir(parents=True, exist_ok=True)
+    public = rb.public_names(names)  # the committed files carry the public name, never the SteamID
     cover.round(4).to_csv(out / "coverage.csv", index=False)
-    steps.round(6).to_csv(out / "estimates.csv", index=False)
-    table.round(6).to_csv(out / "players.csv", index=False)
+    steps.assign(player=steps["player"].map(public)).round(6).to_csv(out / "estimates.csv", index=False)
+    table.assign(player=table["player"].map(public)).round(6).to_csv(out / "players.csv", index=False)
     stability(steps).round(5).to_csv(out / "stability.csv", index=False)
     checked = pro_check(table)
     if len(checked):  # no pro_settings.csv: the check was skipped (SUMMARY says why)

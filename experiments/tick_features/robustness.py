@@ -57,6 +57,16 @@ def setup(resamples: int = tf.RESAMPLES) -> dict:
             "draws": draws, "tests": tests}
 
 
+def public_names(names: dict[str, str]) -> dict[str, str]:
+    """SteamID -> public name, for the files we commit: no SteamID is written there. Two SteamIDs with
+    the same name (case ignored) get the name plus "-1", "-2", ... in SteamID order, so they stay apart."""
+    by_name: dict[str, list[str]] = {}
+    for sid in sorted(names):
+        by_name.setdefault(names[sid].lower(), []).append(sid)
+    return {sid: names[sid] if len(ids) == 1 else f"{names[sid]}-{k}"
+            for ids in by_name.values() for k, sid in enumerate(ids, 1)}
+
+
 def folds(n_players: int, player: np.ndarray, seed: int) -> np.ndarray:
     """Fold of every observation, with run.py's rule for the given seed (run.py uses seed 0)."""
     return (np.random.default_rng([seed, 1]).permutation(n_players) % tf.FOLDS)[player]
