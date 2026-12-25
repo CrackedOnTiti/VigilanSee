@@ -358,11 +358,14 @@ def match_start_tick(raw: pd.DataFrame, raw_events: dict[str, pd.DataFrame]) -> 
     if start is None or not len(start):
         return None
     announced = int(start["tick"].max())
-    rows = playing_rows(raw)
-    freeze = _freeze_by_tick(rows)
+    # Keep late spawns when identifying players, but only group ticks up to the announcement.
+    columns = ["tick", "is_freeze_period", "is_warmup_period", "team_num", "is_alive", "steamid"]
+    rows = playing_rows(raw[columns])
+    freeze = _freeze_by_tick(rows[rows["tick"] <= announced])
+    if freeze.empty:
+        return announced
     on = freeze.to_numpy()
     starts = freeze.index.to_numpy()[on & ~np.r_[False, on[:-1]]]
-    starts = starts[starts <= announced]
     return int(starts.max()) if len(starts) else announced
 
 
