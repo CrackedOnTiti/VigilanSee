@@ -92,6 +92,10 @@ struct Shared {
     panic_in_parse: AtomicBool,
     /// Every store panics. The store runs on the worker task, so the worker dies.
     panic_in_store: AtomicBool,
+    /// File names whose first admission fails and leaves the file in `incoming/`.
+    fail_admit_once: Mutex<HashSet<String>>,
+    /// File names passed to `admit`, in call order.
+    admit_calls: Mutex<Vec<String>>,
 }
 
 /// One fake for all four stages.
@@ -101,6 +105,11 @@ struct Fake(Arc<Shared>);
 impl Admit for Fake {
     fn admit(&self, name: &OsStr) -> Result<Admitted, Failure> {
         let root = &self.0.root;
+        let file = name.to_string_lossy().into_owned();
+        self.0.admit_calls.lock().unwrap().push(file.clone());
+        if self.0.fail_admit_once.lock().unwrap().remove(&file) {
+            return Err(Failure("disk busy".into()));
+        }
         let source = root.join("incoming").join(name);
         let id = std::fs::read_to_string(&source).map_err(|err| Failure(err.to_string()))?;
         if id == "reject" {
@@ -373,6 +382,35 @@ async fn every_file_is_processed_exactly_once() {
     ] {
         assert!(!logs.contains(name), "{name}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_failed_admission_is_retried_on_a_later_scan_and_processed_once() {
+    let dir = TempDir::new("admit-retry");
+    dir.drop_demo("1.dem", "flaky");
+    dir.drop_demo("2.dem", "b");
+    dir.drop_demo("3.dem", "c");
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0
+        .fail_admit_once
+        .lock()
+        .unwrap()
+        .insert("1.dem".into());
+
+    run_until(scheduler(&fake, 2), &fake.0, |s| scored(s).len() == 3).await;
+
+    // The first scan admits "2.dem" and "3.dem" right after the failure; "1.dem" stays in
+    // incoming/ and is admitted on a later scan.
+    assert_eq!(
+        *fake.0.admit_calls.lock().unwrap(),
+        ["1.dem", "2.dem", "3.dem", "1.dem"]
+    );
+    assert_eq!(parse_calls(&fake.0), ["b", "c", "flaky"]);
+    assert_eq!(stored(&fake.0), ["b", "c", "flaky"]);
+    assert_eq!(scored(&fake.0), ["b", "c", "flaky"]);
+    assert_eq!(finished(&fake.0), ["b", "c", "flaky"]);
+    assert!(dir.list("incoming").is_empty());
+    assert_eq!(dir.list("quarantine"), ["b", "c", "flaky"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
