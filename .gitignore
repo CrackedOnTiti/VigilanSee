@@ -4,9 +4,3 @@ dem/
 venv/
 /data/
 /tmp/
-
-# Python research (ml/, experiments/): data stays in /data/ above; caches are never committed
-__pycache__/
-.pytest_cache/
-.ruff_cache/
-.venv/
