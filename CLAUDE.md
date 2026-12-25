@@ -14,7 +14,7 @@ A server-side behavioural anti-cheat for Counter-Strike 2. It analyses recorded 
 - `vigilansee-parser`: only an R2 bucket client, not wired into the binary. Being replaced by the local intake pipeline.
 - `portal/`: static page served by nginx. It makes no API calls.
 - `docker-compose.yml`: `vigilansee` on 8080, `portal` on 3000, Postgres 16 (internal only, persistent volume).
-- ML research is in Python and is NOT on `dev`: `ml/` and `experiments/` live on `ml_levelONE_verification`, `exp/shrinkage-k`, `feature/benchmark`, `feature/tick-parser`, `exp/tick-features`. Scripts run with `uv run` and inline dependency metadata. Demo data, tick tables and fingerprints live in `data/`, which is never committed.
+- ML research is in Python, in `ml/` and `experiments/`. Scripts run with `uv run` and inline dependency metadata. Demo data, tick tables and fingerprints live in `data/`, which is never committed.
 
 Not built, don't describe as existing: scheduler, scoring engine, sync manager, intake/quarantine, Hugging Face storage, authentication, encryption at rest, hashed player IDs.
 
