@@ -10,7 +10,7 @@ from conftest import P1, P2, P3
 
 import extract_ticks as extractor
 import schema
-from transform import DemoId, buttons, derived_events, phases, takeoffs, transform
+from transform import DemoId, buttons, derived_events, match_start_tick, phases, takeoffs, transform
 
 IDENT = DemoId.of(Path("data/demos/some-match/team-a-vs-team-b-m1-mirage-p2.dem"))
 
@@ -135,6 +135,22 @@ def test_voided_round_before_the_last_match_start_is_dropped(raw_ticks, raw_even
     assert tables["ticks"]["tick"].min() == 30  # start of the freeze time that ends at 35
     assert "round_end" not in set(tables["events"]["type"])
     assert set(tables["ticks"].query("tick < 35")["phase"]) == {"freeze"}
+
+
+def test_match_start_uses_late_spawns_but_ignores_later_freezes(raw_ticks):
+    raw_ticks["is_freeze_period"] = raw_ticks["tick"].isin([7, 8, 30])
+    raw_ticks["is_alive"] = raw_ticks["tick"] > 10
+    events = {"round_announce_match_start": pd.DataFrame({"tick": [10]})}
+    assert match_start_tick(raw_ticks, events) == 7
+    assert match_start_tick(raw_ticks.query("tick > 10"), events) == 10
+
+
+def test_split_part_without_announcement_keeps_early_live_ticks(raw_ticks, raw_events):
+    del raw_events["round_announce_match_start"]
+    part = raw_ticks[raw_ticks["tick"] >= 15]
+    tables = transform(part, raw_events, {}, IDENT, played_on=None)
+    assert tables["ticks"]["tick"].min() == 15
+    assert set(tables["ticks"].query("tick == 15")["phase"]) == {"live"}
 
 
 def test_match_end_freeze_flag_stays_post():
