@@ -1,0 +1,13 @@
+test,features,detect_at_5,false_alarms,false_alarms_lo,false_alarms_hi,detection,detection_lo,detection_hi,brier,brier_lo,brier_hi
+all,"habits,buy",0.665,0.0446,0.0081,0.0865,0.6056,0.4963,0.713,,,
+all,"habits,buy + jump + movement + inspect (equal weights)",0.9422,0.0644,0.0189,0.125,0.9186,0.8691,0.964,,,
+all,"logistic, best-set groups",0.9191,0.0644,0.0135,0.127,0.9279,0.8847,0.9673,0.0275,0.0176,0.0413
+all,"logistic, best set + pitch",0.9197,0.0644,0.0135,0.127,0.929,0.8868,0.9656,0.0276,0.0182,0.0415
+cross-match,"habits,buy",0.5986,0.0323,0.0,0.0807,0.5466,0.42,0.6661,,,
+cross-match,"habits,buy + jump + movement + inspect (equal weights)",0.8244,0.0645,0.0,0.1842,0.7939,0.699,0.875,,,
+cross-match,"logistic, best-set groups",0.7455,0.129,0.0208,0.2778,0.8674,0.793,0.9264,0.0423,0.0253,0.0623
+cross-match,"logistic, best set + pitch",0.6774,0.1452,0.0208,0.3065,0.8656,0.7962,0.9242,0.0402,0.024,0.0602
+transfer,"habits,buy",0.8673,0.0385,0.0,0.1667,0.6012,0.3612,0.8163,,,
+transfer,"habits,buy + jump + movement + inspect (equal weights)",0.9795,0.0385,0.0,0.1667,0.8768,0.7633,0.9639,,,
+transfer,"logistic, best-set groups",0.9795,0.0385,0.0,0.1667,0.9062,0.8276,0.9794,0.0163,0.0027,0.0296
+transfer,"logistic, best set + pitch",0.9817,0.0385,0.0,0.1667,0.9128,0.8318,0.9811,0.0158,0.002,0.0311
