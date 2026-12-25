@@ -10,7 +10,7 @@ from conftest import P1, P2, P3
 
 import extract_ticks as extractor
 import schema
-from transform import DemoId, buttons, phases, takeoffs, transform
+from transform import DemoId, buttons, derived_events, phases, takeoffs, transform
 
 IDENT = DemoId.of(Path("data/demos/some-match/team-a-vs-team-b-m1-mirage-p2.dem"))
 
@@ -18,6 +18,29 @@ IDENT = DemoId.of(Path("data/demos/some-match/team-a-vs-team-b-m1-mirage-p2.dem"
 @pytest.fixture
 def tables(raw_ticks, raw_events) -> dict[str, pd.DataFrame]:
     return transform(raw_ticks, raw_events, {"map_name": "de_mirage"}, IDENT, "2026-11-20")
+
+
+def test_weapon_changes_skip_missing_values_and_player_boundaries(tables):
+    ticks = tables["ticks"].iloc[:6].copy()
+    ticks["steamid"] = [P1] * 4 + [P2] * 2
+    ticks["tick"] = [1, 2, 3, 4, 1, 2]
+    ticks["weapon"] = pd.Categorical(["A", None, "B", "C", "A", "B"])
+    ticks["alive"] = [True] * 5 + [False]
+    ticks.index = [0] * len(ticks)
+    events = derived_events(ticks.iloc[::-1])
+    switches = events.loc[events["type"] == "weapon_switch"]
+    assert switches[["steamid", "tick", "prev_weapon", "weapon"]].values.tolist() == [[P1, 4, "B", "C"]]
+
+
+def test_airborne_lookahead_and_jump_presses_stop_at_player_boundaries(tables):
+    ticks = tables["ticks"].iloc[:6].copy()
+    ticks["steamid"] = [P1, P1, P2, P3, P3, P3]
+    ticks["tick"] = [1, 2, 1, 1, 2, 3]
+    ticks["alive"] = ticks["airborne"] = ticks["btn_jump"] = True
+    ticks["vz"] = [0, 0, 210, 0, 0, 210]
+    events = derived_events(ticks.iloc[::-1])
+    assert events.loc[events["type"] == "jump", "steamid"].tolist() == [P1, P2, P3]
+    assert events.loc[events["type"] == "takeoff", "steamid"].tolist() == [P2, P3]
 
 
 def test_demo_id_follows_extract_naming_with_part_suffix():
@@ -127,18 +150,61 @@ def test_winnerless_round_end_at_match_start_is_ignored(tables):
     assert tables["events"].query("type == 'round_end'")["tick"].tolist() == [25]
 
 
-def test_held_buttons_fall_back_to_usercmd_state_on_new_patches(raw_ticks):
-    held, missing = buttons(raw_ticks.drop(columns=["buttons"]))  # patch 14172+: no `buttons` prop
+def test_held_buttons_use_commands_on_new_patches(raw_ticks):
+    held, _, missing = buttons(raw_ticks.drop(columns=["buttons"]))  # patch 14172+: no `buttons` prop
     assert missing == []
     jump_ticks = raw_ticks.loc[held["jump"], ["tick", "steamid"]].to_numpy().tolist()
     assert jump_ticks == [[t, int(P1)] for t in (16, 18, 20)]
 
 
+def test_command_masks_cover_each_held_key_without_affecting_scroll():
+    flags = {0: "attack", 1: "jump", 2: "duck", 3: "forward", 4: "back", 5: "use", 9: "left",
+             10: "right", 11: "attack2", 13: "reload", 16: "walk", 35: "inspect"}
+    raw = pd.DataFrame({"usercmd_buttonstate_1": [1 << bit for bit in flags]})
+    held, _, missing = buttons(raw)
+    assert missing == ["scroll_jump"]
+    assert not held["scroll_jump"].any()
+    for i, name in enumerate(flags.values()):
+        assert np.flatnonzero(held[name]).tolist() == [i]
+
+
+def test_command_timing_is_per_button_and_keeps_the_previous_signal(raw_ticks, raw_events):
+    player = raw_ticks["steamid"] == int(P1)
+    raw_ticks.loc[player, "FIRE"] = raw_ticks.loc[player, "tick"].eq(16)
+    raw_ticks.loc[player, "INSPECT"] = raw_ticks.loc[player, "tick"].eq(16)
+    raw_ticks.loc[player & raw_ticks["tick"].eq(15), "usercmd_buttonstate_1"] = (1 << 35) | 1
+    result = transform(raw_ticks, raw_events, {}, IDENT, None)
+    ticks = result["ticks"].set_index(["steamid", "tick"]).loc[P1]
+    for key in ("attack", "inspect"):
+        assert ticks.loc[15:16, f"btn_{key}"].tolist() == [True, False]
+        assert ticks.loc[15:16, f"legacy_btn_{key}"].tolist() == [False, True]
+    assert ticks["btn_jump"].equals(ticks["legacy_btn_jump"])
+    assert result["events"].query("type == 'inspect'")["tick"].tolist() == [15, 31]
+
+
+def test_missing_command_uses_previous_value_but_zero_is_a_release(raw_ticks, raw_events):
+    raw_ticks["usercmd_buttonstate_1"] = pd.array([0] * len(raw_ticks), dtype="UInt64")
+    raw_ticks.loc[raw_ticks["tick"] == 12, "usercmd_buttonstate_1"] = pd.NA
+    ticks = transform(raw_ticks, raw_events, {}, IDENT, None)["ticks"].set_index(["steamid", "tick"]).loc[P1]
+    assert ticks.loc[12:13, "has_command"].tolist() == [False, True]
+    assert ticks.loc[12:13, "legacy_btn_reload"].tolist() == [True, True]
+    assert ticks.loc[12:13, "btn_reload"].tolist() == [True, False]
+
+
+def test_no_command_column_keeps_previous_signals(raw_ticks, raw_events):
+    raw = raw_ticks.drop(columns=["usercmd_buttonstate_1"])
+    ticks = transform(raw, raw_events, {}, IDENT, None)["ticks"]
+    assert not ticks["has_command"].any()
+    for name in schema.BUTTONS:
+        if name != "scroll_jump":
+            assert ticks[f"btn_{name}"].equals(ticks[f"legacy_btn_{name}"])
+
+
 def test_missing_button_sources_are_reported_and_false(raw_ticks):
-    held, missing = buttons(raw_ticks.drop(columns=["buttons", "usercmd_buttonstate_1", "FIRE"]))
+    held, _, missing = buttons(raw_ticks.drop(columns=["buttons", "usercmd_buttonstate_1", "FIRE"]))
     assert set(missing) == {"jump", "duck", "attack", "walk"}
     assert not held["jump"].any()
-    held, missing = buttons(raw_ticks.drop(columns=["usercmd_buttonstate_3"]))
+    held, _, missing = buttons(raw_ticks.drop(columns=["usercmd_buttonstate_3"]))
     assert missing == ["scroll_jump"]
     assert not held["scroll_jump"].any()
 
@@ -172,6 +238,17 @@ def test_demo_table_has_one_row_per_player(tables):
     assert set(demo["map"]) == {"de_mirage"}
     assert set(demo["part"]) == {2}
     assert demo["missing_buttons"].isna().all()
+
+
+def test_old_tick_projection_still_reads_without_comparison_columns(tables, tmp_path):
+    ticks = tables["ticks"]
+    old = ticks.loc[:, :"walking"]
+    assert not any(c.startswith("legacy_btn_") or c == "has_command" for c in old)
+    path = tmp_path / "old.parquet"
+    old.to_parquet(path, index=False)
+    pd.testing.assert_frame_equal(schema.read(path), old)
+    with pytest.raises(schema.SchemaError, match="columns"):
+        schema.to_arrow(old, "ticks")
 
 
 def test_read_selects_columns_in_parquet(tables, tmp_path, monkeypatch):
