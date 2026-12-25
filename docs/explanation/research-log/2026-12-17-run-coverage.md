@@ -30,5 +30,5 @@ The 2, 3 and 5 match rows can be quoted as they were for detection and AUC. Iden
 
 ## Links
 - Branch: `fix/shrinkage-coverage`, PR into `exp/shrinkage-k` (Keyne's review of #28)
-- Full write-up: <https://github.com/CrackedOnTiti/VigilanSee/blob/exp/shrinkage-k/experiments/shrinkage_k/SUMMARY.md> (section "Correction: full match coverage in runs of matches")
-- Data: <https://github.com/CrackedOnTiti/VigilanSee/blob/exp/shrinkage-k/experiments/shrinkage_k/chronological.csv>
+- Full write-up: <https://github.com/CrackedOnTiti/VigilanSee/blob/dev/experiments/shrinkage_k/SUMMARY.md> (section "Correction: full match coverage in runs of matches")
+- Data: <https://github.com/CrackedOnTiti/VigilanSee/blob/dev/experiments/shrinkage_k/chronological.csv>

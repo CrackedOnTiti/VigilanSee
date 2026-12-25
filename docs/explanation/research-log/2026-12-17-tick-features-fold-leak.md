@@ -35,5 +35,5 @@ Keyne found two bugs in the tick features experiment on PR #93. First, a leak in
 
 ## Links
 - Branch: `fix/tick-features-eval`, PR into `exp/tick-features` (Keyne's review of #93)
-- Full write-up: <https://github.com/CrackedOnTiti/VigilanSee/blob/exp/tick-features/experiments/tick_features/SUMMARY.md> (section "Correction: fold-disjoint reference distances")
+- Full write-up: <https://github.com/CrackedOnTiti/VigilanSee/blob/dev/experiments/tick_features/SUMMARY.md> (section "Correction: fold-disjoint reference distances")
 - Previous entry: [Tick features vs habits,buy on 14 maps](2026-12-04-tick-features-vs-habits-buy.md)

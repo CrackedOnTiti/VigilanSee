@@ -33,4 +33,4 @@ Follow-up issues: rerun on the full dataset (#98), fix the roster and regenerate
 
 ## Links
 - Branch: `exp/tick-features`, PR #93 (part of #36)
-- Full write-up: <https://github.com/CrackedOnTiti/VigilanSee/blob/exp/tick-features/experiments/tick_features/SUMMARY.md>
+- Full write-up: <https://github.com/CrackedOnTiti/VigilanSee/blob/dev/experiments/tick_features/SUMMARY.md>
