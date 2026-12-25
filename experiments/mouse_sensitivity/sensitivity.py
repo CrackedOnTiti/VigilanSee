@@ -15,18 +15,20 @@ yaw change / mouse_dx is the step times the number of frames per tick: a mix of 
 rate. It is reported (`naive_ratio`), not used. The mouse fields select the ticks where the view moved
 because of the mouse and give the sign check.
 
-Fixed before any full run:
-  ticks        a tick t of a player counts when ticks t-1 and t are consecutive, in the same round, both in
-               the live phase, the player alive on both; btn_attack is false on t-1, t and t+1 (t+1 because
-               FIRE is one tick late on the patch 14141 and 14160 maps); for the unscoped estimate,
-               is_scoped is false on t-1 and t.
-  yaw sample   d = yaw(t) - yaw(t-1) wrapped to (-180, 180], on ticks with mouse_dx != 0, d != 0, |d| <= 2.
-  pitch sample d = pitch(t) - pitch(t-1) (positive = looking down), on ticks with mouse_dy != 0, d != 0,
-               |d| <= 2 and |pitch| < 88 on t-1 and t (away from the clamp at 89).
+Sampling rules, including the missing-input and neighbour checks added after #184:
+  ticks        require t-1, t and t+1 to be consecutive in the same round, with btn_attack false on
+               all three. Check t+1 for the late FIRE flag on patches 14141 and 14160. At t-1 and t
+               the player must be alive and in the live phase. For the unscoped estimate, both ticks
+               must also be unscoped.
+  yaw sample   d = yaw(t) - yaw(t-1) wrapped to (-180, 180]. Require mouse_dx present and nonzero,
+               d != 0 and |d| <= 2.
+  pitch sample d = pitch(t) - pitch(t-1). Require mouse_dy present and nonzero, d != 0, |d| <= 2
+               and |pitch| < 88 at t-1 and t (away from the clamp at 89).
   step         the comb score S(q) = mean cos(2 pi d / q) is 1 when every d is a multiple of q, and also at
                every divisor of the true step (q/2, q/3...), while multiples (2q) score about 0. Grid: 4,000
                log-spaced values from 0.003 to 0.3 degrees. Among the local maxima with S >= 0.9 x max S,
                take the largest q, then refine on 401 points within +-0.2% of it (argmax of S).
+               With no qualifying peak, leave the step and lattice share unavailable.
   quality      lattice share = share of samples within 0.15 count of a whole multiple of the step. A
                player-map with a lattice share below 0.8 is flagged (not constant: acceleration, or
                something else moving the view).
@@ -62,13 +64,16 @@ def comb(d: np.ndarray, grid: np.ndarray) -> np.ndarray:
 
 
 def step(d: np.ndarray) -> float:
-    """Per-count step of a set of angle changes (docstring), NaN if empty."""
+    """Per-count step of a set of angle changes (docstring), NaN if no peak qualifies."""
     d = np.asarray(d, float)
     if len(d) == 0:
         return np.nan
     s = comb(d, GRID)
     peak = np.r_[False, (s[1:-1] >= s[:-2]) & (s[1:-1] >= s[2:]), False]
-    q = GRID[np.flatnonzero(peak & (s >= NEAR * s.max())).max()]
+    candidates = np.flatnonzero(peak & (s >= NEAR * s.max()))
+    if not len(candidates):
+        return np.nan
+    q = GRID[candidates[-1]]
     fine = np.linspace(q * 0.998, q * 1.002, 401)
     return float(fine[np.argmax(comb(d, fine))])
 
@@ -86,9 +91,10 @@ def samples(t: pd.DataFrame) -> pd.DataFrame:
     t = t.reset_index(drop=True)
     prev, nxt = t.shift(1), t.shift(-1)
     attack = t["btn_attack"].astype(bool)
+    next_tick = (nxt["tick"] == t["tick"] + 1) & (nxt["round"] == t["round"])
     firing = (attack | prev["btn_attack"].fillna(False).astype(bool)
               | nxt["btn_attack"].fillna(False).astype(bool))
-    base = ((t["tick"] - prev["tick"] == 1) & (t["round"] == prev["round"])
+    base = (next_tick & (t["tick"] - prev["tick"] == 1) & (t["round"] == prev["round"])
             & (t["phase"] == "live") & (prev["phase"] == "live")
             & t["alive"].astype(bool) & prev["alive"].fillna(False).astype(bool) & ~firing)
     scoped_now = t["is_scoped"].fillna(False).astype(bool)
@@ -108,18 +114,19 @@ def samples(t: pd.DataFrame) -> pd.DataFrame:
 
 
 def yaw_rows(s: pd.DataFrame) -> pd.Series:
-    return (s["dx"] != 0) & (s["d_yaw"] != 0) & (s["d_yaw"].abs() <= MAX_STEP)
+    return s["dx"].notna() & (s["dx"] != 0) & (s["d_yaw"] != 0) & (s["d_yaw"].abs() <= MAX_STEP)
 
 
 def pitch_rows(s: pd.DataFrame) -> pd.Series:
-    return (s["dy"] != 0) & (s["d_pitch"] != 0) & (s["d_pitch"].abs() <= MAX_STEP) & s["pitch_ok"]
+    return (s["dy"].notna() & (s["dy"] != 0) & (s["d_pitch"] != 0)
+            & (s["d_pitch"].abs() <= MAX_STEP) & s["pitch_ok"])
 
 
 def _estimate(d: np.ndarray, minimum: int) -> tuple[float, int, float]:
     if len(d) < minimum:
         return np.nan, len(d), np.nan
     q = step(d)
-    return q, len(d), lattice_share(d, q)
+    return q, len(d), lattice_share(d, q) if np.isfinite(q) else np.nan
 
 
 def estimates(s: pd.DataFrame) -> dict:

@@ -66,3 +66,39 @@ def test_estimates_find_the_step_across_the_seam_with_the_right_sign():
     assert abs(e["sensitivity"] - 1.0) < 1e-3
     assert e["sign_yaw"] == 1.0
     assert np.isnan(e["step_scoped"])  # no scoped ticks
+
+
+def test_missing_mouse_input_cannot_supply_a_step():
+    t = _ticks()
+    t["mouse_dx"] = np.nan
+    t["mouse_dy"] = np.nan
+    t["pitch"] = t["yaw"] / 4
+    estimates = sv.estimates(sv.samples(t))
+    for axis in ("yaw", "pitch"):
+        assert estimates[f"samples_{axis}"] == 0
+        assert np.isnan(estimates[f"step_{axis}"])
+
+
+def test_no_interior_peak_leaves_the_step_and_share_unavailable():
+    # All changes are smaller than the smallest step in the search grid.
+    d = np.full(sv.MIN_SAMPLES, 0.001)
+    step, n, share = sv._estimate(d, sv.MIN_SAMPLES)
+    assert n == len(d)
+    assert np.isnan(step) and np.isnan(share)
+
+
+def test_samples_require_a_known_next_tick_in_the_same_round():
+    t = _ticks().drop(index=99)
+    kept = set(sv.samples(t)["tick"])
+    assert {97, 101, 198, 201, 398} <= kept
+    assert not kept & {98, 199, 399}  # missing tick, round boundary, end of demo
+
+
+def test_missing_input_only_excludes_the_affected_axis():
+    t = _ticks()
+    t["pitch"] = np.arange(len(t)) * 0.022
+    t["mouse_dy"] = 1.0
+    t["mouse_dx"] = np.nan
+    s = sv.samples(t)
+    assert not sv.yaw_rows(s).any()
+    assert sv.pitch_rows(s).all()
