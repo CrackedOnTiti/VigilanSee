@@ -7,7 +7,10 @@ from pathlib import Path
 import pandas as pd
 from demoparser2 import DemoParser
 
-from ticks.command_buttons import HELD, prefer_command
+if __package__:
+    from .ticks.command_buttons import HELD, prefer_command
+else:
+    from ticks.command_buttons import HELD, prefer_command
 
 TICKRATE = 64
 PLAYING_TEAMS = [2, 3]  # 2 = T, 3 = CT; 0/1 = unassigned/spectators (coaches, casters)

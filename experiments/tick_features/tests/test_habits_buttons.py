@@ -1,6 +1,8 @@
 """Check the opt-in command path without a demo file."""
 
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +14,11 @@ spec = importlib.util.spec_from_file_location("tick_fingerprints", SCRIPT)
 fp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fp)
 common = importlib.import_module("common")
+
+
+def test_common_imports_from_the_repository_root():
+    # The CLI adds ml/ to sys.path. Check the package import without that change.
+    subprocess.run([sys.executable, "-c", "import ml.common"], cwd=SCRIPT.parents[2], check=True)
 
 
 @pytest.fixture
