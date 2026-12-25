@@ -1,0 +1,115 @@
+player,query,rank,candidates,features
+Jimpphat,aurora-vs-falcons-m1-dust2,1,58,"habits,buy"
+Jimpphat,aurora-vs-falcons-m2-inferno,1,58,"habits,buy"
+Jimpphat,aurora-vs-falcons-m3-cache,3,58,"habits,buy"
+xfl0ud,fut-vs-spirit-m1-dust2,9,63,"habits,buy"
+xfl0ud,fut-vs-spirit-m2-cache,4,63,"habits,buy"
+xfl0ud,fut-vs-spirit-m3-anubis,16,63,"habits,buy"
+xfl0ud,mouz-vs-fut-m1-ancient,3,63,"habits,buy"
+xfl0ud,mouz-vs-fut-m2-mirage,11,63,"habits,buy"
+Jimpphat,aurora-vs-falcons-m1-dust2,1,58,pitch
+Jimpphat,aurora-vs-falcons-m2-inferno,2,58,pitch
+Jimpphat,aurora-vs-falcons-m3-cache,21,58,pitch
+xfl0ud,fut-vs-spirit-m1-dust2,5,63,pitch
+xfl0ud,fut-vs-spirit-m2-cache,1,63,pitch
+xfl0ud,fut-vs-spirit-m3-anubis,2,63,pitch
+xfl0ud,mouz-vs-fut-m1-ancient,2,63,pitch
+xfl0ud,mouz-vs-fut-m2-mirage,1,63,pitch
+Jimpphat,aurora-vs-falcons-m1-dust2,3,58,inspect
+Jimpphat,aurora-vs-falcons-m2-inferno,5,58,inspect
+Jimpphat,aurora-vs-falcons-m3-cache,1,58,inspect
+xfl0ud,fut-vs-spirit-m1-dust2,29,63,inspect
+xfl0ud,fut-vs-spirit-m2-cache,4,63,inspect
+xfl0ud,fut-vs-spirit-m3-anubis,8,63,inspect
+xfl0ud,mouz-vs-fut-m1-ancient,21,63,inspect
+xfl0ud,mouz-vs-fut-m2-mirage,31,63,inspect
+Jimpphat,aurora-vs-falcons-m1-dust2,2,58,jump
+Jimpphat,aurora-vs-falcons-m2-inferno,1,58,jump
+Jimpphat,aurora-vs-falcons-m3-cache,2,58,jump
+xfl0ud,fut-vs-spirit-m1-dust2,15,63,jump
+xfl0ud,fut-vs-spirit-m2-cache,15,63,jump
+xfl0ud,fut-vs-spirit-m3-anubis,15,63,jump
+xfl0ud,mouz-vs-fut-m1-ancient,13,63,jump
+xfl0ud,mouz-vs-fut-m2-mirage,1,63,jump
+Jimpphat,aurora-vs-falcons-m1-dust2,1,58,movement
+Jimpphat,aurora-vs-falcons-m2-inferno,27,58,movement
+Jimpphat,aurora-vs-falcons-m3-cache,49,58,movement
+xfl0ud,fut-vs-spirit-m1-dust2,1,63,movement
+xfl0ud,fut-vs-spirit-m2-cache,1,63,movement
+xfl0ud,fut-vs-spirit-m3-anubis,1,63,movement
+xfl0ud,mouz-vs-fut-m1-ancient,6,63,movement
+xfl0ud,mouz-vs-fut-m2-mirage,1,63,movement
+Jimpphat,aurora-vs-falcons-m1-dust2,13,47,routes
+xfl0ud,mouz-vs-fut-m2-mirage,13,37,routes
+Jimpphat,aurora-vs-falcons-m1-dust2,1,58,tick (all groups)
+Jimpphat,aurora-vs-falcons-m2-inferno,1,58,tick (all groups)
+Jimpphat,aurora-vs-falcons-m3-cache,3,58,tick (all groups)
+xfl0ud,fut-vs-spirit-m1-dust2,1,63,tick (all groups)
+xfl0ud,fut-vs-spirit-m2-cache,1,63,tick (all groups)
+xfl0ud,fut-vs-spirit-m3-anubis,1,63,tick (all groups)
+xfl0ud,mouz-vs-fut-m1-ancient,1,63,tick (all groups)
+xfl0ud,mouz-vs-fut-m2-mirage,1,63,tick (all groups)
+Jimpphat,aurora-vs-falcons-m1-dust2,1,58,tick without routes
+Jimpphat,aurora-vs-falcons-m2-inferno,1,58,tick without routes
+Jimpphat,aurora-vs-falcons-m3-cache,3,58,tick without routes
+xfl0ud,fut-vs-spirit-m1-dust2,2,63,tick without routes
+xfl0ud,fut-vs-spirit-m2-cache,1,63,tick without routes
+xfl0ud,fut-vs-spirit-m3-anubis,1,63,tick without routes
+xfl0ud,mouz-vs-fut-m1-ancient,1,63,tick without routes
+xfl0ud,mouz-vs-fut-m2-mirage,1,63,tick without routes
+Jimpphat,aurora-vs-falcons-m1-dust2,1,58,"habits,buy + tick"
+Jimpphat,aurora-vs-falcons-m2-inferno,1,58,"habits,buy + tick"
+Jimpphat,aurora-vs-falcons-m3-cache,2,58,"habits,buy + tick"
+xfl0ud,fut-vs-spirit-m1-dust2,1,63,"habits,buy + tick"
+xfl0ud,fut-vs-spirit-m2-cache,1,63,"habits,buy + tick"
+xfl0ud,fut-vs-spirit-m3-anubis,1,63,"habits,buy + tick"
+xfl0ud,mouz-vs-fut-m1-ancient,1,63,"habits,buy + tick"
+xfl0ud,mouz-vs-fut-m2-mirage,1,63,"habits,buy + tick"
+Jimpphat,aurora-vs-falcons-m1-dust2,1,58,"habits,buy + pitch"
+Jimpphat,aurora-vs-falcons-m2-inferno,1,58,"habits,buy + pitch"
+Jimpphat,aurora-vs-falcons-m3-cache,6,58,"habits,buy + pitch"
+xfl0ud,fut-vs-spirit-m1-dust2,2,63,"habits,buy + pitch"
+xfl0ud,fut-vs-spirit-m2-cache,1,63,"habits,buy + pitch"
+xfl0ud,fut-vs-spirit-m3-anubis,2,63,"habits,buy + pitch"
+xfl0ud,mouz-vs-fut-m1-ancient,1,63,"habits,buy + pitch"
+xfl0ud,mouz-vs-fut-m2-mirage,1,63,"habits,buy + pitch"
+Jimpphat,aurora-vs-falcons-m1-dust2,1,58,"habits,buy + inspect"
+Jimpphat,aurora-vs-falcons-m2-inferno,1,58,"habits,buy + inspect"
+Jimpphat,aurora-vs-falcons-m3-cache,2,58,"habits,buy + inspect"
+xfl0ud,fut-vs-spirit-m1-dust2,6,63,"habits,buy + inspect"
+xfl0ud,fut-vs-spirit-m2-cache,1,63,"habits,buy + inspect"
+xfl0ud,fut-vs-spirit-m3-anubis,8,63,"habits,buy + inspect"
+xfl0ud,mouz-vs-fut-m1-ancient,4,63,"habits,buy + inspect"
+xfl0ud,mouz-vs-fut-m2-mirage,13,63,"habits,buy + inspect"
+Jimpphat,aurora-vs-falcons-m1-dust2,1,58,"habits,buy + jump"
+Jimpphat,aurora-vs-falcons-m2-inferno,1,58,"habits,buy + jump"
+Jimpphat,aurora-vs-falcons-m3-cache,1,58,"habits,buy + jump"
+xfl0ud,fut-vs-spirit-m1-dust2,3,63,"habits,buy + jump"
+xfl0ud,fut-vs-spirit-m2-cache,1,63,"habits,buy + jump"
+xfl0ud,fut-vs-spirit-m3-anubis,10,63,"habits,buy + jump"
+xfl0ud,mouz-vs-fut-m1-ancient,1,63,"habits,buy + jump"
+xfl0ud,mouz-vs-fut-m2-mirage,1,63,"habits,buy + jump"
+Jimpphat,aurora-vs-falcons-m1-dust2,1,58,"habits,buy + movement"
+Jimpphat,aurora-vs-falcons-m2-inferno,1,58,"habits,buy + movement"
+Jimpphat,aurora-vs-falcons-m3-cache,24,58,"habits,buy + movement"
+xfl0ud,fut-vs-spirit-m1-dust2,2,63,"habits,buy + movement"
+xfl0ud,fut-vs-spirit-m2-cache,1,63,"habits,buy + movement"
+xfl0ud,fut-vs-spirit-m3-anubis,6,63,"habits,buy + movement"
+xfl0ud,mouz-vs-fut-m1-ancient,3,63,"habits,buy + movement"
+xfl0ud,mouz-vs-fut-m2-mirage,3,63,"habits,buy + movement"
+Jimpphat,aurora-vs-falcons-m1-dust2,1,58,"habits,buy + jump + movement"
+Jimpphat,aurora-vs-falcons-m2-inferno,1,58,"habits,buy + jump + movement"
+Jimpphat,aurora-vs-falcons-m3-cache,2,58,"habits,buy + jump + movement"
+xfl0ud,fut-vs-spirit-m1-dust2,1,63,"habits,buy + jump + movement"
+xfl0ud,fut-vs-spirit-m2-cache,1,63,"habits,buy + jump + movement"
+xfl0ud,fut-vs-spirit-m3-anubis,2,63,"habits,buy + jump + movement"
+xfl0ud,mouz-vs-fut-m1-ancient,1,63,"habits,buy + jump + movement"
+xfl0ud,mouz-vs-fut-m2-mirage,1,63,"habits,buy + jump + movement"
+Jimpphat,aurora-vs-falcons-m1-dust2,1,58,"habits,buy + jump + movement + inspect"
+Jimpphat,aurora-vs-falcons-m2-inferno,1,58,"habits,buy + jump + movement + inspect"
+Jimpphat,aurora-vs-falcons-m3-cache,1,58,"habits,buy + jump + movement + inspect"
+xfl0ud,fut-vs-spirit-m1-dust2,1,63,"habits,buy + jump + movement + inspect"
+xfl0ud,fut-vs-spirit-m2-cache,1,63,"habits,buy + jump + movement + inspect"
+xfl0ud,fut-vs-spirit-m3-anubis,1,63,"habits,buy + jump + movement + inspect"
+xfl0ud,mouz-vs-fut-m1-ancient,1,63,"habits,buy + jump + movement + inspect"
+xfl0ud,mouz-vs-fut-m2-mirage,1,63,"habits,buy + jump + movement + inspect"

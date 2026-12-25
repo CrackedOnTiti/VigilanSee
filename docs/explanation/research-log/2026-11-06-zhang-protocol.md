@@ -33,4 +33,4 @@ His protocol on our 156 demos and 184 players: person-disjoint folds, Test A (pa
 
 ## Links
 - Branch: `exp/shrinkage-k` (commit `fd38659`), PR #28; the code moved to `ml/zhang.py` in PR #90
-- Full write-up: <https://github.com/CrackedOnTiti/VigilanSee/blob/exp/shrinkage-k/experiments/zhang_protocol/SUMMARY.md>
+- Full write-up: <https://github.com/CrackedOnTiti/VigilanSee/blob/dev/experiments/zhang_protocol/SUMMARY.md>
