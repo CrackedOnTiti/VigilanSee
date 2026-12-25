@@ -11,6 +11,43 @@ Same 14 maps (5 dev matches), pairs, folds (5), seed (0) and bootstrap (1000 dra
 30 unnormalised rows are identical to `experiments/tick_features/results.csv`. This folder holds
 aggregates only: `results.csv` and `transfer_ranks.csv`.
 
+## V1 rerun: fixed button timing
+
+The rerun of [V1_RERUN.md](../V1_RERUN.md), on the tick tables re-extracted with command buttons and the
+command-based habits. Same pairs, folds, seed and bootstrap. `uv run experiments/per_map_norm/run.py --v1`
+writes `v1/results.csv` and `v1/transfer_ranks.csv`. Movement and pitch read no button: their rows alone
+(current, per map, pooled) are identical to the old ones.
+
+| Test | Set | AUC before | AUC V1 | Change | per map vs pooled before | per map vs pooled V1 |
+|---|---|---|---|---|---|---|
+| all pairs (40 players) | movement [per map] | 0.7445 (0.7003 to 0.7897) | 0.7445 (0.7003 to 0.7897) | +0.0000 | +0.0626 (+0.0216 to +0.1036) | +0.0626 (+0.0216 to +0.1036) |
+| all pairs (40 players) | habits,buy + movement [per map] | 0.8961 (0.8541 to 0.9347) | 0.8937 (0.8510 to 0.9335) | -0.0024 | +0.0338 (+0.0094 to +0.0581) | +0.0331 (+0.0083 to +0.0580) |
+| cross-match (10 players) | movement [per map] | 0.7499 (0.6457 to 0.8638) | 0.7499 (0.6457 to 0.8638) | +0.0000 | +0.0934 (+0.0353 to +0.1650) | +0.0934 (+0.0353 to +0.1650) |
+| cross-match (10 players) | habits,buy + movement [per map] | 0.8438 (0.7497 to 0.9307) | 0.8418 (0.7450 to 0.9288) | -0.0020 | +0.0437 (+0.0100 to +0.0821) | +0.0450 (+0.0107 to +0.0863) |
+| transfer (4 players) | movement [per map] | 0.7328 (0.5067 to 0.9008) | 0.7328 (0.5067 to 0.9008) | +0.0000 | +0.0418 (-0.0492 to +0.1497) | +0.0418 (-0.0492 to +0.1497) |
+| transfer (4 players) | habits,buy + movement [per map] | 0.9015 (0.8424 to 0.9907) | 0.9009 (0.8414 to 0.9929) | -0.0006 | +0.0327 (+0.0101 to +0.0544) | +0.0323 (+0.0095 to +0.0534) |
+
+| Test | Set | AUC before | AUC V1 | Change | vs current before | vs current V1 |
+|---|---|---|---|---|---|---|
+| all pairs (40 players) | habits,buy + jump + movement + inspect [per map] | 0.9800 (0.9672 to 0.9907) | 0.9796 (0.9669 to 0.9903) | -0.0004 | -0.0063 (-0.0198 to +0.0091) | -0.0066 (-0.0203 to +0.0093) |
+| cross-match (10 players) | habits,buy + jump + movement + inspect [per map] | 0.9510 (0.9187 to 0.9795) | 0.9502 (0.9168 to 0.9788) | -0.0008 | -0.0091 (-0.0454 to +0.0460) | -0.0092 (-0.0470 to +0.0472) |
+| transfer (4 players) | habits,buy + jump + movement + inspect [per map] | 0.9662 (0.9271 to 1.0000) | 0.9666 (0.9281 to 1.0000) | +0.0004 | -0.0209 (-0.0436 to +0.0000) | -0.0207 (-0.0431 to +0.0000) |
+
+- **No conclusion of the verdict changes.** No per-map row is above its current row on any test. The
+  per-map reference still helps movement against the pooled control, alone (all pairs, cross-match) and
+  added to habits,buy (all three tests), with intervals above zero. Pitch keeps its mixed effect. Mean
+  transfer ranks are still worse with the per-map reference for every set.
+- **Intervals that change side, none of them used in the verdict.** Added to habits,buy, movement on
+  transfer: the paired gain over habits,buy is now above zero (+0.0227, +0.0022 to +0.0760; it reached
+  zero before). The pooled tick (all groups) against habits,buy on all pairs now reaches zero (-0.0470,
+  -0.0950 to +0.0016; below zero before). The pooled best set against the current one on transfer now
+  ends at zero at four decimals (-0.0310, -0.0507 to -0.0000; below zero before).
+- **Size of the change.** No AUC row of `v1/results.csv` moves by more than 0.004 (the largest is
+  habits,buy + movement [pooled] on cross-match, -0.0033).
+
+**Before the button-timing fix.** Every other number in this summary comes from the old tables, in the
+CSVs of this folder.
+
 ## Question
 
 Movement transition counts and the pitch histogram depend on the map. Compared across maps without

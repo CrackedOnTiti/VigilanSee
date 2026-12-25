@@ -12,6 +12,59 @@ in `data/tick_features/` (ignored); this folder holds aggregates only: `results.
 test, with paired differences against the baseline) and `transfer_ranks.csv` (rank of the true player per
 transfer query map).
 
+## V1 rerun: fixed button timing
+
+The rerun of [V1_RERUN.md](../V1_RERUN.md): the 14 tick tables re-extracted with the held keys from the
+command bits, and habits,buy recomputed with `fingerprints.py --command-buttons`. Same pairs, folds, seed
+and 1,000 bootstrap draws. Only the four maps of patches 14141 and 14160 changed: their button columns and
+their inspect and jump events ([v1_tick_tables.csv](../v1_tick_tables.csv)). The AUC and detect@5% of pitch,
+movement and routes alone are identical to the old ones.
+
+```bash
+uv run experiments/tick_features/fingerprints.py data/demos --out data/v1/fingerprints --command-buttons
+uv run experiments/tick_features/run.py --ticks data/v1/ticks --fingerprints data/v1/fingerprints \
+  --cache data/v1/tick_features --out experiments/tick_features/v1
+uv run experiments/tick_features/robustness.py --v1
+uv run experiments/tick_features/scalar.py --v1
+```
+
+Files: `v1/results.csv`, `v1/transfer_ranks.csv`, `v1/results_match_ci.csv`, `v1/results_seeds.csv` and
+`v1/results_scalar.csv`. AUC with its 95% interval, and the paired difference against habits,buy:
+
+| Test | Set | AUC before | AUC V1 | Change | vs habits,buy before | vs habits,buy V1 |
+|---|---|---|---|---|---|---|
+| all pairs (40 players) | habits,buy | 0.9292 (0.8916 to 0.9620) | 0.9267 (0.8899 to 0.9610) | -0.0025 |  |  |
+| all pairs (40 players) | habits,buy + jump | 0.9769 (0.9642 to 0.9877) | 0.9758 (0.9628 to 0.9866) | -0.0011 | +0.0477 (+0.0231 to +0.0766) | +0.0490 (+0.0233 to +0.0781) |
+| all pairs (40 players) | habits,buy + movement | 0.9437 (0.9084 to 0.9757) | 0.9432 (0.9075 to 0.9754) | -0.0005 | +0.0145 (-0.0216 to +0.0448) | +0.0164 (-0.0198 to +0.0477) |
+| all pairs (40 players) | habits,buy + jump + movement + inspect | 0.9864 (0.9741 to 0.9958) | 0.9862 (0.9738 to 0.9958) | -0.0002 | +0.0572 (+0.0273 to +0.0914) | +0.0595 (+0.0292 to +0.0942) |
+| cross-match (10 players) | habits,buy | 0.8939 (0.8205 to 0.9531) | 0.8909 (0.8165 to 0.9540) | -0.0030 |  |  |
+| cross-match (10 players) | habits,buy + jump | 0.9595 (0.9279 to 0.9822) | 0.9578 (0.9263 to 0.9819) | -0.0017 | +0.0656 (+0.0199 to +0.1210) | +0.0669 (+0.0222 to +0.1225) |
+| cross-match (10 players) | habits,buy + movement | 0.8941 (0.7773 to 0.9759) | 0.8924 (0.7760 to 0.9751) | -0.0017 | +0.0002 (-0.1065 to +0.0803) | +0.0015 (-0.1046 to +0.0814) |
+| cross-match (10 players) | habits,buy + jump + movement + inspect | 0.9601 (0.9138 to 0.9927) | 0.9594 (0.9125 to 0.9930) | -0.0007 | +0.0662 (+0.0069 to +0.1349) | +0.0685 (+0.0090 to +0.1376) |
+| transfer (4 players) | habits,buy | 0.9330 (0.8726 to 0.9913) | 0.9325 (0.8727 to 0.9911) | -0.0005 |  |  |
+| transfer (4 players) | habits,buy + jump | 0.9727 (0.9338 to 1.0000) | 0.9724 (0.9336 to 1.0000) | -0.0003 | +0.0396 (+0.0084 to +0.0816) | +0.0398 (+0.0088 to +0.0829) |
+| transfer (4 players) | habits,buy + movement | 0.9549 (0.9243 to 0.9935) | 0.9552 (0.9241 to 0.9954) | +0.0003 | +0.0219 (-0.0003 to +0.0763) | +0.0227 (+0.0022 to +0.0760) |
+| transfer (4 players) | habits,buy + jump + movement + inspect | 0.9871 (0.9680 to 1.0000) | 0.9873 (0.9683 to 1.0000) | +0.0002 | +0.0541 (+0.0087 to +0.1142) | +0.0548 (+0.0089 to +0.1133) |
+
+| Test | Set | DETECT before | DETECT V1 | Change |
+|---|---|---|---|---|
+| all pairs (40 players) | habits,buy + jump + movement + inspect | 0.9417 (0.8413 to 0.9818) | 0.9422 (0.8360 to 0.9843) | +0.0005 |
+| cross-match (10 players) | habits,buy + jump + movement + inspect | 0.8244 (0.4852 to 0.9792) | 0.8244 (0.4726 to 0.9793) | +0.0000 |
+| transfer (4 players) | habits,buy + jump + movement + inspect | 0.9795 (0.8134 to 1.0000) | 0.9795 (0.8142 to 1.0000) | +0.0000 |
+
+- **Size of the change.** No AUC row of `v1/results.csv` moves by more than 0.009 (the largest is the
+  habits,buy same-map control on cross-match, -0.0086).
+- **One conclusion changes.** Adding movement to habits,buy on transfer (4 players) now has a paired
+  interval above zero (+0.0227, +0.0022 to +0.0760). Before the fix it reached zero (-0.0003). The
+  movement point of the verdict is updated.
+- **detect@5% on all pairs.** The gains of habits,buy + inspect (+0.1276, +0.0083 to +0.2250) and of
+  habits,buy + jump + movement (+0.2272, +0.0010 to +0.3598) now have intervals above zero. Before the
+  fix both reached below zero.
+- **Scalar features.** No paired interval of `v1/results_scalar.csv` changes side.
+
+**Before the button-timing fix.** Every other number in this summary comes from the old tables, in the
+CSVs of this folder.
+
 ## Verdict
 
 **On the cross-match test, the one closest to how the product will compare games, adding jump to
@@ -31,7 +84,9 @@ habits,buy on its own, and pitch and routes don't help.**
   bound), +0.040 (transfer, 4 players). detect@5% goes up 9 to 23 points.
 - **Inspect.** It adds a smaller gain on top: +0.028 on all pairs, with the interval above zero. On
   cross-match and transfer (4 players) its interval reaches zero.
-- **Movement.** Adding it gives no established gain: the interval reaches zero on every test.
+- **Movement.** Adding it gives no established gain on all pairs and cross-match: the interval reaches
+  zero. On transfer (4 players) the V1 interval is above zero (+0.002 to +0.076). Before the
+  button-timing fix it reached zero on every test.
 - **Pitch and routes.** Pitch alone is weak (0.63 to 0.79), and adding it to the baseline lowers AUC on
   all pairs (-0.043, interval below zero). Routes can only be scored on same-map pairs, and there are
   only 9 positive same-map pairs here, so they can't be judged.

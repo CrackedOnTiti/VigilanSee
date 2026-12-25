@@ -15,6 +15,46 @@ This folder holds aggregates only: `auc.csv`, `typicality.csv`, `references.csv`
 **Button lag.** These numbers use the current extraction, where FIRE and inspect start one tick late on
 the patch 14141 and 14160 maps. They will be rerun once Keyne's fix for that lag lands.
 
+## V1 rerun: fixed button timing
+
+The rerun of [V1_RERUN.md](../V1_RERUN.md), on the tick tables re-extracted with command buttons and the
+command-based habits. It lifts the button-lag caveat above. Same pairs, folds, seed and 1,000 bootstrap
+draws. `uv run experiments/typicality/run.py --v1` writes the same file names in `v1/`;
+`python3 experiments/typicality/tables.py --v1` prints the tables of this summary from them.
+`v1/references.csv` is identical to `references.csv`: the reference sizes do not depend on buttons.
+
+| Test | Set | AUC before | AUC V1 | Change | vs distance before | vs distance V1 |
+|---|---|---|---|---|---|---|
+| all pairs (40 players) | distance | 0.9864 (0.9741 to 0.9958) | 0.9862 (0.9738 to 0.9958) | -0.0002 |  |  |
+| all pairs (40 players) | typicality, pooled | 0.9796 (0.9607 to 0.9936) | 0.9796 (0.9607 to 0.9939) | +0.0000 | -0.0068 (-0.0145 to -0.0017) | -0.0066 (-0.0139 to -0.0017) |
+| cross-match (10 players) | distance | 0.9601 (0.9138 to 0.9927) | 0.9594 (0.9125 to 0.9930) | -0.0007 |  |  |
+| cross-match (10 players) | typicality, pooled | 0.9434 (0.8752 to 0.9893) | 0.9420 (0.8709 to 0.9892) | -0.0014 | -0.0166 (-0.0401 to -0.0015) | -0.0174 (-0.0427 to -0.0015) |
+| transfer (4 players) | distance | 0.9871 (0.9680 to 1.0000) | 0.9873 (0.9683 to 1.0000) | +0.0002 |  |  |
+| transfer (4 players) | typicality, pooled | 0.9830 (0.9590 to 1.0000) | 0.9824 (0.9582 to 1.0000) | -0.0006 | -0.0041 (-0.0108 to +0.0000) | -0.0049 (-0.0115 to +0.0000) |
+
+| Test | Pairs | Cut-off | Genuine above, before | Genuine above, V1 | Impostors above, before | Impostors above, V1 |
+|---|---|---|---|---|---|---|
+| all pairs | 202 genuine | 0.9 | 9.9% | 8.9% | 95.7% | 96.0% |
+| all pairs | 202 genuine | 0.95 | 6.4% | 6.4% | 91.1% | 91.2% |
+| all pairs | 202 genuine | 0.99 | 1.5% | 1.5% | 66.4% | 64.6% |
+| cross-match | 62 genuine | 0.9 | 9.7% | 9.7% | 86.7% | 86.9% |
+| cross-match | 62 genuine | 0.95 | 6.5% | 6.5% | 74.9% | 74.0% |
+| cross-match | 62 genuine | 0.99 | 3.2% | 3.2% | 56.5% | 54.5% |
+| transfer | 26 genuine | 0.9 | 3.9% | 3.9% | 94.7% | 95.2% |
+| transfer | 26 genuine | 0.95 | 3.9% | 3.9% | 86.4% | 86.0% |
+| transfer | 26 genuine | 0.99 | 0.0% | 0.0% | 54.0% | 51.2% |
+
+- **No conclusion changes.** The pooled score is still honest on all pairs and cross-match and lower on
+  transfer. The AUC is still slightly below the distance's AUC, with intervals below or touching zero.
+  The by-context reference still lowers separation: impostors above 0.90 on all pairs are 84.1% by
+  context against 96.0% pooled (`v1/typicality.csv`).
+- **Profiles.** The 'all' variant goes 0.9870, 0.9919, 0.9964, 0.9948 for k = 1 to 4, and cross-match
+  stays flat at 0.9730, 0.9771, 0.9753 for k = 1 to 3 (`v1/profiles.csv`). Same players at each k as
+  before.
+
+**Before the button-timing fix.** Every other number in this summary comes from the old tables, in the
+CSVs of this folder.
+
 ## The score, as built (spec for the Rust port)
 
 1. **Distance.** For two maps, the equal-weight best-set distance: the mean of the standardised

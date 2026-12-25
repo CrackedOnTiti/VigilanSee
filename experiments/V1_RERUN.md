@@ -97,3 +97,21 @@ For each experiment: old number, V1 number and difference for the headline rows 
 cross-match, transfer with the player count). Every conclusion that changes direction is flagged. Each
 SUMMARY.md gets the V1 numbers first and keeps the old ones in a short "before the button-timing fix"
 note, only where numbers changed.
+
+## How the run went
+
+Added after the run.
+
+- **Tick tables.** [v1_tick_tables.csv](v1_tick_tables.csv) compares the old and re-extracted tables of
+  the 14 maps. Same rows and keys everywhere. The new extraction adds `has_command` and the
+  `legacy_btn_*` columns, and `legacy_btn_*` equals the old `btn_*`. Button cells and inspect and jump
+  events change only on the four maps of patches 14141 and 14160. `demo.parquet` does not change.
+- **Checks.** `inspect_lag.csv` came out byte for byte the same. The pitch, movement and routes rows
+  alone did not change. `mouse_sensitivity/v1/coverage.csv` and `hardware_fingerprint/v1/coverage.csv`
+  and `stability.csv` are identical to the old ones.
+- **Defaults.** `run.py` without flags still writes the committed `tick_features` CSVs byte for byte.
+- **Deviations.** `crosshair.py` has no inline dependencies. It ran with
+  `uv run --no-project --python 3.12` and demoparser2 0.42.2, pandas 3.1.1, numpy 2.5.5 and pyarrow
+  26.0.1 pinned, the versions its summary names. It ran last instead of after `scalar.py`; no other step
+  reads its output. Nothing else deviated from the plan.
+- **Results.** Each SUMMARY.md has a "V1 rerun" section with the old and V1 numbers.

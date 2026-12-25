@@ -6,6 +6,62 @@ The reference combines habits and buy, jump, movement and inspect. We leave its 
 These results use the tables and fingerprints from before the input correction in #166.
 Only the new shooting groups use command input in the main comparison.
 
+## V1 rerun: fixed button timing
+
+The rerun of [V1_RERUN.md](../../V1_RERUN.md), on the tick tables re-extracted with command buttons and
+the fingerprints rebuilt with `--command-buttons`. The script took the #166 path: btn_attack and
+has_command from the same extraction. Same seed, folds and 1,000 bootstrap draws. The script has no
+inline dependencies, so it ran with the versions above pinned:
+
+```bash
+uv run --no-project --python 3.12 --with demoparser2==0.42.2 --with pandas==3.1.1 --with numpy==2.5.5 \
+  --with pyarrow==26.0.1 python experiments/tick_features/crosshair.py --ticks data/v1/ticks \
+  --fingerprints data/v1/fingerprints --out data/v1/crosshair
+```
+
+The aggregate is committed as [v1/scores.csv](v1/scores.csv); `support.csv` stays private. The old
+`scores.csv` was never committed. The numbers in brackets and in the "Before" column are copied from the
+tables below, not from a CSV.
+
+| AUC, V1 (before) | All | Cross-match | Transfer |
+| --- | ---: | ---: | ---: |
+| Reference | 0.9862 (0.9864) | 0.9594 (0.9601) | 0.9873 (0.9871) |
+| Placement alone | 0.5317 (0.5317) | 0.4505 (0.4505) | 0.3939 (0.3939) |
+| Mode by distance alone | 0.5454 (0.5454) | 0.5199 (0.5199) | 0.5060 (0.5060) |
+| Moving pitch alone | 0.6145 (0.6145) | 0.6335 (0.6335) | 0.6355 (0.6355) |
+| Reference + placement | 0.9712 (0.9712) | 0.9338 (0.9344) | 0.9482 (0.9477) |
+| Reference + mode | 0.9691 (0.9694) | 0.9374 (0.9381) | 0.9475 (0.9468) |
+| Reference + moving pitch | 0.9780 (0.9782) | 0.9449 (0.9458) | 0.9820 (0.9820) |
+| Reference + all three | 0.9431 (0.9434) | 0.9015 (0.9022) | 0.9086 (0.9080) |
+
+| Paired AUC change with all three, V1 | Change | 95% interval |
+| --- | ---: | ---: |
+| All | -0.0431 | -0.0624 to -0.0264 |
+| Cross-match | -0.0579 | -0.0938 to -0.0266 |
+| Transfer | -0.0787 | -0.1130 to -0.0293 |
+
+| Variant | Cross-match AUC, V1 | Before |
+| --- | ---: | ---: |
+| Command, 5 degrees, 375 ms, 600 and 1,200 units | 0.9015 | 0.9022 |
+| Stored attack flag | 0.8901 | 0.8902 |
+| Require the cone on each shot | 0.9107 | 0.9114 |
+| Also allow the last live position on a confirmed kill | 0.9024 | 0.9027 |
+| 3 degrees | 0.9178 | 0.9194 |
+| 8 degrees | 0.9013 | 0.9016 |
+| 250 ms | 0.9015 | 0.9022 |
+| 500 ms | 0.9015 | 0.9022 |
+| 500 and 1,000 units | 0.8797 | 0.8807 |
+| 700 and 1,400 units | 0.9055 | 0.9060 |
+
+- **No conclusion changes.** Each new group alone gives the same AUC as before. Every addition still
+  lowers AUC, and all three together still lower it on every test with the interval below zero.
+- **Smaller points.** Adding moving pitch on cross-match gives -0.0145 (-0.0273 to -0.0044), adding only
+  mode -0.0220 (-0.0460 to +0.0039). Transfer first ranks still fall from 12 to 9 out of 13 queries.
+- **Engagements.** The engagement counts of every variant are the same as before (checked on the private
+  `support.csv`).
+
+**Before the button-timing fix.** Every other number in this summary comes from the old tables.
+
 ## Reproduce
 
 Use the same tick tables and fingerprints as the 14-map tick experiment. Keep the matching raw demos in

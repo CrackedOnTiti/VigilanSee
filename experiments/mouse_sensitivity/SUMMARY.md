@@ -18,6 +18,52 @@ run of `run.py` wrote the same CSVs byte for byte.
 maps of patches 14141 and 14160 (the tick rules skip t+1 of a shot for that reason). They will be rerun
 after the button timing fix (#166).
 
+## V1 rerun: fixed button timing
+
+The rerun of [V1_RERUN.md](../V1_RERUN.md), on the tick tables re-extracted with command buttons and the
+command-based habits. It lifts the button-lag caveat above. Same observations, pairs, folds, seed and
+1,000 bootstrap draws, and the same mouse fields in `data/` (not extracted again).
+`uv run experiments/mouse_sensitivity/run.py --v1` and `breakdown.py --v1` write the same file names
+in `v1/`.
+
+| Test | Set | AUC before | AUC V1 | Change | vs best set before | vs best set V1 |
+|---|---|---|---|---|---|---|
+| all pairs (40 players) | sensitivity | 0.9605 (0.9258 to 0.9855) | 0.9602 (0.9254 to 0.9855) | -0.0003 |  |  |
+| all pairs (40 players) | habits,buy + jump + movement + inspect | 0.9864 (0.9741 to 0.9958) | 0.9862 (0.9738 to 0.9958) | -0.0002 |  |  |
+| all pairs (40 players) | habits,buy + jump + movement + inspect + sensitivity | 0.9905 (0.9794 to 0.9984) | 0.9906 (0.9799 to 0.9985) | +0.0001 | +0.0041 (-0.0066 to +0.0125) | +0.0044 (-0.0061 to +0.0126) |
+| cross-match (10 players) | sensitivity | 0.9268 (0.8348 to 0.9850) | 0.9262 (0.8344 to 0.9842) | -0.0006 |  |  |
+| cross-match (10 players) | habits,buy + jump + movement + inspect | 0.9601 (0.9138 to 0.9927) | 0.9594 (0.9125 to 0.9930) | -0.0007 |  |  |
+| cross-match (10 players) | habits,buy + jump + movement + inspect + sensitivity | 0.9772 (0.9475 to 0.9972) | 0.9767 (0.9465 to 0.9969) | -0.0005 | +0.0172 (+0.0018 to +0.0387) | +0.0173 (+0.0016 to +0.0389) |
+| transfer (4 players) | sensitivity | 0.9057 (0.7531 to 1.0000) | 0.9057 (0.7531 to 1.0000) | +0.0000 |  |  |
+| transfer (4 players) | habits,buy + jump + movement + inspect | 0.9871 (0.9680 to 1.0000) | 0.9873 (0.9683 to 1.0000) | +0.0002 |  |  |
+| transfer (4 players) | habits,buy + jump + movement + inspect + sensitivity | 0.9939 (0.9851 to 1.0000) | 0.9939 (0.9853 to 1.0000) | +0.0000 | +0.0068 (-0.0000 to +0.0238) | +0.0067 (-0.0001 to +0.0236) |
+
+| Test | Set | DETECT before | DETECT V1 | Change | vs best set before | vs best set V1 |
+|---|---|---|---|---|---|---|
+| all pairs (40 players) | habits,buy + jump + movement + inspect | 0.9417 (0.8413 to 0.9818) | 0.9422 (0.8360 to 0.9843) | +0.0005 |  |  |
+| all pairs (40 players) | habits,buy + jump + movement + inspect + sensitivity | 0.9851 (0.9164 to 0.9977) | 0.9851 (0.9160 to 0.9977) | +0.0000 | +0.0435 (+0.0061 to +0.0946) | +0.0429 (+0.0020 to +0.0979) |
+| cross-match (10 players) | habits,buy + jump + movement + inspect | 0.8244 (0.4852 to 0.9792) | 0.8244 (0.4726 to 0.9793) | +0.0000 |  |  |
+| cross-match (10 players) | habits,buy + jump + movement + inspect + sensitivity | 0.9068 (0.6718 to 0.9926) | 0.9050 (0.6521 to 0.9918) | -0.0018 | +0.0824 (+0.0069 to +0.2127) | +0.0806 (+0.0048 to +0.2120) |
+| transfer (4 players) | habits,buy + jump + movement + inspect | 0.9795 (0.8134 to 1.0000) | 0.9795 (0.8142 to 1.0000) | +0.0000 |  |  |
+| transfer (4 players) | habits,buy + jump + movement + inspect + sensitivity | 0.9897 (0.9139 to 1.0000) | 0.9897 (0.9161 to 1.0000) | +0.0000 | +0.0103 (-0.0018 to +0.1121) | +0.0103 (-0.0019 to +0.1122) |
+
+- **No conclusion changes.** Sensitivity still helps on cross-match: +0.0173 AUC over the best set, with
+  the interval above zero (+0.0016 to +0.0389). On all pairs (+0.0044) and transfer (4 players, +0.0067)
+  the interval still reaches zero. On transfer it now crosses zero by 0.0001 (-0.0001); before, it ended
+  at -0.0000. Alone it scores 0.9602 / 0.9262 / 0.9057.
+- **Estimates.** The tick rules read FIRE, so the samples move on the patch 14141 and 14160 maps: in
+  `v1/estimates.csv`, `samples_yaw` changes in 41 of 140 rows and `sensitivity` in 2 rows, by at
+  most 0.00002. `step_yaw` does not change. `v1/changes.csv`, `v1/coverage.csv`, `v1/stability.csv`
+  and `v1/stability_breakdown.csv` are identical to the old ones.
+- **Sample validation fix.** The sample validation change merged after the first run also moves some
+  sample counts. A rerun on the old tables with the current code (not committed) changed only
+  `estimates.csv`, in its sample counts; `results.csv`, `players.csv`, `stability.csv` and
+  `coverage.csv` came out byte for byte the same. So the changes in `v1/results.csv` come from the
+  fixed extraction.
+
+**Before the button-timing fix.** Every other number in this summary comes from the old tables, in the
+CSVs of this folder.
+
 ## Verdict
 
 **Sensitivity helps, mostly on cross-match.** Added to the best set, it raises cross-match AUC from 0.960

@@ -15,6 +15,36 @@ Same 14 maps (5 dev matches), 140 observations, pairs, seed-0 folds and 1,000 pl
 **Button lag.** These numbers use the current extraction and will be rerun after the button timing fix
 (#166).
 
+## V1 rerun: fixed button timing
+
+The rerun of [V1_RERUN.md](../V1_RERUN.md), on the tick tables re-extracted with command buttons, the
+command-based habits and the V1 mouse sensitivity (`experiments/mouse_sensitivity/v1/estimates.csv`).
+It lifts the button-lag caveat above. Same pairs, folds, seed and 1,000 bootstrap draws, and the same
+frame timestamps in `data/` (not extracted again). `uv run experiments/hardware_fingerprint/run.py --v1`
+writes the same file names in `v1/`.
+
+| Test | Set | AUC before | AUC V1 | Change | vs without hardware before | vs without hardware V1 |
+|---|---|---|---|---|---|---|
+| all pairs (38 players) | hardware | 0.7080 (0.6270 to 0.7901) | 0.7080 (0.6270 to 0.7901) | +0.0000 |  |  |
+| all pairs (40 players) | habits,buy + jump + movement + inspect + sensitivity | 0.9905 (0.9794 to 0.9984) | 0.9906 (0.9799 to 0.9985) | +0.0001 |  |  |
+| all pairs (40 players) | habits,buy + jump + movement + inspect + sensitivity + hardware | 0.9822 (0.9688 to 0.9948) | 0.9822 (0.9689 to 0.9947) | +0.0000 | -0.0083 (-0.0176 to +0.0004) | -0.0085 (-0.0180 to +0.0003) |
+| cross-match (10 players) | hardware | 0.4969 (0.3256 to 0.6685) | 0.4969 (0.3256 to 0.6685) | +0.0000 |  |  |
+| cross-match (10 players) | habits,buy + jump + movement + inspect + sensitivity | 0.9772 (0.9475 to 0.9972) | 0.9767 (0.9465 to 0.9969) | -0.0005 |  |  |
+| cross-match (10 players) | habits,buy + jump + movement + inspect + sensitivity + hardware | 0.9537 (0.9046 to 0.9929) | 0.9530 (0.9034 to 0.9929) | -0.0007 | -0.0235 (-0.0535 to -0.0015) | -0.0237 (-0.0536 to -0.0015) |
+| transfer (4 players) | hardware | 0.4812 (0.1993 to 0.7572) | 0.4812 (0.1993 to 0.7572) | +0.0000 |  |  |
+| transfer (4 players) | habits,buy + jump + movement + inspect + sensitivity | 0.9939 (0.9851 to 1.0000) | 0.9939 (0.9853 to 1.0000) | +0.0000 |  |  |
+| transfer (4 players) | habits,buy + jump + movement + inspect + sensitivity + hardware | 0.9822 (0.9385 to 1.0000) | 0.9824 (0.9393 to 1.0000) | +0.0002 | -0.0116 (-0.0523 to +0.0022) | -0.0115 (-0.0514 to +0.0023) |
+
+- **No conclusion changes.** The frame rate alone is identical (it reads no button), still at chance on
+  cross-match and transfer, and adding it still lowers AUC in every set.
+- **Files.** `v1/coverage.csv`, `v1/setups.csv` and `v1/stability.csv` are identical to the old ones,
+  so the decision rule gives the same answer. `v1/estimates.csv` differs only in `counts_per_dx`,
+  which comes from the mouse estimates. In `v1/lan.csv` only the Spearman correlation between frame rate
+  and `counts_per_dx` moves (-0.2662 before, -0.2665 in V1).
+
+**Before the button-timing fix.** Every other number in this summary comes from the old tables, in the
+CSVs of this folder.
+
 ## Verdict
 
 **On these demos the frame rate tracks the team's setup more than the player, so its identity value cannot

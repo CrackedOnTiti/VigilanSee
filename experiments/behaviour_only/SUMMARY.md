@@ -12,6 +12,35 @@ Same 14 maps (5 dev matches), pairs, folds (5), seed (0) and bootstrap (1000 dra
 baseline and best-set rows are identical to `experiments/tick_features/results.csv`. This folder holds
 aggregates only: `results.csv`, `transfer_ranks.csv` and `inspect_lag.csv`.
 
+## V1 rerun: fixed button timing
+
+The rerun of [V1_RERUN.md](../V1_RERUN.md), on the tick tables re-extracted with command buttons and the
+command-based habits. Same pairs, folds, seed and bootstrap. `uv run experiments/behaviour_only/run.py --v1`
+writes `v1/results.csv`, `v1/transfer_ranks.csv` and `v1/paired_inspect.csv`. `inspect_lag.py` reads
+the demos, not the tick tables: rerun as a check, it wrote the same `inspect_lag.csv` byte for byte.
+
+| Test | Set | AUC before | AUC V1 | Change | vs habits,buy before | vs habits,buy V1 |
+|---|---|---|---|---|---|---|
+| all pairs (40 players) | habits + movement + inspect | 0.9466 (0.9178 to 0.9736) | 0.9462 (0.9177 to 0.9736) | -0.0004 | +0.0174 (-0.0121 to +0.0470) | +0.0195 (-0.0097 to +0.0490) |
+| cross-match (10 players) | habits + movement + inspect | 0.8765 (0.7882 to 0.9595) | 0.8730 (0.7843 to 0.9538) | -0.0035 | -0.0174 (-0.0998 to +0.0534) | -0.0179 (-0.0985 to +0.0535) |
+| transfer (4 players) | habits + movement + inspect | 0.9267 (0.8620 to 0.9982) | 0.9282 (0.8642 to 0.9986) | +0.0015 | -0.0063 (-0.0453 to +0.0720) | -0.0043 (-0.0428 to +0.0710) |
+
+| Test | Set | AUC before | AUC V1 | Change | vs best set before | vs best set V1 |
+|---|---|---|---|---|---|---|
+| all pairs (40 players) | habits + movement + inspect | 0.9466 (0.9178 to 0.9736) | 0.9462 (0.9177 to 0.9736) | -0.0004 | -0.0398 (-0.0603 to -0.0205) | -0.0400 (-0.0598 to -0.0208) |
+| cross-match (10 players) | habits + movement + inspect | 0.8765 (0.7882 to 0.9595) | 0.8730 (0.7843 to 0.9538) | -0.0035 | -0.0836 (-0.1376 to -0.0280) | -0.0864 (-0.1408 to -0.0328) |
+| transfer (4 players) | habits + movement + inspect | 0.9267 (0.8620 to 0.9982) | 0.9282 (0.8642 to 0.9986) | +0.0015 | -0.0604 (-0.1283 to -0.0010) | -0.0591 (-0.1268 to -0.0011) |
+
+- **No conclusion changes.** Behaviour only stays level with habits,buy (every interval includes zero)
+  and below the best set (every interval below zero). habits without buy stays below habits,buy on all
+  pairs and cross-match, with intervals below zero. With pitch and routes, AUC is still lower on all pairs
+  and higher on cross-match and transfer.
+- **Size of the change.** No AUC row of `v1/results.csv` moves by more than 0.009 (the largest is habits
+  alone on cross-match, -0.0088). No paired interval of `v1/paired_inspect.csv` changes side.
+
+**Before the button-timing fix.** Every other number in this summary comes from the old tables, in the
+CSVs of this folder.
+
 ## Why
 
 jump (scroll wheel or spacebar) and buy partly come from key bindings and game config. Someone playing on

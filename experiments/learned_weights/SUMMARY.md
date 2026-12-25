@@ -17,6 +17,56 @@ holds aggregates only: `results.csv`, `transfer_ranks.csv`, `weights.csv`, `thre
 **Button lag.** These numbers use the current extraction, where FIRE and inspect start one tick late on
 the four maps of patches 14141 and 14160. They will be rerun once Keyne's fix for that lag lands.
 
+## V1 rerun: fixed button timing
+
+The rerun of [V1_RERUN.md](../V1_RERUN.md), on the tick tables re-extracted with command buttons and the
+command-based habits. It lifts the button-lag caveat below. Same pairs, folds, seed and 1,000 bootstrap
+draws. `run.py --v1` and `run.py --v1 --prior-correction` write the same file names in `v1/`;
+`python3 experiments/learned_weights/tables.py --v1` prints the tables of this summary from them. The
+tables here use the corrected run (`v1/results_prior.csv`, `v1/thresholds_prior.csv`).
+
+| Test | Set | AUC before | AUC V1 | Change | vs equal weights before | vs equal weights V1 |
+|---|---|---|---|---|---|---|
+| all pairs (40 players) | logistic, best-set groups | 0.9803 (0.9644 to 0.9928) | 0.9801 (0.9639 to 0.9930) | -0.0002 | -0.0061 (-0.0106 to -0.0020) | -0.0061 (-0.0106 to -0.0021) |
+| all pairs (40 players) | logistic, best set + pitch | 0.9804 (0.9651 to 0.9929) | 0.9803 (0.9647 to 0.9930) | -0.0001 | -0.0060 (-0.0101 to -0.0021) | -0.0059 (-0.0100 to -0.0022) |
+| cross-match (10 players) | logistic, best-set groups | 0.9372 (0.8656 to 0.9868) | 0.9370 (0.8657 to 0.9861) | -0.0002 | -0.0229 (-0.0504 to -0.0026) | -0.0224 (-0.0495 to -0.0030) |
+| cross-match (10 players) | logistic, best set + pitch | 0.9391 (0.8666 to 0.9887) | 0.9385 (0.8662 to 0.9882) | -0.0006 | -0.0209 (-0.0493 to -0.0000) | -0.0210 (-0.0497 to -0.0011) |
+| transfer (4 players) | logistic, best-set groups | 0.9831 (0.9605 to 1.0000) | 0.9834 (0.9610 to 1.0000) | +0.0003 | -0.0040 (-0.0114 to +0.0000) | -0.0039 (-0.0121 to +0.0000) |
+| transfer (4 players) | logistic, best set + pitch | 0.9834 (0.9602 to 1.0000) | 0.9840 (0.9617 to 1.0000) | +0.0006 | -0.0037 (-0.0104 to +0.0000) | -0.0033 (-0.0102 to +0.0002) |
+
+| Test | Model | False alarms before | False alarms V1 | Detection before | Detection V1 | Brier before | Brier V1 |
+|---|---|---|---|---|---|---|---|
+| all pairs | habits,buy + jump + movement + inspect (equal weights) | 6.4% | 6.4% | 91.9% | 91.9% |  |  |
+| all pairs | logistic, best-set groups | 6.4% | 6.4% | 92.3% | 92.8% | 0.0277 | 0.0275 |
+| all pairs | logistic, best set + pitch | 6.4% | 6.4% | 92.7% | 92.9% | 0.0278 | 0.0276 |
+| cross-match | habits,buy + jump + movement + inspect (equal weights) | 6.5% | 6.5% | 81.2% | 79.4% |  |  |
+| cross-match | logistic, best-set groups | 14.5% | 12.9% | 88.0% | 86.7% | 0.0424 | 0.0423 |
+| cross-match | logistic, best set + pitch | 14.5% | 14.5% | 88.0% | 86.6% | 0.0401 | 0.0402 |
+| transfer | habits,buy + jump + movement + inspect (equal weights) | 3.9% | 3.9% | 88.2% | 87.7% |  |  |
+| transfer | logistic, best-set groups | 3.9% | 3.9% | 90.0% | 90.6% | 0.0164 | 0.0163 |
+| transfer | logistic, best set + pitch | 3.9% | 3.9% | 90.8% | 91.3% | 0.0159 | 0.0158 |
+
+- **The conclusion stands.** Learned weights still do not beat equal weights. The logistic model on the
+  best-set groups is lower on all pairs (-0.0061) and cross-match (-0.0224), with intervals below zero,
+  and lower on transfer (-0.0039), with an interval that reaches zero.
+- **Pitch on cross-match.** With the fixed buttons, the model with pitch is below equal weights with an
+  interval below zero (-0.0210, -0.0497 to -0.0011). Before the fix the interval reached zero. On
+  transfer its interval now crosses zero (upper limit +0.0002); before it ended at zero.
+- **detect@5% on all pairs.** Both logistic models are now below equal weights with intervals below zero
+  (-0.0231, -0.0741 to -0.0016; with pitch -0.0226, -0.0654 to -0.0011). Before the fix both reached zero.
+- **Fold-fitted threshold.** The cross-match logistic models still miss the 5% target (12.9% and 14.5%
+  real false alarms).
+- **Calibration.** The Brier score of the corrected run is still lower than the uncorrected one on all
+  three tests (`v1/thresholds.csv` against `v1/thresholds_prior.csv`). Between 0.1 and 0.9 the
+  corrected probabilities are above the observed rate in 7 of 8 bins on all pairs (best-set groups,
+  `v1/reliability_prior.csv`), not 8 of 8 as before, and 7 of 8 on transfer as before. They are still
+  not a usable confidence score.
+- **Weights.** No weight changes sign. Movement is still the only positive group weight, in one
+  cross-match model (+0.11, `v1/weights.csv`).
+
+**Before the button-timing fix.** Every other number in this summary comes from the old tables, in the
+CSVs of this folder.
+
 ## Correction of 2026-12-23: one prior per model
 
 Thanks to Keyne, who found this bias and showed it with a no-signal check.
