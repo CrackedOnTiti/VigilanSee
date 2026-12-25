@@ -17,6 +17,7 @@ Organised with the [Diátaxis](https://diataxis.fr) framework. Each page has one
 ## Reference
 - [CI workflows](reference/ci-workflows.md)
 - [Repository rules](reference/repo-rules.md)
+- [Data model](reference/data-model.md)
 - [Workspace crates](reference/crates.md)
 - [HTTP API](reference/api.md)
 - [Environment variables](reference/environment-variables.md)
@@ -31,7 +32,8 @@ Organised with the [Diátaxis](https://diataxis.fr) framework. Each page has one
 
 ## Explanation
 - [Contributing workflow](explanation/contributing-workflow.md)
-- [Architecture overview](explanation/architecture.md)
+- [Target architecture](explanation/architecture-target.md)
+- [Current architecture](explanation/architecture-current.md)
 - [Architecture decision records](explanation/decisions/README.md)
 - [Research log](explanation/research-log/README.md): one dated entry per research finding
 
