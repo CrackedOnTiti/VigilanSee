@@ -15,6 +15,9 @@ experiment only:
 Usage (repo root): uv run experiments/tick_features/fingerprints.py [data/demos] [--out DIR] [--workers 3]
 Writes <out>/<match>__<demo>.csv (default data/tick_features/fingerprints), same columns as
 data/fingerprints/.
+For the paired habits comparison, add --command-buttons --out NEW_DIR. This reads seven keys
+from the command mask where present and keeps the named flags on missing ticks. Engine states
+such as is_walking are unchanged. The default still reproduces the original fingerprints.
 """
 import argparse
 import sys
@@ -46,21 +49,33 @@ def roster(demo: Demo) -> pd.DataFrame:
     return pd.DataFrame({"name": last["name"], "team": last["team_clan_name"]}).rename_axis("player")
 
 
-def fingerprint(dem: Path) -> pd.DataFrame:
-    demo = Demo(dem)
+def fingerprint(dem: Path, *, command_buttons: bool = False) -> pd.DataFrame:
+    demo = Demo(dem, command_buttons=command_buttons)
     people = roster(demo)
     parts = [people] + [extract(demo).add_prefix(f"{name}.") for name, extract in VECTORS.items()]
     table = pd.concat(parts, axis=1).reindex(people.index)
     return table.assign(match=demo.match, map_game=demo.map_game, demo=dem.name, played_on=demo.played_on)
 
 
-def extract_one(dem: Path, out: Path = OUT) -> str:
+def extract_one(dem: Path, out: Path = OUT, command_buttons: bool = False) -> str:
     start = time.time()
-    table = fingerprint(dem)
+    table = fingerprint(dem, command_buttons=command_buttons)
     out.mkdir(parents=True, exist_ok=True)
     table.to_csv(out / f"{dem.parent.name}__{dem.stem}.csv", index_label="player")
     teams = table["team"].value_counts().to_dict()
     return f"{dem.name}: {len(table)} players {teams}, {time.time() - start:.0f}s"
+
+
+def check_output(out: Path, command_buttons: bool) -> None:
+    """Keep both directions of the paired comparison separate."""
+    marker = out / ".command-buttons"
+    if command_buttons:
+        if out.resolve() == OUT.resolve() or any(out.glob("*.csv")):
+            raise ValueError("--command-buttons needs a separate --out folder without fingerprint CSVs")
+        out.mkdir(parents=True, exist_ok=True)
+        marker.touch()
+    elif marker.exists():
+        raise ValueError("This folder holds command-based fingerprints. Choose another --out.")
 
 
 if __name__ == "__main__":
@@ -68,8 +83,13 @@ if __name__ == "__main__":
     cli.add_argument("demos", type=Path, nargs="?", default=Path("data/demos"))
     cli.add_argument("--out", type=Path, default=OUT, help="folder for the fingerprint CSVs")
     cli.add_argument("--workers", type=int, default=3)
+    cli.add_argument("--command-buttons", action="store_true", help="use command bits for habits")
     args = cli.parse_args()
+    try:
+        check_output(args.out, args.command_buttons)
+    except ValueError as exc:
+        cli.error(str(exc))
     dems = sorted(args.demos.rglob("*.dem"))
     with ProcessPoolExecutor(args.workers) as pool:
-        for line in pool.map(extract_one, dems, [args.out] * len(dems)):
+        for line in pool.map(extract_one, dems, [args.out] * len(dems), [args.command_buttons] * len(dems)):
             print(line, flush=True)
