@@ -1,7 +1,7 @@
 ---
 title: Repository rules
 status: current
-last_reviewed: 2026-12-10
+last_reviewed: 2026-12-21
 ---
 
 # Repository rules
@@ -16,7 +16,7 @@ Configured in GitHub under Settings → Rules → Rulesets. This page records th
 | `dev`  | integration branch                     | PRs from feature branches                |
 | other  | short-lived feature, fix and CI branches | their author                           |
 
-## Current state (checked 2026-12-10)
+## Current state (checked 2026-12-21)
 
 Both rulesets, `protect-dev` and `protect-main`, are **Active**, with no bypass for anyone.
 
@@ -28,7 +28,7 @@ Both rulesets, `protect-dev` and `protect-main`, are **Active**, with no bypass 
 | Restrict deletions                     | on                                        |
 | Block force pushes                     | on                                        |
 | Require a pull request before merging  | on, **1** approval                        |
-| Require status checks to pass          | `check`, `build (vigilansee)`, `build (portal)` |
+| Require status checks to pass          | `check`, `build (vigilansee)`, `build (portal)`, `attribution`, `portal` |
 | Require branches to be up to date      | off (avoids constant rebases)             |
 | Dismiss stale approvals                | on                                        |
 | Allowed merge methods                  | merge, squash, rebase                     |
@@ -42,9 +42,11 @@ Same as `protect-dev`, targeting `main`, except that the only allowed merge meth
 
 | Check                 | Produced by                  |
 |-----------------------|------------------------------|
-| `check`               | `ci.yml`                     |
-| `build (vigilansee)`  | `docker.yml`, matrix entry   |
-| `build (portal)`      | `docker.yml`, matrix entry   |
+| `check`               | [`ci.yml`](../../.github/workflows/ci.yml) |
+| `build (vigilansee)`  | [`docker.yml`](../../.github/workflows/docker.yml), matrix entry |
+| `build (portal)`      | [`docker.yml`](../../.github/workflows/docker.yml), matrix entry |
+| `attribution`         | [`attribution.yml`](../../.github/workflows/attribution.yml) |
+| `portal`              | [`ci.yml`](../../.github/workflows/ci.yml) |
 
 Gotchas:
 - A required check that never reports blocks every PR forever. If a job is renamed or a matrix entry removed, update the ruleset in the same change.
