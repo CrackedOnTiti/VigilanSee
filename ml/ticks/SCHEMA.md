@@ -27,7 +27,8 @@ other columns.
 Two game-version facts shape the sources below. demoparser2 does not raise on an unknown prop: it
 returns no column (`extract_ticks.py` checks every requested column). And the `buttons` bitmask is
 gone from demos of patch 14172 and later; the user-command button state `usercmd_buttonstate_1`
-exists on every patch checked and replaces it (on the older demos the two agree).
+exists on every patch checked. On older builds the named flags can lag behind the command.
+The offset varies by action, so we do not shift ticks or events.
 
 ## `ticks`: one row per player per tick
 
@@ -51,13 +52,10 @@ last round have no rows for the rest of the post-match tail.
 | `vz` | float32 | units / s | `velocity_Z`; still ~0 on the first airborne tick, the jump impulse (~285) shows 1-2 ticks later | verified |
 | `pitch` | float32 | degrees, positive = looking down | `pitch` | verified |
 | `yaw` | float32 | degrees, -180..180 (code wraps anyway) | `yaw` | verified |
-| `btn_forward`, `btn_back`, `btn_left`, `btn_right` | bool | held | `FORWARD`, `BACK`, `LEFT`, `RIGHT` | verified |
-| `btn_reload`, `btn_use`, `btn_inspect` | bool | held | `RELOAD`, `USE`, `INSPECT` | verified |
-| `btn_attack` | bool | held | `FIRE` (= bit `1<<0` of the held state) | verified |
-| `btn_attack2` | bool | held | `RIGHTCLICK` (= bit `1<<11`) | verified |
-| `btn_walk` | bool | held walk key | bit `1<<16` (IN_SPEED) of `buttons`, else of `usercmd_buttonstate_1`; there is no `WALK` prop | verified |
-| `btn_jump` | bool | held jump key (spacebar, or any key bound to +jump) | bit `1<<1` (IN_JUMP) of `buttons`, else of `usercmd_buttonstate_1` | verified |
-| `btn_duck` | bool | held | bit `1<<2` (IN_DUCK), same sources | verified |
+| `btn_forward`, `btn_back`, `btn_left`, `btn_right` | bool | held | command bits 3, 4, 9, 10 | derived |
+| `btn_reload`, `btn_use`, `btn_inspect` | bool | held | command bits 13, 5, 35 | derived |
+| `btn_attack`, `btn_attack2` | bool | held | command bits 0, 11 | derived |
+| `btn_walk`, `btn_jump`, `btn_duck` | bool | held keys | command bits 16, 1, 2 | derived |
 | `btn_scroll_jump` | bool | a scroll-wheel jump input on this tick | bit `1<<1` of `usercmd_buttonstate_3` (the scroll state) | verified |
 | `weapon` | dict string, nullable | e.g. `AK-47`, `Glock-18` | `active_weapon_name` | verified |
 | `ammo` | int16, nullable | bullets in clip | `active_weapon_ammo` | verified |
@@ -65,14 +63,21 @@ last round have no rows for the rest of the post-match tail.
 | `airborne` | bool | | `is_airborne` | verified |
 | `ducking` | bool | crouched state (not the key) | `ducked` (demoparser2's own `ducking` is the ~12-tick duck transition, not the state) | verified |
 | `walking` | bool | shift-walk state (not the key) | `is_walking` | verified |
+| `legacy_btn_*` | bool | previous value for each held key | see below | derived |
+| `has_command` | bool | held command present on this tick | non-null `usercmd_buttonstate_1` | derived |
 
 Boolean props that come back as `None` (player disconnected / not spawned) become `false`, as in
 `ml/common.py`. A button with no source in a demo is stored as all `false` and listed in
 `demo.missing_buttons`, so feature code can refuse to use it.
 
-Bit layout of the held state, checked bit by bit against the named props: 0 attack, 1 jump, 2 duck,
-3 forward, 4 back, 5 use, 9 / 10 move left / right, 11 attack2, 13 reload, 16 walk, 33 scoreboard,
-35 inspect (the Source 2 `InputBitMask_t` values).
+Held keys use the bits of `usercmd_buttonstate_1`. A zero means all keys are released.
+When the command is missing on a tick, each key keeps its `legacy_btn_*` value.
+Read `has_command` from the same extraction. Asking demoparser2 for the command alone can
+return more missing values than asking for the full set of tick properties. For comparison,
+these columns follow the old priority across the whole demo. Directions, reload, use and inspect
+use their named props. Attack and secondary attack use `FIRE` and `RIGHTCLICK`, then fall back to
+`buttons` and finally the command if a column is absent. Walk, jump and duck use `buttons` when
+available and the command otherwise. There is no separate legacy column for scroll.
 
 Jumps come from two sources and only both together cover every jump: a scroll-wheel jump is a
 sub-tick input that never shows in the held state, only in `usercmd_buttonstate_3`. On the checked

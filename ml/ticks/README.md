@@ -1,5 +1,14 @@
 # ml/ticks: tick-level tables and behavioural features (issue #36)
 
+Held buttons now prefer the player command on each tick. The previous signals remain in
+`legacy_btn_*` for comparison. See [the schema](SCHEMA.md) for the fallback on missing commands.
+Existing Parquet files are skipped by default. Use a separate output folder for comparisons
+so the old tables remain available. Rebuild all three tables together because the inspect and
+jump events use the held flags. Files from the previous extractor remain readable with
+`schema.read()`. The new fields come after the original columns. Old files lack these fields
+and cannot pass the new write validation. Do not mix files from both versions in one experiment.
+The storage figures in [SCHEMA.md](SCHEMA.md) predate the extra columns.
+
 Groundwork for #37 (aim), #38 (motor habits) and #39 (movement matrix). Verified on 14 real HLTV maps
 (5 matches, game patches 14141 to 14178, demoparser2 0.42.2): the checklist below records what the
 demos actually contain.

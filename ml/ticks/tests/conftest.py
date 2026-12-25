@@ -34,7 +34,10 @@ def fake_raw_ticks() -> pd.DataFrame:
                 "RELOAD": sid == P1 and tick in (12, 13), "INSPECT": sid == P1 and tick in (15, 31),
                 "USE": False, "FIRE": False, "RIGHTCLICK": False,
                 "buttons": (1 << 1) if (sid == P1 and tick in (16, 18, 20)) else 0,
-                "usercmd_buttonstate_1": (1 << 1) if (sid == P1 and tick in (16, 18, 20)) else 0,
+                "usercmd_buttonstate_1": ((1 << 3)
+                    | ((1 << 1) if sid == P1 and tick in (16, 18, 20) else 0)
+                    | ((1 << 13) if sid == P1 and tick in (12, 13) else 0)
+                    | ((1 << 35) if sid == P1 and tick in (15, 31) else 0)),
                 "usercmd_buttonstate_3": (1 << 1) if (sid == P2 and tick in (11, 12, 13)) else 0,
                 "is_walking": False, "ducked": False,
                 "is_airborne": None if tick == 3 else (sid == P2 and tick in (36, 37, 38)),

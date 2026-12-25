@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from command_buttons import BITS, HELD, prefer_command
 from schema import BUTTONS, DEMO, EVENTS, TICKS
 
 TICKRATE = 64  # same constant as ml/common.py. Header has no tick rate field; checked on real demos:
@@ -24,35 +25,14 @@ VERIFIED_PROPS = [
     "is_walking", "is_airborne", "ducked", "is_alive", "is_freeze_period", "is_warmup_period",
     "active_weapon_name", "active_weapon_ammo", "total_rounds_played", "team_num", "team_clan_name",
 ]
-# Bitmasks that depend on the game version: `buttons` (held keys) is gone from demos of patch 14172 and
-# later; there demoparser2 derives the named props (FORWARD...) from `usercmd_buttonstate_1` instead,
-# which matches them exactly. A button with none of its sources is stored as all False and listed in
-# demo.missing_buttons.
-OPTIONAL_PROPS = ["buttons", "usercmd_buttonstate_1", "usercmd_buttonstate_3"]
-
-# CS2 input bitmask (InputBitMask_t). Checked bit by bit against the named props on a real demo:
-# 0 attack (= FIRE), 1 jump, 2 duck, 3 forward, 4 back, 5 use, 9 / 10 move left / right,
-# 11 attack2 (= RIGHTCLICK), 13 reload, 16 speed (walk key), 33 scoreboard, 35 inspect.
-IN_ATTACK, IN_JUMP, IN_DUCK, IN_ATTACK2, IN_SPEED = 1 << 0, 1 << 1, 1 << 2, 1 << 11, 1 << 16
-
-# Schema button -> ordered sources: a named boolean prop, or (bitmask column, bit).
-# The first source present in the parsed frame wins; none present = column all False + reported.
-# `buttons` (old patches) and `usercmd_buttonstate_1` (all patches) are the held state per tick; on a
-# demo that has both they agree (same jump presses per player). `usercmd_buttonstate_3` is the scroll
-# state of the player's user command (CInButtonState: 1 = held, 2 = changed, 3 = scroll): scroll-wheel
-# jumps appear ONLY there, never in the held state (a scroll notch is a sub-tick press).
-BUTTON_SOURCES: dict[str, list[str | tuple[str, int]]] = {
+# Keep the previous extractor's source order for comparison and for ticks without a command.
+OPTIONAL_PROPS = ["buttons", HELD, "usercmd_buttonstate_3"]
+BUTTON_SOURCES = {
     "forward": ["FORWARD"], "back": ["BACK"], "left": ["LEFT"], "right": ["RIGHT"],
     "reload": ["RELOAD"], "use": ["USE"], "inspect": ["INSPECT"],
-    "attack": ["FIRE", ("buttons", IN_ATTACK), ("usercmd_buttonstate_1", IN_ATTACK)],
-    "attack2": ["RIGHTCLICK", ("buttons", IN_ATTACK2), ("usercmd_buttonstate_1", IN_ATTACK2)],
-    # no `WALK` prop exists; the *state* is `walking` (is_walking)
-    "walk": [("buttons", IN_SPEED), ("usercmd_buttonstate_1", IN_SPEED)],
-    # jump KEY held (spacebar); scroll jumps are in scroll_jump
-    "jump": [("buttons", IN_JUMP), ("usercmd_buttonstate_1", IN_JUMP)],
-    # the *state* is `ducking` (from the `ducked` prop)
-    "duck": [("buttons", IN_DUCK), ("usercmd_buttonstate_1", IN_DUCK)],
-    "scroll_jump": [("usercmd_buttonstate_3", IN_JUMP)],
+    "attack": ["FIRE", "buttons", HELD], "attack2": ["RIGHTCLICK", "buttons", HELD],
+    "walk": ["buttons", HELD], "jump": ["buttons", HELD], "duck": ["buttons", HELD],
+    "scroll_jump": ["usercmd_buttonstate_3"],
 }
 
 # A jump take-off: airborne turns on and the vertical speed exceeds this within TAKEOFF_LAG ticks
@@ -122,22 +102,24 @@ def _flag(raw: pd.DataFrame, column: str) -> np.ndarray:
     return raw[column].fillna(False).astype(bool).to_numpy()
 
 
-def buttons(raw: pd.DataFrame) -> tuple[dict[str, np.ndarray], list[str]]:
-    """One held-flag array per schema button, plus the buttons for which no source was found."""
-    out, missing = {}, []
-    for name in BUTTONS:
-        for source in BUTTON_SOURCES[name]:
-            if isinstance(source, str) and source in raw:
-                out[name] = _flag(raw, source)
-                break
-            if isinstance(source, tuple) and source[0] in raw:
-                mask = raw[source[0]].fillna(0).astype("uint64").to_numpy()
-                out[name] = (mask & np.uint64(source[1])) != 0
-                break
+def buttons(raw: pd.DataFrame) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray], list[str]]:
+    """Return primary flags, previous held signals and buttons with no source."""
+    previous, missing = {}, []
+    for name, sources in BUTTON_SOURCES.items():
+        source = next((column for column in sources if column in raw), None)
+        if source is None:
+            previous[name] = np.zeros(len(raw), dtype=bool)
+            if name == "scroll_jump" or HELD not in raw:
+                missing.append(name)
+        elif source in OPTIONAL_PROPS:
+            mask = raw[source].to_numpy(dtype=np.uint64, na_value=0)
+            bit = BITS["jump" if name == "scroll_jump" else name]
+            previous[name] = (mask & (1 << bit)) != 0
         else:
-            out[name] = np.zeros(len(raw), dtype=bool)
-            missing.append(name)
-    return out, missing
+            previous[name] = _flag(raw, source)
+    scroll = previous.pop("scroll_jump")
+    held = {**prefer_command(raw, previous), "scroll_jump": scroll}
+    return held, previous, missing
 
 
 def _freeze_by_tick(rows: pd.DataFrame) -> pd.Series:
@@ -173,7 +155,7 @@ def ticks_table(raw: pd.DataFrame, demo_id: str, round_end_ticks: np.ndarray | N
     `round_end_ticks`: ticks of the round_end events (enables the 'post' phase)."""
     raw = playing_rows(raw).sort_values(["steamid", "tick"], kind="stable")
     round_end_ticks = np.array([] if round_end_ticks is None else round_end_ticks, dtype=np.int64)
-    held, missing = buttons(raw)
+    held, previous, missing = buttons(raw)
     # Round index, same for every player on a tick: rounds completed so far (0 on the first round).
     # total_rounds_played increments ON the round_end tick (checked), so 'post' ticks would carry the
     # next round's number: they are moved back to the round that just ended.
@@ -198,6 +180,8 @@ def ticks_table(raw: pd.DataFrame, demo_id: str, round_end_ticks: np.ndarray | N
         "ammo": pd.array(raw["active_weapon_ammo"].to_numpy(), dtype="Int16"),
         "alive": _flag(raw, "is_alive"), "airborne": _flag(raw, "is_airborne"),
         "ducking": _flag(raw, "ducked"), "walking": _flag(raw, "is_walking"),
+        **{f"legacy_btn_{name}": previous[name] for name in BUTTONS if name != "scroll_jump"},
+        "has_command": raw[HELD].notna().to_numpy() if HELD in raw else False,
     })
     return out.sort_values(["tick", "steamid"], kind="stable").reset_index(drop=True)[TICKS.names], missing
 

@@ -31,6 +31,8 @@ TICKS = pa.schema([
     pa.field("airborne", pa.bool_(), nullable=False),
     pa.field("ducking", pa.bool_(), nullable=False),
     pa.field("walking", pa.bool_(), nullable=False),
+    *[pa.field(f"legacy_btn_{b}", pa.bool_(), nullable=False) for b in BUTTONS if b != "scroll_jump"],
+    pa.field("has_command", pa.bool_(), nullable=False),
 ])
 
 EVENT_TYPES = (
