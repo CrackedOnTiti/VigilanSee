@@ -210,4 +210,6 @@ def main(resamples: int, out: Path = HERE) -> None:
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description="Per-map reference for movement and pitch on the 14 dev maps.")
     cli.add_argument("--resamples", type=int, default=tf.RESAMPLES)
-    main(cli.parse_args().resamples)
+    cli.add_argument("--v1", action="store_true", help="V1 rerun, see experiments/V1_RERUN.md")
+    args = cli.parse_args()
+    main(args.resamples, tf.use_v1(HERE) if args.v1 else HERE)

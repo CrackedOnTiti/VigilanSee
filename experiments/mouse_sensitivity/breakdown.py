@@ -61,4 +61,7 @@ def main(out: Path = HERE) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    cli = argparse.ArgumentParser(description="Stability by match without flagged maps.")
+    cli.add_argument("--v1", action="store_true", help="V1 rerun, see experiments/V1_RERUN.md")
+    main(HERE / "v1" if cli.parse_args().v1 else HERE)

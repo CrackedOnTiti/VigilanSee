@@ -189,7 +189,7 @@ def identity(run: dict, fps: np.ndarray, step: np.ndarray) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def main(out: Path = HERE) -> None:
+def main(out: Path = HERE, sensitivity: Path = SENSITIVITY) -> None:
     run = rb.setup()
     obs = run["obs"]
     rows, coverage, names = [], [], {}
@@ -205,7 +205,7 @@ def main(out: Path = HERE) -> None:
     e = pd.DataFrame(rows).set_index("obs").loc[obs.index]
     e.insert(1, "match", e["demo_id"].str.split("__").str[0])
     public = rb.public_names(names)  # the committed files carry the public name, never the SteamID
-    sens = pd.read_csv(SENSITIVITY)[["demo_id", "player", "name", "step_yaw", "counts_per_dx"]]
+    sens = pd.read_csv(sensitivity)[["demo_id", "player", "name", "step_yaw", "counts_per_dx"]]
     sens = sens.rename(columns={"player": "public"})  # mouse_sensitivity writes the public name
     e = (e.reset_index().assign(public=e["player"].map(public).to_numpy())
          .merge(sens, on=["demo_id", "public"], how="left").drop(columns="public")
@@ -234,4 +234,10 @@ def main(out: Path = HERE) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    cli = argparse.ArgumentParser(description="Client frame rate as a hardware fingerprint, 14 dev maps.")
+    cli.add_argument("--v1", action="store_true", help="V1 rerun, see experiments/V1_RERUN.md")
+    if cli.parse_args().v1:  # also reads the V1 mouse sensitivity estimates
+        main(tf.use_v1(HERE), SENSITIVITY.parent / "v1" / SENSITIVITY.name)
+    else:
+        main()

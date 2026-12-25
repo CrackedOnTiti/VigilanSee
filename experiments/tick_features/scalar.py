@@ -80,8 +80,9 @@ def player_scalars(rows: pd.DataFrame, freeze_end: pd.Series) -> dict[str, float
             "inspect_delay_s": float(np.median(delays)) if len(delays) else np.nan}
 
 
-def scalar_features(obs: pd.DataFrame, ticks: Path = tf.TICKS) -> pd.DataFrame:
+def scalar_features(obs: pd.DataFrame, ticks: Path | None = None) -> pd.DataFrame:
     """The three scalars of every observation (row order of obs)."""
+    ticks = tf.TICKS if ticks is None else ticks
     out = pd.DataFrame(np.nan, index=obs.index, columns=["scroll_share", *INSPECT_VALUES])
     for demo, rows in obs.groupby("demo", sort=False):
         folder = ticks.joinpath(*demo.split("__", 1))
@@ -181,4 +182,7 @@ def main(out: Path = HERE) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    cli = argparse.ArgumentParser(description="Scalar jump and inspect features, 14 dev maps.")
+    cli.add_argument("--v1", action="store_true", help="V1 rerun, see experiments/V1_RERUN.md")
+    main(tf.use_v1(HERE) if cli.parse_args().v1 else HERE)

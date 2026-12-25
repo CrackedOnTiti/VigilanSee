@@ -64,6 +64,9 @@ import schema  # noqa: E402
 
 TICKS, FINGERPRINTS = Path("data/ticks"), Path("data/tick_features/fingerprints")
 CACHE, OUT = Path("data/tick_features"), Path("experiments/tick_features")
+# V1 rerun inputs (experiments/V1_RERUN.md): re-extracted tick tables, command-based habits
+V1_TICKS, V1_FINGERPRINTS = Path("data/v1/ticks"), Path("data/v1/fingerprints")
+V1_CACHE = Path("data/v1/tick_features")
 SEED, FOLDS, RESAMPLES = 0, 5, 1000
 NEGATIVES_PER_POSITIVE, SAME_DEMO_SHARE = 9, 0.25
 GAP_CAP = 9.0  # ml/evaluate.py: one feature counts at most 3 pooled standard deviations
@@ -169,9 +172,21 @@ def _map_rows(csv, demo, vectors):
     return obs, table[features].astype(float)
 
 
-def load_observations(ticks: Path = TICKS, fingerprints: Path = FINGERPRINTS,
-                      cache_dir: Path = CACHE) -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
-    """Keep matching observations in CSV order. Cache each map by content."""
+def use_v1(folder: Path) -> Path:
+    """Make the V1 rerun inputs the defaults of this module (experiments/V1_RERUN.md) and return the
+    folder's v1/ output folder. Scripts call it only with --v1; without it nothing changes."""
+    global TICKS, FINGERPRINTS, CACHE
+    TICKS, FINGERPRINTS, CACHE = V1_TICKS, V1_FINGERPRINTS, V1_CACHE
+    return folder / "v1"
+
+
+def load_observations(ticks: Path | None = None, fingerprints: Path | None = None,
+                      cache_dir: Path | None = None) -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
+    """Keep matching observations in CSV order. Cache each map by content. A path left out is the
+    module default (TICKS, FINGERPRINTS, CACHE), read at call time."""
+    ticks = TICKS if ticks is None else ticks
+    fingerprints = FINGERPRINTS if fingerprints is None else fingerprints
+    cache_dir = CACHE if cache_dir is None else cache_dir
     cache = cache_dir / "observations_v2.pkl"
     previous = pd.read_pickle(cache) if cache.exists() else {}
     before = _inputs(ticks, fingerprints)

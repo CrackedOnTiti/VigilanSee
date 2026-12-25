@@ -3,6 +3,7 @@
 Usage (repo root): python3 experiments/learned_weights/tables.py > /tmp/tables.md
 """
 import csv
+import sys
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean
@@ -12,7 +13,8 @@ TESTS = ["all", "cross-match", "transfer"]
 
 
 def read(name: str) -> list[dict]:
-    with (HERE / name).open() as stream:
+    folder = HERE / "v1" if "--v1" in sys.argv[1:] else HERE  # --v1: the V1 rerun (experiments/V1_RERUN.md)
+    with (folder / name).open() as stream:
         return list(csv.DictReader(stream))
 
 

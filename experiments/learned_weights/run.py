@@ -287,5 +287,6 @@ if __name__ == "__main__":
     cli.add_argument("--resamples", type=int, default=tf.RESAMPLES)
     cli.add_argument("--prior-correction", action="store_true",
                      help="take each model's training log odds out of its logit; writes *_prior.csv")
+    cli.add_argument("--v1", action="store_true", help="V1 rerun, see experiments/V1_RERUN.md")
     args = cli.parse_args()
-    main(args.resamples, prior_correction=args.prior_correction)
+    main(args.resamples, tf.use_v1(HERE) if args.v1 else HERE, prior_correction=args.prior_correction)
