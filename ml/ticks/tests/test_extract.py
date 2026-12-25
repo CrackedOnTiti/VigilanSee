@@ -10,7 +10,7 @@ from conftest import P1, P2, P3
 
 import extract_ticks as extractor
 import schema
-from transform import DemoId, buttons, phases, takeoffs, transform
+from transform import DemoId, buttons, derived_events, phases, takeoffs, transform
 
 IDENT = DemoId.of(Path("data/demos/some-match/team-a-vs-team-b-m1-mirage-p2.dem"))
 
@@ -18,6 +18,29 @@ IDENT = DemoId.of(Path("data/demos/some-match/team-a-vs-team-b-m1-mirage-p2.dem"
 @pytest.fixture
 def tables(raw_ticks, raw_events) -> dict[str, pd.DataFrame]:
     return transform(raw_ticks, raw_events, {"map_name": "de_mirage"}, IDENT, "2026-11-20")
+
+
+def test_weapon_changes_skip_missing_values_and_player_boundaries(tables):
+    ticks = tables["ticks"].iloc[:6].copy()
+    ticks["steamid"] = [P1] * 4 + [P2] * 2
+    ticks["tick"] = [1, 2, 3, 4, 1, 2]
+    ticks["weapon"] = pd.Categorical(["A", None, "B", "C", "A", "B"])
+    ticks["alive"] = [True] * 5 + [False]
+    ticks.index = [0] * len(ticks)
+    events = derived_events(ticks.iloc[::-1])
+    switches = events.loc[events["type"] == "weapon_switch"]
+    assert switches[["steamid", "tick", "prev_weapon", "weapon"]].values.tolist() == [[P1, 4, "B", "C"]]
+
+
+def test_airborne_lookahead_and_jump_presses_stop_at_player_boundaries(tables):
+    ticks = tables["ticks"].iloc[:6].copy()
+    ticks["steamid"] = [P1, P1, P2, P3, P3, P3]
+    ticks["tick"] = [1, 2, 1, 1, 2, 3]
+    ticks["alive"] = ticks["airborne"] = ticks["btn_jump"] = True
+    ticks["vz"] = [0, 0, 210, 0, 0, 210]
+    events = derived_events(ticks.iloc[::-1])
+    assert events.loc[events["type"] == "jump", "steamid"].tolist() == [P1, P2, P3]
+    assert events.loc[events["type"] == "takeoff", "steamid"].tolist() == [P2, P3]
 
 
 def test_demo_id_follows_extract_naming_with_part_suffix():
