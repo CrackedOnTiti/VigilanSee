@@ -2,6 +2,7 @@ target/
 venv/
 dem/
 vigilansee-parser/dem/
+data/
 .env
 .git/
 scripts/

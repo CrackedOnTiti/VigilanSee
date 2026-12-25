@@ -1,7 +1,7 @@
 ---
 title: VigilanSee documentation
 status: current
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-21
 ---
 
 # VigilanSee documentation
@@ -14,18 +14,18 @@ Organised with the [Diátaxis](https://diataxis.fr) framework. Each page has one
 | fix or do one specific thing         | [`how-to/`](how-to/)               |
 | understand why things are the way they are | [`explanation/`](explanation/) |
 
-Tutorials (guided first run of the stack) will be added once the application stabilises. Writing them now would mean rewriting them every week.
-
 ## Reference
 - [CI workflows](reference/ci-workflows.md)
 - [Repository rules](reference/repo-rules.md)
 - [Workspace crates](reference/crates.md)
+- [HTTP API](reference/api.md)
 - [Environment variables](reference/environment-variables.md)
 - [Devlog format](reference/devlog-format.md)
 
 ## How-to
 - [Run the stack locally](how-to/run-the-stack-locally.md)
 - [Run the scheduler](how-to/run-the-scheduler.md)
+- [Operate the stack](how-to/operate-the-stack.md)
 - [Fix a failing CI check](how-to/fix-a-failing-ci-check.md)
 - [Release dev to main](how-to/release-dev-to-main.md)
 
