@@ -323,7 +323,10 @@ def demo_table(raw: pd.DataFrame, header: dict, ticks: pd.DataFrame, ident: Demo
     """One row per player: demo-level metadata + name, team (at the player's last tick), first side.
 
     `header` is parse_header()'s dict (map key `map_name`, e.g. `de_dust2`)."""
-    rows = playing_rows(raw).sort_values("tick", kind="stable")
+    # Filter and sort only the fields needed for player selection and the last known name and team.
+    columns = ["tick", "steamid", "is_warmup_period", "team_num", "is_alive"]
+    columns.extend(key for key in ("name", "team_clan_name") if key in raw)
+    rows = playing_rows(raw[columns]).sort_values("tick", kind="stable")
     last = rows.groupby(rows["steamid"].astype(str)).last()
     first_side = ticks.groupby("steamid", observed=True)["side"].first()
     players = sorted(first_side.index.astype(str))
