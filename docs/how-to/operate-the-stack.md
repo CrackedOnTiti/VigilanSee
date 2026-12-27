@@ -112,4 +112,4 @@ The scheduler (`vigilansee-core`) is not part of the compose stack: it runs on i
 | `1` | it cannot listen for shutdown signals | `cannot listen for shutdown signals` |
 | `1` | every parse worker has stopped, so it stopped scanning | `stopped on a failure` with `no parse worker is left` |
 
-A supervisor or a restart policy can restart it on code `1`. At the next start it picks up the demos left pending.
+A supervisor or a restart policy can restart it on code `1`. In dry-run, files stay in `incoming/`, and a restart scans them again, including files already processed. With a persistent intake, the scheduler also asks for pending demos at startup.
