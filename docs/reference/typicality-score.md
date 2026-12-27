@@ -1,7 +1,7 @@
 ---
 title: Typicality score
 status: current
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-27
 ---
 
 # Typicality score
@@ -16,7 +16,7 @@ The Python reference implementation is on the `exp/tick-features` branch: `exper
 2. **Reference.** A sorted list of genuine distances (two maps of the same player) from other players. One pooled list by default. A list per context (same map name, different map names) is possible.
 3. **Typicality.** `t = (number of reference values strictly smaller than d) / (size of the list)`.
 4. **Shown value.** `1 - t`. It is not a probability.
-5. **Profile.** Against a profile of `k` maps, `d` is the mean of the `k` map-to-map distances. Its reference holds genuine profile distances built with the same `k`.
+5. **Profile.** Against a profile of `k` maps, `d` is the mean of the `k` map-to-map distances. Its reference holds genuine profile distances built with the same `k`. The distances are sorted before they are summed, so the order of the maps never changes `d` or `t`.
 
 ## Inputs and outputs
 
@@ -39,6 +39,7 @@ Every failure is a `ScoreError`. No function returns a default score.
 | Empty reference | `Reference::new` fails with `EmptyReference`: no score. |
 | One-element reference | `t` is 0 or 1. |
 | `d` equal to reference values | Not counted: strictly smaller only. |
+| Same profile distances in another order | Same `d`, bit for bit, and the same `t`: ties are decided on the order-independent mean. |
 | `d` below or above every value | `t` is 0 or 1. |
 | A group with zero spread | `ZeroSpread`: refused, never divided by zero. |
 | A group with fewer than two reference values | `TooFewValues`. |
@@ -48,12 +49,13 @@ Every failure is a `ScoreError`. No function returns a default score.
 | Profile with no map, or `k = 0` | `EmptyProfile`. |
 | Profile `k` differs from its reference's `k` | `ProfileSizeMismatch`. |
 
-Two points differ from the Python code on purpose. Python treats a NaN distance as missing and drops non-finite reference values without a word; here they are errors. Python divides by a zero spread; here it is refused.
+Three points differ from the Python code on purpose. Python treats a NaN distance as missing and drops non-finite reference values without a word; here they are errors. Python divides by a zero spread; here it is refused. Python sums a profile's distances in input order, so its mean can be one rounding step away from the sorted sum used here; at an exact tie with a reference value, the two can then count one reference value differently. The golden fixtures have no such tie.
 
 ## Tests
 
 - [Golden test](../../vigilansee-core/tests/typicality_golden.rs): the Python functions run on [synthetic fixtures](../../vigilansee-core/tests/fixtures/typicality/) (300 reference pairs, 200 pairs to score, 160 profiles with k = 1, 2, 3 and 5). Distances and scales must match within `1e-12`; every `t` must match exactly. The command that rebuilds the fixtures is at the top of the test.
 - [Edge cases](../../vigilansee-core/tests/typicality_edges.rs): one test per row of the table above.
+- [Map order](../../vigilansee-core/tests/typicality_order.rs): every permutation of random profiles (fixed seed, k = 1 to 6) gives the same `d` and `t`, against a reference that holds the order-dependent means, and Keyne's case (k = 3, references 1/100 to 100/100) as a named regression test.
 
 ## Not done
 

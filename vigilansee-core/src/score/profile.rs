@@ -3,6 +3,16 @@
 use super::{Reference, ScoreError, Typicality, finite};
 
 /// Distance between a map and a profile of `k` maps: the mean of the `k` map-to-map distances.
+///
+/// The mean does not depend on the order of the maps: the distances are sorted (by
+/// [`f64::total_cmp`]) before they are summed, so the same distances in any order give the same
+/// bits. Floating-point addition is not associative, so summing in input order could put the
+/// mean on either side of a reference value.
+///
+/// The tie rule is unchanged: only reference distances strictly smaller than this mean count
+/// (see [`Reference::typicality`]). Ties are decided on this order-independent mean. The Python
+/// reference (`numpy.mean` in input order) can give a mean one rounding step away, so at an
+/// exact tie with a reference value the two can differ by one reference value in the count.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ProfileDistance {
     distance: f64,
@@ -10,7 +20,8 @@ pub struct ProfileDistance {
 }
 
 impl ProfileDistance {
-    /// Fails on an empty profile or on NaN or infinity.
+    /// Fails on an empty profile or on NaN or infinity. The order of `map_distances` does not
+    /// change the result.
     pub fn new(map_distances: &[f64]) -> Result<Self, ScoreError> {
         if map_distances.is_empty() {
             return Err(ScoreError::EmptyProfile);
@@ -18,9 +29,11 @@ impl ProfileDistance {
         for x in map_distances {
             finite(*x)?;
         }
-        let k = map_distances.len();
+        let mut sorted = map_distances.to_vec();
+        sorted.sort_by(f64::total_cmp);
+        let k = sorted.len();
         Ok(Self {
-            distance: map_distances.iter().sum::<f64>() / k as f64,
+            distance: sorted.iter().sum::<f64>() / k as f64,
             k,
         })
     }
