@@ -1,0 +1,8 @@
+measure,value
+r2 match,0.1425
+r2 team within match,0.4808
+r2 player,0.6522
+"median change, teammates same map",0.0522
+"median change, same player different matches",0.0879
+tracks the setup (decision rule),1.0
+spearman fps_quiet vs counts_per_dx,-0.2665

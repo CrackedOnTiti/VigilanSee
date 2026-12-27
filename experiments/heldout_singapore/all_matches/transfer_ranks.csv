@@ -1,0 +1,186 @@
+player,query,rank,candidates,features
+Brollan,3dmax-vs-heroic-m1-cache,1,58,"habits,buy"
+Brollan,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy"
+Brollan,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy"
+Jimpphat,fokus-vs-aurora-m1-cache,1,58,"habits,buy"
+Jimpphat,fokus-vs-aurora-m2-nuke,14,58,"habits,buy"
+Jimpphat,fokus-vs-aurora-m3-dust2,1,58,"habits,buy"
+MartinezSa,3dmax-vs-heroic-m1-cache,1,58,"habits,buy"
+MartinezSa,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy"
+MartinezSa,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy"
+xfl0ud,fut-vs-spirit-m1-cache,13,62,"habits,buy"
+xfl0ud,fut-vs-spirit-m2-anubis,3,62,"habits,buy"
+xfl0ud,fut-vs-spirit-m3-ancient,5,62,"habits,buy"
+xfl0ud,fut-vs-spirit-m4-nuke,5,62,"habits,buy"
+Brollan,3dmax-vs-heroic-m1-cache,1,58,pitch
+Brollan,3dmax-vs-heroic-m2-inferno,3,58,pitch
+Brollan,3dmax-vs-heroic-m3-dust2,1,58,pitch
+Jimpphat,fokus-vs-aurora-m1-cache,21,58,pitch
+Jimpphat,fokus-vs-aurora-m2-nuke,18,58,pitch
+Jimpphat,fokus-vs-aurora-m3-dust2,11,58,pitch
+MartinezSa,3dmax-vs-heroic-m1-cache,3,58,pitch
+MartinezSa,3dmax-vs-heroic-m2-inferno,6,58,pitch
+MartinezSa,3dmax-vs-heroic-m3-dust2,1,58,pitch
+xfl0ud,fut-vs-spirit-m1-cache,1,62,pitch
+xfl0ud,fut-vs-spirit-m2-anubis,7,62,pitch
+xfl0ud,fut-vs-spirit-m3-ancient,1,62,pitch
+xfl0ud,fut-vs-spirit-m4-nuke,8,62,pitch
+Brollan,3dmax-vs-heroic-m1-cache,2,58,inspect
+Brollan,3dmax-vs-heroic-m2-inferno,2,58,inspect
+Brollan,3dmax-vs-heroic-m3-dust2,2,58,inspect
+Jimpphat,fokus-vs-aurora-m1-cache,5,58,inspect
+Jimpphat,fokus-vs-aurora-m2-nuke,7,58,inspect
+Jimpphat,fokus-vs-aurora-m3-dust2,11,58,inspect
+MartinezSa,3dmax-vs-heroic-m1-cache,6,58,inspect
+MartinezSa,3dmax-vs-heroic-m2-inferno,1,58,inspect
+MartinezSa,3dmax-vs-heroic-m3-dust2,2,58,inspect
+xfl0ud,fut-vs-spirit-m1-cache,32,62,inspect
+xfl0ud,fut-vs-spirit-m2-anubis,28,62,inspect
+xfl0ud,fut-vs-spirit-m3-ancient,31,62,inspect
+xfl0ud,fut-vs-spirit-m4-nuke,1,62,inspect
+Brollan,3dmax-vs-heroic-m1-cache,6,58,jump
+Brollan,3dmax-vs-heroic-m2-inferno,2,58,jump
+Brollan,3dmax-vs-heroic-m3-dust2,1,58,jump
+Jimpphat,fokus-vs-aurora-m1-cache,13,58,jump
+Jimpphat,fokus-vs-aurora-m2-nuke,12,58,jump
+Jimpphat,fokus-vs-aurora-m3-dust2,15,58,jump
+MartinezSa,3dmax-vs-heroic-m1-cache,1,58,jump
+MartinezSa,3dmax-vs-heroic-m2-inferno,1,58,jump
+MartinezSa,3dmax-vs-heroic-m3-dust2,1,58,jump
+xfl0ud,fut-vs-spirit-m1-cache,1,62,jump
+xfl0ud,fut-vs-spirit-m2-anubis,1,62,jump
+xfl0ud,fut-vs-spirit-m3-ancient,15,62,jump
+xfl0ud,fut-vs-spirit-m4-nuke,1,62,jump
+Brollan,3dmax-vs-heroic-m1-cache,1,58,movement
+Brollan,3dmax-vs-heroic-m2-inferno,1,58,movement
+Brollan,3dmax-vs-heroic-m3-dust2,1,58,movement
+Jimpphat,fokus-vs-aurora-m1-cache,5,58,movement
+Jimpphat,fokus-vs-aurora-m2-nuke,11,58,movement
+Jimpphat,fokus-vs-aurora-m3-dust2,2,58,movement
+MartinezSa,3dmax-vs-heroic-m1-cache,20,58,movement
+MartinezSa,3dmax-vs-heroic-m2-inferno,1,58,movement
+MartinezSa,3dmax-vs-heroic-m3-dust2,18,58,movement
+xfl0ud,fut-vs-spirit-m1-cache,1,62,movement
+xfl0ud,fut-vs-spirit-m2-anubis,1,62,movement
+xfl0ud,fut-vs-spirit-m3-ancient,2,62,movement
+xfl0ud,fut-vs-spirit-m4-nuke,1,62,movement
+Brollan,3dmax-vs-heroic-m3-dust2,5,43,routes
+Jimpphat,fokus-vs-aurora-m3-dust2,9,47,routes
+MartinezSa,3dmax-vs-heroic-m2-inferno,3,30,routes
+Brollan,3dmax-vs-heroic-m1-cache,1,58,tick (all groups)
+Brollan,3dmax-vs-heroic-m2-inferno,1,58,tick (all groups)
+Brollan,3dmax-vs-heroic-m3-dust2,1,58,tick (all groups)
+Jimpphat,fokus-vs-aurora-m1-cache,3,58,tick (all groups)
+Jimpphat,fokus-vs-aurora-m2-nuke,3,58,tick (all groups)
+Jimpphat,fokus-vs-aurora-m3-dust2,1,58,tick (all groups)
+MartinezSa,3dmax-vs-heroic-m1-cache,1,58,tick (all groups)
+MartinezSa,3dmax-vs-heroic-m2-inferno,1,58,tick (all groups)
+MartinezSa,3dmax-vs-heroic-m3-dust2,1,58,tick (all groups)
+xfl0ud,fut-vs-spirit-m1-cache,1,62,tick (all groups)
+xfl0ud,fut-vs-spirit-m2-anubis,1,62,tick (all groups)
+xfl0ud,fut-vs-spirit-m3-ancient,1,62,tick (all groups)
+xfl0ud,fut-vs-spirit-m4-nuke,1,62,tick (all groups)
+Brollan,3dmax-vs-heroic-m1-cache,1,58,tick without routes
+Brollan,3dmax-vs-heroic-m2-inferno,1,58,tick without routes
+Brollan,3dmax-vs-heroic-m3-dust2,1,58,tick without routes
+Jimpphat,fokus-vs-aurora-m1-cache,4,58,tick without routes
+Jimpphat,fokus-vs-aurora-m2-nuke,3,58,tick without routes
+Jimpphat,fokus-vs-aurora-m3-dust2,1,58,tick without routes
+MartinezSa,3dmax-vs-heroic-m1-cache,1,58,tick without routes
+MartinezSa,3dmax-vs-heroic-m2-inferno,1,58,tick without routes
+MartinezSa,3dmax-vs-heroic-m3-dust2,1,58,tick without routes
+xfl0ud,fut-vs-spirit-m1-cache,1,62,tick without routes
+xfl0ud,fut-vs-spirit-m2-anubis,1,62,tick without routes
+xfl0ud,fut-vs-spirit-m3-ancient,1,62,tick without routes
+xfl0ud,fut-vs-spirit-m4-nuke,1,62,tick without routes
+Brollan,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + tick"
+Brollan,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + tick"
+Brollan,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + tick"
+Jimpphat,fokus-vs-aurora-m1-cache,2,58,"habits,buy + tick"
+Jimpphat,fokus-vs-aurora-m2-nuke,5,58,"habits,buy + tick"
+Jimpphat,fokus-vs-aurora-m3-dust2,1,58,"habits,buy + tick"
+MartinezSa,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + tick"
+MartinezSa,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + tick"
+MartinezSa,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + tick"
+xfl0ud,fut-vs-spirit-m1-cache,1,62,"habits,buy + tick"
+xfl0ud,fut-vs-spirit-m2-anubis,1,62,"habits,buy + tick"
+xfl0ud,fut-vs-spirit-m3-ancient,1,62,"habits,buy + tick"
+xfl0ud,fut-vs-spirit-m4-nuke,1,62,"habits,buy + tick"
+Brollan,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + pitch"
+Brollan,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + pitch"
+Brollan,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + pitch"
+Jimpphat,fokus-vs-aurora-m1-cache,3,58,"habits,buy + pitch"
+Jimpphat,fokus-vs-aurora-m2-nuke,12,58,"habits,buy + pitch"
+Jimpphat,fokus-vs-aurora-m3-dust2,1,58,"habits,buy + pitch"
+MartinezSa,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + pitch"
+MartinezSa,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + pitch"
+MartinezSa,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + pitch"
+xfl0ud,fut-vs-spirit-m1-cache,2,62,"habits,buy + pitch"
+xfl0ud,fut-vs-spirit-m2-anubis,1,62,"habits,buy + pitch"
+xfl0ud,fut-vs-spirit-m3-ancient,1,62,"habits,buy + pitch"
+xfl0ud,fut-vs-spirit-m4-nuke,2,62,"habits,buy + pitch"
+Brollan,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + inspect"
+Brollan,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + inspect"
+Brollan,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + inspect"
+Jimpphat,fokus-vs-aurora-m1-cache,1,58,"habits,buy + inspect"
+Jimpphat,fokus-vs-aurora-m2-nuke,6,58,"habits,buy + inspect"
+Jimpphat,fokus-vs-aurora-m3-dust2,1,58,"habits,buy + inspect"
+MartinezSa,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + inspect"
+MartinezSa,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + inspect"
+MartinezSa,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + inspect"
+xfl0ud,fut-vs-spirit-m1-cache,23,62,"habits,buy + inspect"
+xfl0ud,fut-vs-spirit-m2-anubis,3,62,"habits,buy + inspect"
+xfl0ud,fut-vs-spirit-m3-ancient,6,62,"habits,buy + inspect"
+xfl0ud,fut-vs-spirit-m4-nuke,2,62,"habits,buy + inspect"
+Brollan,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + jump"
+Brollan,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + jump"
+Brollan,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + jump"
+Jimpphat,fokus-vs-aurora-m1-cache,3,58,"habits,buy + jump"
+Jimpphat,fokus-vs-aurora-m2-nuke,9,58,"habits,buy + jump"
+Jimpphat,fokus-vs-aurora-m3-dust2,1,58,"habits,buy + jump"
+MartinezSa,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + jump"
+MartinezSa,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + jump"
+MartinezSa,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + jump"
+xfl0ud,fut-vs-spirit-m1-cache,1,62,"habits,buy + jump"
+xfl0ud,fut-vs-spirit-m2-anubis,1,62,"habits,buy + jump"
+xfl0ud,fut-vs-spirit-m3-ancient,5,62,"habits,buy + jump"
+xfl0ud,fut-vs-spirit-m4-nuke,1,62,"habits,buy + jump"
+Brollan,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + movement"
+Brollan,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + movement"
+Brollan,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + movement"
+Jimpphat,fokus-vs-aurora-m1-cache,2,58,"habits,buy + movement"
+Jimpphat,fokus-vs-aurora-m2-nuke,8,58,"habits,buy + movement"
+Jimpphat,fokus-vs-aurora-m3-dust2,1,58,"habits,buy + movement"
+MartinezSa,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + movement"
+MartinezSa,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + movement"
+MartinezSa,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + movement"
+xfl0ud,fut-vs-spirit-m1-cache,2,62,"habits,buy + movement"
+xfl0ud,fut-vs-spirit-m2-anubis,2,62,"habits,buy + movement"
+xfl0ud,fut-vs-spirit-m3-ancient,2,62,"habits,buy + movement"
+xfl0ud,fut-vs-spirit-m4-nuke,5,62,"habits,buy + movement"
+Brollan,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + jump + movement"
+Brollan,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + jump + movement"
+Brollan,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + jump + movement"
+Jimpphat,fokus-vs-aurora-m1-cache,2,58,"habits,buy + jump + movement"
+Jimpphat,fokus-vs-aurora-m2-nuke,6,58,"habits,buy + jump + movement"
+Jimpphat,fokus-vs-aurora-m3-dust2,1,58,"habits,buy + jump + movement"
+MartinezSa,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + jump + movement"
+MartinezSa,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + jump + movement"
+MartinezSa,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + jump + movement"
+xfl0ud,fut-vs-spirit-m1-cache,1,62,"habits,buy + jump + movement"
+xfl0ud,fut-vs-spirit-m2-anubis,1,62,"habits,buy + jump + movement"
+xfl0ud,fut-vs-spirit-m3-ancient,1,62,"habits,buy + jump + movement"
+xfl0ud,fut-vs-spirit-m4-nuke,1,62,"habits,buy + jump + movement"
+Brollan,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + jump + movement + inspect"
+Brollan,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + jump + movement + inspect"
+Brollan,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + jump + movement + inspect"
+Jimpphat,fokus-vs-aurora-m1-cache,1,58,"habits,buy + jump + movement + inspect"
+Jimpphat,fokus-vs-aurora-m2-nuke,3,58,"habits,buy + jump + movement + inspect"
+Jimpphat,fokus-vs-aurora-m3-dust2,1,58,"habits,buy + jump + movement + inspect"
+MartinezSa,3dmax-vs-heroic-m1-cache,1,58,"habits,buy + jump + movement + inspect"
+MartinezSa,3dmax-vs-heroic-m2-inferno,1,58,"habits,buy + jump + movement + inspect"
+MartinezSa,3dmax-vs-heroic-m3-dust2,1,58,"habits,buy + jump + movement + inspect"
+xfl0ud,fut-vs-spirit-m1-cache,1,62,"habits,buy + jump + movement + inspect"
+xfl0ud,fut-vs-spirit-m2-anubis,1,62,"habits,buy + jump + movement + inspect"
+xfl0ud,fut-vs-spirit-m3-ancient,2,62,"habits,buy + jump + movement + inspect"
+xfl0ud,fut-vs-spirit-m4-nuke,1,62,"habits,buy + jump + movement + inspect"

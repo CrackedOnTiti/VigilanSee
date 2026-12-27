@@ -1,0 +1,7 @@
+test,features,auc,auc_lo,auc_hi,auc_match_lo,auc_match_hi,detect,detect_lo,detect_hi,detect_match_lo,detect_match_hi,match_draws_with_value,pos,pos_players
+all,"habits,buy",0.9292,0.8916,0.962,0.9129,0.9494,0.6606,0.5382,0.8276,0.5831,0.8248,1.0,202,40
+all,"habits,buy + jump + movement + inspect",0.9864,0.9741,0.9958,0.972,0.9972,0.9417,0.8413,0.9818,0.8573,0.9896,1.0,202,40
+cross-match,"habits,buy",0.8939,0.8205,0.9531,0.8741,0.9638,0.6057,0.4687,0.8334,0.555,0.9108,0.898,62,10
+cross-match,"habits,buy + jump + movement + inspect",0.9601,0.9138,0.9927,0.9307,1.0,0.8244,0.4852,0.9792,0.5614,1.0,0.898,62,10
+transfer,"habits,buy",0.933,0.8726,0.9913,0.8488,0.986,0.8629,0.3972,0.959,0.3406,0.9474,0.898,26,4
+transfer,"habits,buy + jump + movement + inspect",0.9871,0.968,1.0,0.9591,1.0,0.9795,0.8134,1.0,0.8067,1.0,0.898,26,4

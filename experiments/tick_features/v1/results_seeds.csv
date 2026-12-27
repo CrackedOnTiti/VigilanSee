@@ -1,0 +1,37 @@
+fold_seed,test,features,auc,auc_lo,auc_hi,detect,detect_lo,detect_hi,pos,neg,pos_players,players
+0,all,"habits,buy",0.9267,0.8899,0.961,0.665,0.5324,0.797,202,1818,40,40
+0,all,"habits,buy + jump + movement + inspect",0.9862,0.9738,0.9958,0.9422,0.836,0.9843,202,1818,40,40
+0,cross-match,"habits,buy",0.8909,0.8165,0.954,0.5986,0.4451,0.8218,62,558,10,40
+0,cross-match,"habits,buy + jump + movement + inspect",0.9594,0.9125,0.993,0.8244,0.4726,0.9793,62,558,10,40
+0,transfer,"habits,buy",0.9325,0.8727,0.9911,0.8673,0.3926,0.9644,26,1364,4,40
+0,transfer,"habits,buy + jump + movement + inspect",0.9873,0.9683,1.0,0.9795,0.8142,1.0,26,1364,4,40
+1,all,"habits,buy",0.9266,0.8933,0.9578,0.7046,0.6027,0.8022,202,1818,40,40
+1,all,"habits,buy + jump + movement + inspect",0.9847,0.971,0.9956,0.9455,0.8188,0.9824,202,1818,40,40
+1,cross-match,"habits,buy",0.8982,0.8352,0.9488,0.6577,0.5188,0.8268,62,558,10,40
+1,cross-match,"habits,buy + jump + movement + inspect",0.9611,0.9117,0.9947,0.8029,0.458,0.9889,62,558,10,40
+1,transfer,"habits,buy",0.9274,0.8591,0.9931,0.8563,0.3931,0.966,26,1364,4,40
+1,transfer,"habits,buy + jump + movement + inspect",0.9867,0.9676,1.0,0.9765,0.7972,1.0,26,1364,4,40
+2,all,"habits,buy",0.9278,0.8924,0.9608,0.6881,0.5777,0.8026,202,1818,40,40
+2,all,"habits,buy + jump + movement + inspect",0.9849,0.9714,0.9952,0.9373,0.8315,0.9796,202,1818,40,40
+2,cross-match,"habits,buy",0.894,0.8223,0.951,0.6308,0.5059,0.8346,62,558,10,40
+2,cross-match,"habits,buy + jump + movement + inspect",0.9608,0.9152,0.9935,0.8297,0.4984,0.9757,62,558,10,40
+2,transfer,"habits,buy",0.925,0.8588,0.9888,0.8592,0.3568,0.9556,26,1364,4,40
+2,transfer,"habits,buy + jump + movement + inspect",0.9881,0.9673,1.0,0.9809,0.8123,1.0,26,1364,4,40
+3,all,"habits,buy",0.9203,0.8841,0.956,0.6381,0.5113,0.778,202,1818,40,40
+3,all,"habits,buy + jump + movement + inspect",0.9823,0.9646,0.9951,0.9252,0.803,0.9804,202,1818,40,40
+3,cross-match,"habits,buy",0.8876,0.8088,0.9514,0.5789,0.447,0.8136,62,558,10,40
+3,cross-match,"habits,buy + jump + movement + inspect",0.9496,0.8857,0.9918,0.7778,0.3304,0.9761,62,558,10,40
+3,transfer,"habits,buy",0.9331,0.8717,0.9929,0.8805,0.3671,0.9693,26,1364,4,40
+3,transfer,"habits,buy + jump + movement + inspect",0.9868,0.9684,1.0,0.9802,0.7983,1.0,26,1364,4,40
+4,all,"habits,buy",0.9301,0.8964,0.9619,0.7063,0.5962,0.8125,202,1818,40,40
+4,all,"habits,buy + jump + movement + inspect",0.9866,0.9743,0.9961,0.9494,0.8501,0.9838,202,1818,40,40
+4,cross-match,"habits,buy",0.9012,0.8374,0.9557,0.6362,0.4971,0.8358,62,558,10,40
+4,cross-match,"habits,buy + jump + movement + inspect",0.9622,0.9204,0.9931,0.8226,0.5353,0.9819,62,558,10,40
+4,transfer,"habits,buy",0.9354,0.8777,0.99,0.868,0.4107,0.9551,26,1364,4,40
+4,transfer,"habits,buy + jump + movement + inspect",0.9873,0.966,1.0,0.9787,0.8146,1.0,26,1364,4,40
+5,all,"habits,buy",0.9257,0.8867,0.9598,0.6865,0.5637,0.7995,202,1818,40,40
+5,all,"habits,buy + jump + movement + inspect",0.9843,0.9704,0.9953,0.94,0.8202,0.981,202,1818,40,40
+5,cross-match,"habits,buy",0.8938,0.8203,0.9517,0.6093,0.4889,0.8246,62,558,10,40
+5,cross-match,"habits,buy + jump + movement + inspect",0.9587,0.9086,0.9935,0.7939,0.4239,0.983,62,558,10,40
+5,transfer,"habits,buy",0.9324,0.8646,0.9916,0.8776,0.3646,0.9673,26,1364,4,40
+5,transfer,"habits,buy + jump + movement + inspect",0.9861,0.9644,1.0,0.978,0.7821,1.0,26,1364,4,40

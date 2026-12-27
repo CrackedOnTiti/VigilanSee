@@ -35,4 +35,4 @@ A player's profile is one average over all their maps. Does a per-map profile, s
 
 ## Links
 - Branch: `exp/shrinkage-k`, PR #28
-- Full write-up: <https://github.com/CrackedOnTiti/VigilanSee/blob/exp/shrinkage-k/experiments/shrinkage_k/SUMMARY.md> (map-centring is its last section)
+- Full write-up: <https://github.com/CrackedOnTiti/VigilanSee/blob/dev/experiments/shrinkage_k/SUMMARY.md> (map-centring is its last section)

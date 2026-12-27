@@ -1,0 +1,16 @@
+test,features,auc,auc_lo,auc_hi,detect,detect_lo,detect_hi,pos,neg,pos_players,players,vs_without_auc,vs_without_auc_lo,vs_without_auc_hi,vs_without_detect,vs_without_detect_lo,vs_without_detect_hi
+all,hardware,0.708,0.627,0.7901,0.1115,0.0,0.3608,143,1327,38,40,,,,,,
+all,"habits,buy + jump + movement + inspect + sensitivity",0.9906,0.9799,0.9985,0.9851,0.916,0.9977,202,1818,40,40,,,,,,
+all,"habits,buy + jump + movement + inspect + sensitivity + hardware",0.9822,0.9689,0.9947,0.9087,0.6789,0.9936,202,1818,40,40,-0.0085,-0.018,0.0003,-0.0765,-0.2648,0.002
+all,movement + inspect,0.9182,0.8894,0.9499,0.6958,0.48,0.7918,202,1818,40,40,,,,,,
+all,movement + inspect + hardware,0.8951,0.8557,0.9394,0.4587,0.1857,0.7659,202,1818,40,40,-0.0231,-0.056,0.0056,-0.2371,-0.5403,0.0417
+cross-match,hardware,0.4969,0.3256,0.6685,0.0648,0.0,0.4426,47,401,10,40,,,,,,
+cross-match,"habits,buy + jump + movement + inspect + sensitivity",0.9767,0.9465,0.9969,0.905,0.6521,0.9918,62,558,10,40,,,,,,
+cross-match,"habits,buy + jump + movement + inspect + sensitivity + hardware",0.953,0.9034,0.9929,0.638,0.5221,0.9732,62,558,10,40,-0.0237,-0.0536,-0.0015,-0.267,-0.3432,0.0082
+cross-match,movement + inspect,0.8528,0.7548,0.936,0.4283,0.1038,0.767,62,558,10,40,,,,,,
+cross-match,movement + inspect + hardware,0.7875,0.6586,0.9205,0.1846,0.0849,0.7289,62,558,10,40,-0.0653,-0.1532,0.0079,-0.2437,-0.4953,0.062
+transfer,hardware,0.4812,0.1993,0.7572,0.1572,0.068,0.6155,21,1075,4,40,,,,,,
+transfer,"habits,buy + jump + movement + inspect + sensitivity",0.9939,0.9853,1.0,0.9897,0.9161,1.0,26,1364,4,40,,,,,,
+transfer,"habits,buy + jump + movement + inspect + sensitivity + hardware",0.9824,0.9393,1.0,0.9348,0.878,1.0,26,1364,4,40,-0.0115,-0.0514,0.0023,-0.055,-0.0975,0.0117
+transfer,movement + inspect,0.8988,0.8584,0.9921,0.7133,0.6214,0.9729,26,1364,4,40,,,,,,
+transfer,movement + inspect + hardware,0.7983,0.5884,0.9867,0.4142,0.2999,0.9617,26,1364,4,40,-0.1005,-0.2939,0.0203,-0.2991,-0.4271,0.0793
