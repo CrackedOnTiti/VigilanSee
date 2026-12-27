@@ -238,6 +238,9 @@ impl std::error::Error for ConfigError {}
 pub enum RunError {
     /// Every parse worker has stopped, so no admitted demo could be parsed any more.
     NoParseWorkerLeft,
+    /// The scoring task ended with a panic or was cancelled, while running or during
+    /// shutdown. A stored demo whose scoring was lost is not scored again by this run.
+    ScoringStopped,
 }
 
 impl fmt::Display for RunError {
@@ -246,6 +249,10 @@ impl fmt::Display for RunError {
             RunError::NoParseWorkerLeft => f.write_str(
                 "no parse worker is left: scanning stopped, admitted demos stay in quarantine \
                  for the next start",
+            ),
+            RunError::ScoringStopped => f.write_str(
+                "the scoring task stopped: scanning stopped, stored demos may not have been \
+                 scored",
             ),
         }
     }
@@ -325,6 +332,12 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
     /// are not respawned: whatever killed them would likely kill the next ones, and a restart
     /// of the process (by a supervisor or a container restart policy) runs restart recovery,
     /// which picks up every pending demo.
+    ///
+    /// Scoring runs on its own task. A `Score` error only ends the scoring of that demo. If the
+    /// task itself ends (a `Score` call panics), `run` sees it at once, stops scanning and
+    /// shuts down as above, then returns `RunError::ScoringStopped`. It returns the same error
+    /// if the scoring task ends with a panic during shutdown. When both happen,
+    /// `NoParseWorkerLeft` is returned and the scoring failure is logged.
     pub async fn run(self, shutdown: impl Future<Output = ()>) -> Result<(), RunError> {
         let (stop_tx, stop_rx) = watch::channel(false);
         let (parse_tx, parse_rx) = mpsc::unbounded_channel::<Admitted>();
@@ -344,7 +357,9 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
             ));
         }
         drop(score_tx);
-        let scorer = tokio::spawn(score_loop(score_rx, self.score.clone()));
+        let mut scorer = tokio::spawn(score_loop(score_rx, self.score.clone()));
+        // Set once the scoring task has been joined, so it is never polled again.
+        let mut scorer_joined = false;
 
         let mut seen = HashSet::new();
         self.resume_pending(&mut seen, &parse_tx).await;
@@ -367,6 +382,18 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
                         break Err(RunError::NoParseWorkerLeft);
                     }
                 }
+                result = &mut scorer, if !scorer_joined => {
+                    scorer_joined = true;
+                    match result {
+                        Err(err) => {
+                            error!(%err, "scoring stopped");
+                            break Err(RunError::ScoringStopped);
+                        }
+                        // Only when every sender is gone, that is every worker: the branch
+                        // above reports it.
+                        Ok(()) => debug!("scoring finished, no parse worker can send"),
+                    }
+                }
                 _ = ticker.tick() => self.scan(&mut seen, &parse_tx).await,
             }
         };
@@ -385,8 +412,11 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
                 error!(%err, "parse worker stopped");
             }
         }
-        if let Err(err) = scorer.await {
+        if !scorer_joined && let Err(err) = scorer.await {
             error!(%err, "scoring stopped");
+            if outcome.is_ok() {
+                return Err(RunError::ScoringStopped);
+            }
         }
         outcome
     }

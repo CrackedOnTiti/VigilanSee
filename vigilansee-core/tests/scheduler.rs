@@ -96,6 +96,10 @@ struct Shared {
     fail_admit_once: Mutex<HashSet<String>>,
     /// File names passed to `admit`, in call order.
     admit_calls: Mutex<Vec<String>>,
+    /// Demo ids whose scoring panics. Scoring runs on its own task, so that task ends.
+    panic_in_score: Mutex<HashSet<String>>,
+    /// Demo ids whose scoring returns an error.
+    fail_score: Mutex<HashSet<String>>,
 }
 
 /// One fake for all four stages.
@@ -218,6 +222,12 @@ impl Score for Fake {
     async fn score(&self, id: &DemoId) -> Result<(), Failure> {
         if let Some(tx) = self.0.score_started_tx.lock().unwrap().as_ref() {
             let _ = tx.send(id.0.clone());
+        }
+        if self.0.panic_in_score.lock().unwrap().contains(&id.0) {
+            panic!("score bug");
+        }
+        if self.0.fail_score.lock().unwrap().contains(&id.0) {
+            return Err(Failure("no players".into()));
         }
         self.0.scored.lock().unwrap().push(id.0.clone());
         Ok(())
@@ -782,4 +792,100 @@ async fn each_job_is_logged_by_hash_and_result_never_by_name() {
         "{logs}"
     );
     assert!(!logs.contains("private-job-name"), "{logs}");
+}
+
+/// How long a test waits for the scheduler to stop on its own after scoring died.
+const SCORING_DEATH_SEEN_WITHIN: Duration = Duration::from_secs(2);
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_scoring_panic_with_no_further_input_stops_the_scheduler() {
+    let dir = TempDir::new("score-panic");
+    dir.drop_demo("1.dem", "last");
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0.panic_in_score.lock().unwrap().insert("last".into());
+
+    // No shutdown signal is ever sent: the scheduler must stop by itself.
+    let run = scheduler(&fake, 2).run(std::future::pending::<()>());
+    let result = tokio::time::timeout(TIMEOUT, run)
+        .await
+        .expect("the scheduler kept running after scoring died");
+
+    assert_eq!(result, Err(RunError::ScoringStopped));
+    assert_eq!(stored(&fake.0), ["last"]);
+    assert_eq!(finished(&fake.0), ["last"]);
+    assert!(scored(&fake.0).is_empty());
+    assert!(logs().text().contains("scoring stopped"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_scheduler_fails_soon_after_scoring_dies() {
+    let dir = TempDir::new("score-panic-soon");
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0.panic_in_score.lock().unwrap().insert("last".into());
+    let shared = fake.0.clone();
+
+    let task = tokio::spawn(scheduler(&fake, 2).run(std::future::pending::<()>()));
+    dir.drop_demo("1.dem", "last");
+    wait_for(&shared, |s| stored(s) == ["last"]).await;
+    let stored_at = Instant::now();
+    let result = tokio::time::timeout(TIMEOUT, task)
+        .await
+        .expect("the scheduler kept running after scoring died")
+        .unwrap();
+
+    assert_eq!(result, Err(RunError::ScoringStopped));
+    assert!(stored_at.elapsed() < SCORING_DEATH_SEEN_WITHIN);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_scoring_panic_during_shutdown_makes_stop_return_an_error() {
+    let dir = TempDir::new("score-panic-shutdown");
+    dir.drop_demo("1.dem", "late");
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0.hold.lock().unwrap().insert("late".into());
+    fake.0.panic_in_score.lock().unwrap().insert("late".into());
+    let shared = fake.0.clone();
+
+    let (stop_tx, stop_rx) = oneshot::channel::<()>();
+    let task = tokio::spawn(scheduler(&fake, 1).run(async {
+        let _ = stop_rx.await;
+    }));
+    // The job is running when the signal comes; it is stored and scored during shutdown.
+    wait_for(&shared, |s| parse_calls(s) == ["late"]).await;
+    stop_tx.send(()).unwrap();
+    tokio::time::sleep(SCAN * 5).await;
+    release(&shared);
+    let result = tokio::time::timeout(TIMEOUT, task)
+        .await
+        .expect("shutdown did not end")
+        .unwrap();
+
+    assert_eq!(result, Err(RunError::ScoringStopped));
+    assert_eq!(stored(&shared), ["late"]);
+    assert!(scored(&shared).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_scoring_error_only_ends_that_demo() {
+    let dir = TempDir::new("score-error");
+    dir.drop_demo("1.dem", "a");
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0.fail_score.lock().unwrap().insert("a".into());
+    let shared = fake.0.clone();
+
+    let (stop_tx, stop_rx) = oneshot::channel::<()>();
+    let task = tokio::spawn(scheduler(&fake, 2).run(async {
+        let _ = stop_rx.await;
+    }));
+    wait_for(&shared, |s| stored(s) == ["a"]).await;
+    // The scheduler is still running and scores the next demo.
+    dir.drop_demo("2.dem", "b");
+    wait_for(&shared, |s| scored(s) == ["b"]).await;
+    assert!(!task.is_finished());
+    stop_tx.send(()).unwrap();
+    assert_eq!(task.await.unwrap(), Ok(()));
+
+    assert_eq!(stored(&shared), ["a", "b"]);
+    assert_eq!(finished(&shared), ["a", "b"]);
+    assert!(logs().text().contains("scoring failed"));
 }
