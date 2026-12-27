@@ -1,0 +1,16 @@
+[package]
+name = "vsdem"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Prototype CS2 demo parser for the demo_parsing experiment (not product code)"
+
+# Its own workspace: the root workspace and CI do not build it.
+[workspace]
+
+[dependencies]
+snap = "1.1"
+serde_json = "1"
+
+[profile.release]
+debug = "line-tables-only"
