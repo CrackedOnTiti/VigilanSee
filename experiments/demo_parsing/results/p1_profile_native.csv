@@ -1,0 +1,38 @@
+view,name,share_pct
+category,other,21.04
+category,allocation and copying,15.92
+category,row collection,14.58
+category,protobuf decoding (prost),12.89
+category,hash maps,10.72
+category,field paths (Huffman ops),7.71
+category,value decoders,6.14
+category,kernel,3.46
+category,snappy decompression,3.16
+category,bit reading,2.43
+category,entity bookkeeping,2.03
+category,game events,0.04
+top symbol,"<hashbrown::map::HashMap<u32, parser::second_pass::variants::Variant, ahash::random_state::RandomState>>::insert         (hash maps)",10.65
+top symbol,__memmove_avx512_unaligned_erms                                                                                          (allocation and copying),6.99
+top symbol,<parser::second_pass::parser_settings::SecondPassParser>::parse_paths                                                    (field paths (Huffman ops)),6.83
+top symbol,<parser::second_pass::parser_settings::SecondPassParser>::collect_entities                                               (row collection),6.55
+top symbol,<parser::second_pass::parser_settings::SecondPassParser>::get_prop_from_ent                                              (row collection),6.13
+top symbol,<parser::second_pass::parser_settings::SecondPassParser>::decode_entity_update                                           (value decoders),5.7
+top symbol,<snap::decompress::Decoder>::decompress                                                                                  (snappy decompression),3.16
+top symbol,parser::first_pass::sendtables::get_propinfo                                                                             (other),2.36
+top symbol,core::ptr::drop_glue::<parser::second_pass::variants::Variant>                                                           (other),2.23
+top symbol,malloc_consolidate                                                                                                       (allocation and copying),2.05
+top symbol,<parser::second_pass::variants::Variant as core::clone::Clone>::clone                                                    (other),2.03
+top symbol,"<phf::map::Map<&str, u64>>::get_entry::<str>                                                                             (other)",1.88
+top symbol,_int_malloc                                                                                                              (allocation and copying),1.85
+top symbol,<parser::second_pass::parser_settings::SecondPassParser>::parse_user_cmd                                                 (other),1.59
+top symbol,unlink_chunk.isra.0                                                                                                      (other),1.57
+top symbol,prost::encoding::uint32::merge::<&mut &[u8]>                                                                             (protobuf decoding (prost)),1.51
+top symbol,<csgoproto::protobuf::CsgoInputHistoryEntryPb as prost::message::Message>::merge_field::<&mut &[u8]>                     (protobuf decoding (prost)),1.49
+top symbol,<parser::second_pass::parser_settings::SecondPassParser>::listen_for_events                                              (other),1.48
+top symbol,__memcmp_evex_movbe                                                                                                      (other),1.46
+top symbol,malloc                                                                                                                   (allocation and copying),1.25
+top symbol,<siphasher::sip128::Hasher<siphasher::sip128::Sip13Rounds>>::finish128_with_state                                        (other),1.16
+top symbol,cfree@GLIBC_2.2.5                                                                                                        (allocation and copying),1.14
+top symbol,_int_free                                                                                                                (allocation and copying),1.11
+top symbol,<parser::first_pass::read_bits::Bitreader>::read_ubit_var_fp                                                             (bit reading),1.03
+top symbol,"prost::encoding::merge_loop::<csgoproto::protobuf::CsgoInputHistoryEntryPb, prost::encoding::message::merge<csgoproto::p (protobuf decoding (prost))",1.01

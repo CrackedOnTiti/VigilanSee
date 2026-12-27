@@ -1,0 +1,5 @@
+# Build output and fuzzing state stay local (corpora and crash files are never committed).
+target/
+rust/fuzz/corpus/
+rust/fuzz/artifacts/
+rust/fuzz/coverage/

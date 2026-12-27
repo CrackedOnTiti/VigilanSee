@@ -1,0 +1,14 @@
+request,props,multithreaded,blocking_props
+today_ticks,31,False,ducked
+minimal,3,True,
+p2_same,7,True,
+wide,164,False,ducked next_attack_time duck_time_ms fall_velo in_crouch crouch_state ducking in_duck_jump jump_time_ms last_duck_time total_ammo_left
+props:1,1,True,
+props:2,2,True,
+props:4,4,True,
+props:8,8,True,
+props:16,16,True,
+props:32,32,False,ducked
+props:64,64,False,ducked
+props:128,128,False,ducked next_attack_time duck_time_ms fall_velo in_crouch crouch_state ducking in_duck_jump jump_time_ms last_duck_time
+props:164,164,False,ducked next_attack_time duck_time_ms fall_velo in_crouch crouch_state ducking in_duck_jump jump_time_ms last_duck_time total_ammo_left
