@@ -267,6 +267,17 @@ def test_old_tick_projection_still_reads_without_comparison_columns(tables, tmp_
         schema.to_arrow(old, "ticks")
 
 
+def test_demo_keeps_last_known_name_without_a_team_column(raw_ticks, raw_events):
+    raw = raw_ticks.drop(columns="team_clan_name").sort_values("tick", ascending=False)
+    player = raw["steamid"] == int(P1)
+    last = raw.loc[player, "tick"].max()
+    raw.loc[player & (raw["tick"] == last - 1), "name"] = "new name"
+    raw.loc[player & (raw["tick"] == last), "name"] = None
+    demo = transform(raw, raw_events, {}, IDENT, None)["demo"].set_index("steamid")
+    assert demo.loc[P1, "name"] == "new name"
+    assert demo["team"].isna().all()
+
+
 def test_read_selects_columns_in_parquet(tables, tmp_path, monkeypatch):
     path = tmp_path / "ticks.parquet"
     schema.write(tables["ticks"], "ticks", path)
