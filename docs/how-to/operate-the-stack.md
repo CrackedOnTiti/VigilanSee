@@ -66,16 +66,23 @@ It survives `docker compose down` and is deleted by `docker compose down -v`. Th
 
 With the stack running, dump the database to a folder outside the checkout. Inside the checkout, Git can pick the file up and `COPY . .` sends it to Docker.
 
+The dump goes to a private temporary file in the same folder first. It replaces the previous dump only if `pg_dump` succeeded, the file is not empty and `pg_dump` wrote it to the end. If any step fails, the temporary file is removed and the previous dump stays as it was:
+
 ```bash
 mkdir -p ~/vigilansee-backups
-docker compose exec -T db pg_dump -U vigilansee -d vigilansee > ~/vigilansee-backups/vigilansee.sql
+if tmp=$(mktemp ~/vigilansee-backups/.vigilansee.sql.XXXXXX) \
+  && docker compose exec -T db pg_dump -U vigilansee -d vigilansee > "$tmp" \
+  && test -s "$tmp" \
+  && grep -q 'PostgreSQL database dump complete' "$tmp" \
+  && mv "$tmp" ~/vigilansee-backups/vigilansee.sql; then
+  echo "dump OK"
+else
+  rm -f -- "$tmp"
+  echo "dump FAILED, previous dump kept"
+fi
 ```
 
-Check that the dump is not empty and that `pg_dump` wrote it to the end:
-
-```bash
-test -s ~/vigilansee-backups/vigilansee.sql && grep -q 'PostgreSQL database dump complete' ~/vigilansee-backups/vigilansee.sql && echo "dump OK"
-```
+`mktemp` creates the file readable by you only. In the same folder, `mv` replaces the previous dump in one step, so there is never a half-written `vigilansee.sql`.
 
 If it does not print `dump OK`, do not go on to the restore: `docker compose down -v` would delete the only good copy.
 
