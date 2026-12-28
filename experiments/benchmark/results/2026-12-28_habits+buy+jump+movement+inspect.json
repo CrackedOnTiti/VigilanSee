@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-28",
+  "features": "habits,buy,jump,movement,inspect",
+  "configs": [
+    "global",
+    "k2",
+    "straub"
+  ],
+  "rows": [
+    "lomo",
+    "chrono",
+    "xteam",
+    "teammate",
+    "zhang-a",
+    "zhang-b"
+  ],
+  "pending_rows": {
+    "teammate": "issue #33"
+  },
+  "unavailable_rows": {},
+  "seed": 0,
+  "bootstrap_resamples": 1000,
+  "fast": false,
+  "zhang_folds": 6,
+  "git_commit": "85cb9d9df792a8539ee29ab0d1db077b480ab55f",
+  "fingerprints": "data/fingerprints",
+  "counts": "data/counts",
+  "count_groups": [
+    "jump",
+    "movement",
+    "inspect"
+  ],
+  "count_maps": 14,
+  "count_source": {
+    "ticks": "data/v1/ticks",
+    "maps": 14
+  },
+  "python": "3.13.18",
+  "numpy": "2.5.5",
+  "pandas": "3.1.1",
+  "runtime_s": 336.7,
+  "task_runtime_s": {
+    "lomo/global": 42.9,
+    "lomo/k2": 55.7,
+    "lomo/straub": 254.0,
+    "chrono/global": 17.5,
+    "chrono/k2": 36.3,
+    "chrono/straub": 281.0,
+    "xteam/global": 24.1,
+    "xteam/k2": 27.8,
+    "xteam/straub": 214.9,
+    "zhang": 42.8
+  }
+}
