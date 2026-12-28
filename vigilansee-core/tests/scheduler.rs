@@ -100,6 +100,23 @@ struct Shared {
     panic_in_score: Mutex<HashSet<String>>,
     /// Demo ids whose scoring returns an error.
     fail_score: Mutex<HashSet<String>>,
+    /// File name whose admission waits until a scoring panic has happened.
+    admit_waits_for_score_panic: Mutex<Option<String>>,
+    /// Set while a scoring panic unwinds.
+    score_panicked: (Mutex<bool>, Condvar),
+}
+
+/// Sets `Shared::score_panicked` when dropped during a panic.
+struct PanicFlag<'a>(&'a Shared);
+
+impl Drop for PanicFlag<'_> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            let (panicked, signal) = &self.0.score_panicked;
+            *panicked.lock().unwrap() = true;
+            signal.notify_all();
+        }
+    }
 }
 
 /// One fake for all four stages.
@@ -111,6 +128,23 @@ impl Admit for Fake {
         let root = &self.0.root;
         let file = name.to_string_lossy().into_owned();
         self.0.admit_calls.lock().unwrap().push(file.clone());
+        if self
+            .0
+            .admit_waits_for_score_panic
+            .lock()
+            .unwrap()
+            .as_deref()
+            == Some(file.as_str())
+        {
+            let (panicked, signal) = &self.0.score_panicked;
+            let guard = panicked.lock().unwrap();
+            // Bounded, so a failed test does not leave a thread blocked forever.
+            let _ = signal
+                .wait_timeout_while(guard, TIMEOUT, |panicked| !*panicked)
+                .unwrap();
+            // The scoring task is still unwinding: let it end before this admission returns.
+            std::thread::sleep(Duration::from_millis(50));
+        }
         if self.0.fail_admit_once.lock().unwrap().remove(&file) {
             return Err(Failure("disk busy".into()));
         }
@@ -224,6 +258,7 @@ impl Score for Fake {
             let _ = tx.send(id.0.clone());
         }
         if self.0.panic_in_score.lock().unwrap().contains(&id.0) {
+            let _flag = PanicFlag(&self.0);
             panic!("score bug");
         }
         if self.0.fail_score.lock().unwrap().contains(&id.0) {
@@ -863,6 +898,36 @@ async fn a_scoring_panic_during_shutdown_makes_stop_return_an_error() {
     assert_eq!(result, Err(RunError::ScoringStopped));
     assert_eq!(stored(&shared), ["late"]);
     assert!(scored(&shared).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn no_admission_or_parse_starts_once_scoring_is_gone() {
+    let dir = TempDir::new("score-panic-admission");
+    for (file, id) in [("1.dem", "first"), ("2.dem", "second"), ("3.dem", "third")] {
+        dir.drop_demo(file, id);
+    }
+    let fake = fake(&dir, Duration::ZERO);
+    fake.0.panic_in_score.lock().unwrap().insert("first".into());
+    // The scan admits "1.dem", then waits in the admission of "2.dem" until scoring of
+    // "first" has panicked. That admission may finish; nothing may start after it.
+    *fake.0.admit_waits_for_score_panic.lock().unwrap() = Some("2.dem".into());
+    let shared = fake.0.clone();
+
+    let run = scheduler(&fake, 1).run(std::future::pending::<()>());
+    let result = tokio::time::timeout(TIMEOUT, run)
+        .await
+        .expect("the scheduler kept running after scoring died");
+
+    assert_eq!(result, Err(RunError::ScoringStopped));
+    assert_eq!(*shared.admit_calls.lock().unwrap(), ["1.dem", "2.dem"]);
+    assert_eq!(
+        dir.list("incoming"),
+        ["3.dem"],
+        "admitted after scoring died"
+    );
+    assert_eq!(parse_calls(&shared), ["first"], "parsed after scoring died");
+    // Admitted while scoring died: still in quarantine for restart recovery.
+    assert_eq!(pending_ids(&fake), ["second"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

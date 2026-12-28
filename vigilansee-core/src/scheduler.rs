@@ -335,7 +335,9 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
     ///
     /// Scoring runs on its own task. A `Score` error only ends the scoring of that demo. If the
     /// task itself ends (a `Score` call panics), `run` sees it at once, stops scanning and
-    /// shuts down as above, then returns `RunError::ScoringStopped`. It returns the same error
+    /// shuts down as above, then returns `RunError::ScoringStopped`. From then on no new
+    /// admission and no new parse starts: an admission already in flight may finish, its demo
+    /// stays in quarantine and the files after it stay in `incoming/`. It returns the same error
     /// if the scoring task ends with a panic during shutdown. When both happen,
     /// `NoParseWorkerLeft` is returned and the scoring failure is logged.
     pub async fn run(self, shutdown: impl Future<Output = ()>) -> Result<(), RunError> {
@@ -356,6 +358,8 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
                 self.config.parse_timeout,
             ));
         }
+        // Lets the scan see that scoring is gone without keeping the scoring queue open.
+        let scoring = score_tx.downgrade();
         drop(score_tx);
         let mut scorer = tokio::spawn(score_loop(score_rx, self.score.clone()));
         // Set once the scoring task has been joined, so it is never polled again.
@@ -394,7 +398,7 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
                         Ok(()) => debug!("scoring finished, no parse worker can send"),
                     }
                 }
-                _ = ticker.tick() => self.scan(&mut seen, &parse_tx).await,
+                _ = ticker.tick() => self.scan(&mut seen, &parse_tx, &scoring).await,
             }
         };
 
@@ -449,8 +453,15 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
         }
     }
 
-    /// Lists `incoming/` once and queues every demo not seen before in this session.
-    async fn scan(&self, seen: &mut HashSet<DemoId>, parse_tx: &mpsc::UnboundedSender<Admitted>) {
+    /// Lists `incoming/` once and queues every demo not seen before in this session. Stops
+    /// before the next admission once scoring is gone: the admission in flight may finish,
+    /// the files after it stay in `incoming/`.
+    async fn scan(
+        &self,
+        seen: &mut HashSet<DemoId>,
+        parse_tx: &mpsc::UnboundedSender<Admitted>,
+        scoring: &mpsc::WeakUnboundedSender<DemoId>,
+    ) {
         let names = match list_files(&self.config.incoming) {
             Ok(names) => names,
             Err(err) => {
@@ -463,6 +474,10 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
         }
 
         for name in names {
+            if scoring_gone(scoring) {
+                warn!("scoring is gone, scan stopped");
+                return;
+            }
             let admit = self.admit.clone();
             match spawn_blocking(move || admit.admit(&name)).await {
                 Ok(Ok(demo)) => enqueue(seen, parse_tx, demo, "admitted"),
@@ -471,6 +486,12 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
             }
         }
     }
+}
+
+/// True once the scoring queue is closed (the scoring task ended) or has no sender left
+/// (every parse worker is gone).
+fn scoring_gone(scoring: &mpsc::WeakUnboundedSender<DemoId>) -> bool {
+    scoring.upgrade().is_none_or(|tx| tx.is_closed())
 }
 
 /// Queues a demo unless its hash was already queued in this session.
@@ -529,6 +550,13 @@ async fn parse_worker<A: Admit, P: Parse, S: Store>(
         };
         // The signal may come while this worker waited for the queue lock.
         if *stop.borrow() {
+            return;
+        }
+        // No new parse once scoring is gone. The worker stays alive until the stop signal, so
+        // `run` reports the scoring failure, not a lost worker. The demo stays in quarantine.
+        if score_tx.is_closed() {
+            error!(demo = %demo.id, "scoring is gone, the demo stays in quarantine");
+            let _ = stop.wait_for(|stop| *stop).await;
             return;
         }
         let id = demo.id.clone();
