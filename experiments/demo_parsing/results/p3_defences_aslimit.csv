@@ -1,0 +1,11 @@
+demo,tool,rlimit_as_gib,status,wall_s,maxrss_mb,stderr_tail
+fut-vs-spirit-m3-ancient,python today_full,2,signal SIGABRT,10.14,1296.8,note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+fut-vs-spirit-m3-ancient,dp2_direct today,2,ok,11.87,1281.8,
+fut-vs-spirit-m3-ancient,python today_full,3,signal SIGABRT,12.17,1817.7,note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+fut-vs-spirit-m3-ancient,dp2_direct today,3,ok,12.37,1281.9,
+fut-vs-spirit-m3-ancient,python today_full,4,signal SIGABRT,11.21,1819.5,note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+fut-vs-spirit-m3-ancient,dp2_direct today,4,ok,10.59,1281.9,
+fut-vs-spirit-m3-ancient,python today_full,6,ok,17.3,3160.3,
+fut-vs-spirit-m3-ancient,dp2_direct today,6,ok,11.11,1281.9,
+fut-vs-spirit-m3-ancient,python today_full,8,ok,16.79,3106.5,
+fut-vs-spirit-m3-ancient,dp2_direct today,8,ok,10.69,1281.9,

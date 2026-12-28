@@ -1,0 +1,28 @@
+{
+ "tool": "demoparser2 0.42.2 (Python API)",
+ "workers": 2,
+ "minutes_per_worker": 100.0,
+ "duration_s": 6000.8,
+ "executions": 271728,
+ "executions_per_s": 45.3,
+ "outcomes": {
+  "ok": 38820,
+  "panic": 59282,
+  "exception": 173560,
+  "hang": 41,
+  "signal": 25
+ },
+ "distinct_findings": 26,
+ "limits": {
+  "RLIMIT_AS_GiB": 4,
+  "RLIMIT_CPU_s": 20,
+  "wall_s": 20.0
+ },
+ "machine": {
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "logical_cpus": 4,
+  "ram_gib": 15.7,
+  "os": "Linux 6.18.44-fc-v5796",
+  "python": "3.13.18"
+ }
+}

@@ -18,7 +18,9 @@
 
 use ahash::AHashMap;
 use memmap2::Mmap;
-use parser::first_pass::parser_settings::{check_multithreadability, rm_user_friendly_names, FirstPassParser, ParserInputs};
+use parser::first_pass::parser_settings::{
+    check_multithreadability, rm_user_friendly_names, FirstPassParser, ParserInputs,
+};
 use parser::parse_demo::{Parser, ParsingMode};
 use parser::second_pass::parser_settings::create_huffman_lookup_table;
 use parser::second_pass::variants::{PropColumn, VarVec};
@@ -81,7 +83,11 @@ fn column_len(col: &PropColumn) -> usize {
 }
 
 /// One full parse. Returns (seconds, rows, columns, events, per-column checksums).
-fn run(bytes: &[u8], settings: ParserInputs, mode: ParsingMode) -> (f64, usize, usize, usize, Value) {
+fn run(
+    bytes: &[u8],
+    settings: ParserInputs,
+    mode: ParsingMode,
+) -> (f64, usize, usize, usize, Value) {
     let mut parser = Parser::new(settings, mode);
     let t = Instant::now();
     let out = parser.parse_demo(bytes).expect("parse");
@@ -96,7 +102,10 @@ fn run(bytes: &[u8], settings: ParserInputs, mode: ParsingMode) -> (f64, usize, 
         if let Some(col) = out.df.get(&info.id) {
             let mut h = DefaultHasher::new();
             format!("{:?}", col.data).hash(&mut h);
-            sums.insert(info.prop_friendly_name.clone(), json!(format!("{:016x}", h.finish())));
+            sums.insert(
+                info.prop_friendly_name.clone(),
+                json!(format!("{:016x}", h.finish())),
+            );
         }
     }
     (secs, rows, cols, out.game_events.len(), Value::Object(sums))
@@ -130,12 +139,19 @@ fn cell(col: &PropColumn, i: usize) -> String {
 fn compare_modes(bytes: &[u8], huf: &Vec<(u8, u8)>, props: &[String]) -> Value {
     let none: Vec<String> = vec![];
     let mut outs = vec![];
-    for mode in [ParsingMode::ForceSingleThreaded, ParsingMode::ForceMultiThreaded] {
+    for mode in [
+        ParsingMode::ForceSingleThreaded,
+        ParsingMode::ForceMultiThreaded,
+    ] {
         let mut parser = Parser::new(inputs(huf, props, &none, true), mode);
         outs.push(parser.parse_demo(bytes).expect("parse"));
     }
     let by_name = |o: &parser::parse_demo::DemoOutput| -> AHashMap<String, u32> {
-        o.prop_controller.prop_infos.iter().map(|p| (p.prop_friendly_name.clone(), p.id)).collect()
+        o.prop_controller
+            .prop_infos
+            .iter()
+            .map(|p| (p.prop_friendly_name.clone(), p.id))
+            .collect()
     };
     let (st, mt) = (&outs[0], &outs[1]);
     let (st_ids, mt_ids) = (by_name(st), by_name(mt));
@@ -151,10 +167,15 @@ fn compare_modes(bytes: &[u8], huf: &Vec<(u8, u8)>, props: &[String]) -> Value {
     let mut report = serde_json::Map::new();
     let st_rows = column_len(&st_tick);
     let matched: Vec<(usize, usize)> = (0..st_rows)
-        .filter_map(|i| mt_row.get(&(cell(&st_tick, i), cell(&st_sid, i))).map(|&j| (i, j)))
+        .filter_map(|i| {
+            mt_row
+                .get(&(cell(&st_tick, i), cell(&st_sid, i)))
+                .map(|&j| (i, j))
+        })
         .collect();
     for (name, id) in &st_ids {
-        let (Some(a), Some(b)) = (st.df.get(id), mt_ids.get(name).and_then(|j| mt.df.get(j))) else {
+        let (Some(a), Some(b)) = (st.df.get(id), mt_ids.get(name).and_then(|j| mt.df.get(j)))
+        else {
             continue;
         };
         let mut differing = 0usize;
@@ -162,13 +183,22 @@ fn compare_modes(bytes: &[u8], huf: &Vec<(u8, u8)>, props: &[String]) -> Value {
         for &(i, j) in &matched {
             if cell(a, i) != cell(b, j) {
                 differing += 1;
-                ticks.insert(cell(&st_tick, i).trim_start_matches("Some(").trim_end_matches(')').parse::<i64>().unwrap_or(-1));
+                ticks.insert(
+                    cell(&st_tick, i)
+                        .trim_start_matches("Some(")
+                        .trim_end_matches(')')
+                        .parse::<i64>()
+                        .unwrap_or(-1),
+                );
             }
         }
-        report.insert(name.clone(), json!({
-            "differing_rows": differing, "differing_ticks": ticks.len(),
-            "first_ticks": ticks.iter().take(12).collect::<Vec<_>>(),
-        }));
+        report.insert(
+            name.clone(),
+            json!({
+                "differing_rows": differing, "differing_ticks": ticks.len(),
+                "first_ticks": ticks.iter().take(12).collect::<Vec<_>>(),
+            }),
+        );
     }
     json!({"st_rows": st_rows, "mt_rows": column_len(&mt_tick), "matched_rows": matched.len(), "columns": report})
 }
@@ -202,10 +232,12 @@ fn main() {
         "mt" => ParsingMode::ForceMultiThreaded,
         _ => ParsingMode::Normal,
     };
-    let req_path = args.get(4).cloned().unwrap_or_else(|| {
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../requests.json").to_string()
-    });
-    let requests: Value = serde_json::from_str(&std::fs::read_to_string(req_path).unwrap()).unwrap();
+    let req_path = args
+        .get(4)
+        .cloned()
+        .unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../requests.json").to_string());
+    let requests: Value =
+        serde_json::from_str(&std::fs::read_to_string(req_path).unwrap()).unwrap();
 
     let start = Instant::now();
     let file = File::open(demo).expect("open demo");
@@ -237,11 +269,39 @@ fn main() {
             calls.push(json!({"call": "header", "s": t.elapsed().as_secs_f64()}));
             cols = header.len();
         }
-        "events_today" => record("events", run(&mmap, inputs(&huf, &none, &list(&requests, "today_events"), true), mode())),
-        "events_all" => record("events", run(&mmap, inputs(&huf, &none, &["all".to_string()], true), mode())),
+        "events_today" => record(
+            "events",
+            run(
+                &mmap,
+                inputs(&huf, &none, &list(&requests, "today_events"), true),
+                mode(),
+            ),
+        ),
+        "events_all" => record(
+            "events",
+            run(
+                &mmap,
+                inputs(&huf, &none, &["all".to_string()], true),
+                mode(),
+            ),
+        ),
         "today" => {
-            record("ticks", run(&mmap, inputs(&huf, &list(&requests, "today_ticks"), &none, true), mode()));
-            record("events", run(&mmap, inputs(&huf, &none, &list(&requests, "today_events"), true), mode()));
+            record(
+                "ticks",
+                run(
+                    &mmap,
+                    inputs(&huf, &list(&requests, "today_ticks"), &none, true),
+                    mode(),
+                ),
+            );
+            record(
+                "events",
+                run(
+                    &mmap,
+                    inputs(&huf, &none, &list(&requests, "today_events"), true),
+                    mode(),
+                ),
+            );
         }
         "today_no_ducked" | "ducked_only" => {
             // `ducked` is the one prop of today's request in NON_MULTITHREADABLE_PROPS.
@@ -251,16 +311,23 @@ fn main() {
             } else {
                 today.into_iter().filter(|p| p != "ducked").collect()
             };
-            record("ticks", run(&mmap, inputs(&huf, &props, &none, true), mode()));
+            record(
+                "ticks",
+                run(&mmap, inputs(&huf, &props, &none, true), mode()),
+            );
         }
         "mt_check" => {
             // demoparser's own choice of single- or multi-threaded second pass, per prop set.
-            let mut sets: Vec<(String, Vec<String>)> = ["today_ticks", "minimal", "p2_same", "wide"]
-                .iter()
-                .map(|k| (k.to_string(), list(&requests, k)))
-                .collect();
+            let mut sets: Vec<(String, Vec<String>)> =
+                ["today_ticks", "minimal", "p2_same", "wide"]
+                    .iter()
+                    .map(|k| (k.to_string(), list(&requests, k)))
+                    .collect();
             for n in [1, 2, 4, 8, 16, 32, 64, 128, 164] {
-                sets.push((format!("props:{n}"), list(&requests, "wide").into_iter().take(n).collect()));
+                sets.push((
+                    format!("props:{n}"),
+                    list(&requests, "wide").into_iter().take(n).collect(),
+                ));
             }
             for (name, props) in sets {
                 let real = rm_user_friendly_names(&props).expect("prop names");
@@ -285,16 +352,31 @@ fn main() {
         }
         "today_onepass" => {
             // Props and events in one parse: the Rust API allows it, the Python API does not.
-            let settings = inputs(&huf, &list(&requests, "today_ticks"), &list(&requests, "today_events"), true);
+            let settings = inputs(
+                &huf,
+                &list(&requests, "today_ticks"),
+                &list(&requests, "today_events"),
+                true,
+            );
             record("ticks+events", run(&mmap, settings, mode()));
         }
         name if name.starts_with("props:") => {
             let n: usize = name[6..].parse().expect("props:N");
             let wide = list(&requests, "wide");
             let props: Vec<String> = wide.into_iter().take(n).collect();
-            record("ticks", run(&mmap, inputs(&huf, &props, &none, true), mode()));
+            record(
+                "ticks",
+                run(&mmap, inputs(&huf, &props, &none, true), mode()),
+            );
         }
-        key => record("ticks", run(&mmap, inputs(&huf, &list(&requests, key), &none, true), mode())),
+        key => record(
+            "ticks",
+            run(
+                &mmap,
+                inputs(&huf, &list(&requests, key), &none, true),
+                mode(),
+            ),
+        ),
     }
     let (user, sys, maxrss_kb) = rusage();
     println!(

@@ -1,0 +1,18 @@
+name,bytes,frames,source
+fokus-vs-aurora-m3-dust2_p0.dem,116086,31,"fokus-vs-aurora-m3-dust2, first 0 packets"
+fokus-vs-aurora-m3-dust2.bin,98236,,"fokus-vs-aurora-m3-dust2, send tables payload"
+fokus-vs-aurora-m3-dust2_p16.dem,182815,48,"fokus-vs-aurora-m3-dust2, first 16 packets"
+fokus-vs-aurora-m3-dust2_p128.dem,318777,160,"fokus-vs-aurora-m3-dust2, first 128 packets"
+fokus-vs-aurora-m3-dust2_p1024.dem,1573908,1056,"fokus-vs-aurora-m3-dust2, first 1024 packets"
+heroic-vs-gentle-mates-m2-mirage_p0.dem,197459,31,"heroic-vs-gentle-mates-m2-mirage, first 0 packets"
+heroic-vs-gentle-mates-m2-mirage.bin,98194,,"heroic-vs-gentle-mates-m2-mirage, send tables payload"
+heroic-vs-gentle-mates-m2-mirage_p16.dem,310946,48,"heroic-vs-gentle-mates-m2-mirage, first 16 packets"
+heroic-vs-gentle-mates-m2-mirage_p128.dem,652518,160,"heroic-vs-gentle-mates-m2-mirage, first 128 packets"
+heroic-vs-gentle-mates-m2-mirage_p1024.dem,2741050,1056,"heroic-vs-gentle-mates-m2-mirage, first 1024 packets"
+gen_empty.dem,0,,generated
+gen_magic_only.dem,8,,generated
+gen_header_only.dem,16,,generated
+gen_header_stop.dem,19,,generated
+gen_wrong_magic.dem,19,,generated
+gen_frame_4gib.dem,23,,generated
+gen_snappy_claims_1gib.dem,44,,generated
