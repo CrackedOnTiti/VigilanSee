@@ -66,25 +66,41 @@ It survives `docker compose down` and is deleted by `docker compose down -v`. Th
 
 With the stack running, dump the database to a folder outside the checkout. Inside the checkout, Git can pick the file up and `COPY . .` sends it to Docker.
 
-The dump goes to a private temporary file in the same folder first. It replaces the previous dump only if `pg_dump` succeeded, the file is not empty and `pg_dump` wrote it to the end. If any step fails, the temporary file is removed and the previous dump stays as it was:
+The dump goes to a private temporary file in the same folder first. It replaces the previous dump only if `pg_dump` succeeded and wrote the dump to the end. The end is checked on the last non-empty line: it must be the `\unrestrict` command with the same key as the `\restrict` command near the start of the file. A data row cannot fake it: in the dump's data sections every backslash is doubled, so no row starts with a single `\`. If any step fails, the temporary file is removed, the previous dump stays as it was and the block ends with a non-zero status:
 
 ```bash
 mkdir -p ~/vigilansee-backups
 if tmp=$(mktemp ~/vigilansee-backups/.vigilansee.sql.XXXXXX) \
   && docker compose exec -T db pg_dump -U vigilansee -d vigilansee > "$tmp" \
-  && test -s "$tmp" \
-  && grep -q 'PostgreSQL database dump complete' "$tmp" \
+  && key=$(sed -n 's/^\\restrict \([[:alnum:]]*\)$/\1/p' "$tmp" | head -n 1) \
+  && test -n "$key" \
+  && test "$(grep -v '^[[:space:]]*$' "$tmp" | tail -n 1)" = "\\unrestrict $key" \
   && mv "$tmp" ~/vigilansee-backups/vigilansee.sql; then
   echo "dump OK"
 else
   rm -f -- "$tmp"
-  echo "dump FAILED, previous dump kept"
+  echo "dump FAILED, previous dump kept" >&2
+  false
 fi
 ```
 
-`mktemp` creates the file readable by you only. In the same folder, `mv` replaces the previous dump in one step, so there is never a half-written `vigilansee.sql`.
+`mktemp` creates the file readable by you only. In the same folder, `mv` replaces the previous dump in one step, so there is never a half-written `vigilansee.sql`. The last command, `false`, gives a script the failure status; pasted into a terminal, it does not close the shell.
+
+The check needs a `pg_dump` that writes the `\restrict` and `\unrestrict` lines: 13.22, 14.19, 15.14, 16.10, 17.6 or a later minor release, or 18 and later. Checked with the official `postgres` images: 13.22, 14.19, 15.14, 16.10, 17.6 and 18 write them; 13.21, 14.18, 15.13, 16.9 and 17.5 do not. `pg_dump` runs in the `db` container, so it is the version of the `postgres:16` image: see it with `docker compose exec db pg_dump --version`. With an older client the check always fails: pull a newer image with `docker compose pull db` and recreate the container with `docker compose up -d db` (the volume is kept), then dump again.
 
 If it does not print `dump OK`, do not go on to the restore: `docker compose down -v` would delete the only good copy.
+
+Before you remove the original volume, restore the dump into a separate, temporary database and check it, then remove that database:
+
+```bash
+docker compose exec -T db createdb -U vigilansee vigilansee_restore_check
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -q -U vigilansee -d vigilansee_restore_check < ~/vigilansee-backups/vigilansee.sql
+docker compose exec -T db psql -U vigilansee -d vigilansee_restore_check -c 'SELECT count(*) FROM players;'
+docker compose exec -T db psql -U vigilansee -d vigilansee -c 'SELECT count(*) FROM players;'
+docker compose exec -T db dropdb -U vigilansee vigilansee_restore_check
+```
+
+The restore must end without an error, and the two counts must match. If the restore fails, the dump is not usable: keep the volume and find the cause first.
 
 ### Restore
 
