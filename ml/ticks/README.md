@@ -2,9 +2,16 @@
 
 Held buttons now prefer the player command on each tick. The previous signals remain in
 `legacy_btn_*` for comparison. See [the schema](SCHEMA.md) for the fallback on missing commands.
-Existing Parquet files are skipped by default. Use a separate output folder for comparisons
-so the old tables remain available. Rebuild all three tables together because the inspect and
-jump events use the held flags. Files from the previous extractor remain readable with
+The extractor skips a part when all three files exist and its staging directory is gone.
+Rerun without `--force` to retry interrupted writes. If a forced refresh stopped before
+writing began, the old files are still complete. Use `--force` again to refresh them.
+Run one extractor per output folder. It can use multiple workers. Wait for the run to finish
+before reading the tables.
+A retry cannot detect mixed or damaged files from older runs. Use `--force` if in doubt.
+
+Use a separate output folder for comparisons so the old tables remain available.
+Rebuild all three tables together because the inspect and jump events use the held flags.
+Files from the previous extractor remain readable with
 `schema.read()`. The new fields come after the original columns. Old files lack these fields
 and cannot pass the new write validation. Do not mix files from both versions in one experiment.
 The storage figures in [SCHEMA.md](SCHEMA.md) predate the extra columns.

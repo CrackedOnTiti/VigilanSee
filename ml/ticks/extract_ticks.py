@@ -8,7 +8,7 @@ Usage: uv run ml/ticks/extract_ticks.py <demo.dem | folder> [--out data/ticks] [
 
 Writes data/ticks/<match_folder>/<map_game>/{ticks,events,demo}[-pN].parquet. Split files share a
 folder and are submitted in numeric part order. Duplicate output paths stop the batch before parsing.
-Demos already extracted are skipped unless --force.
+Complete parts are skipped unless --force. Retry interrupted writes on the next run.
 
 parse_demo() is the only function touching demoparser2; everything it returns goes through
 transform.py, which is tested on fake frames. Checked end to end on 14 real HLTV maps (README.md).
@@ -49,6 +49,10 @@ def played_on(path: Path) -> str:
     return dt.datetime.fromtimestamp(path.stat().st_mtime, dt.UTC).date().isoformat()
 
 
+def staging_dir(ident: DemoId, out: Path) -> Path:
+    return ident.output_dir(out) / f".writing-{ident.part}"
+
+
 def extract_one(dem: Path, out: Path) -> str:
     """Parse, transform, validate and write the three tables of one demo (runs in a worker)."""
     start, ident = time.time(), DemoId.of(dem)
@@ -57,8 +61,15 @@ def extract_one(dem: Path, out: Path) -> str:
     # Validate every table before the first write. Reuse the converted buffers.
     validated = {name: schema.to_arrow(frame, name) for name, frame in tables.items()}
     del tables
+    # The directory marks this part incomplete even if a forced refresh leaves three files.
+    staging = staging_dir(ident, out)
+    staging.mkdir(parents=True, exist_ok=True)
+    paths = {name: ident.output_path(out, name) for name in validated}
     for name, arrow in validated.items():
-        schema.write_arrow(arrow, name, ident.output_path(out, name))
+        schema.write_arrow(arrow, name, staging / f"{name}.tmp")
+    for name, path in paths.items():
+        (staging / f"{name}.tmp").replace(path)
+    staging.rmdir()
     note = f", no source for buttons: {missing}" if missing else ""
     return (f"{dem.name}: {len(validated['ticks'])} tick rows, {len(validated['events'])} events, "
             f"{len(validated['demo'])} players{note}, {time.time() - start:.0f}s")
@@ -75,7 +86,9 @@ def demos_to_process(target: Path, out: Path, force: bool) -> list[Path]:
         if key in sources:
             raise ValueError(f"Duplicate output for {sources[key]} and {demo}: {key[0]}")
         sources[key] = demo
-        if force or not ident.output_path(out, "ticks").exists():
+        if force or staging_dir(ident, out).exists() or not all(
+            ident.output_path(out, name).is_file() for name in schema.TABLES
+        ):
             pending.append(key)
     return [sources[key] for key in sorted(pending)]
 

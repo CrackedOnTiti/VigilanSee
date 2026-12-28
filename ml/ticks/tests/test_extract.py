@@ -60,9 +60,12 @@ def test_submit_parts_in_numeric_order_and_skip_existing_outputs(tmp_path):
     demos = [tmp_path / f"map-p{i}.dem" for i in (1, 2, 3, 9, 10)]
     for path in reversed(demos):
         path.touch()
-    existing = DemoId.of(demos[1]).output_path(out, "ticks")
-    existing.parent.mkdir(parents=True)
-    existing.touch()
+    complete = DemoId.of(demos[1])
+    complete.output_dir(out).mkdir(parents=True)
+    for name in schema.TABLES:
+        complete.output_path(out, name).touch()
+    # Earlier extractors could leave ticks alone, without a staging directory.
+    DemoId.of(demos[0]).output_path(out, "ticks").touch()
     assert extractor.demos_to_process(tmp_path, out, force=True) == demos
     assert extractor.demos_to_process(tmp_path, out, force=False) == [demos[0], *demos[2:]]
 
@@ -363,6 +366,39 @@ def test_tick_storage_keeps_arrow_schema_categories_and_float_bits(tables, tmp_p
     assert "RLE_DICTIONARY" in encodings["steamid"]
     assert "DELTA_BINARY_PACKED" in encodings["tick"]
     assert "PLAIN" in encodings["x"] and "RLE_DICTIONARY" not in encodings["x"]
+
+
+@pytest.mark.parametrize("step", ["write", "replace"])
+@pytest.mark.parametrize("refresh", [False, True])
+def test_retry_interrupted_part(tmp_path, tables, monkeypatch, step, refresh):
+    source = tmp_path / "map-p2.dem"
+    source.touch()
+    out = tmp_path / "out"
+    ident = DemoId.of(source)
+    paths = [ident.output_path(out, name) for name in tables]
+    if refresh:
+        paths[0].parent.mkdir(parents=True)
+        for path in paths:
+            path.write_bytes(b"old")
+    monkeypatch.setattr(extractor, "parse_demo", lambda _: (None, None, None))
+    monkeypatch.setattr(extractor, "transform", lambda *_: tables.copy())
+    owner, method = (schema, "write_arrow") if step == "write" else (Path, "replace")
+    original = getattr(owner, method)
+
+    def interrupt(*args):
+        original(*args)
+        raise OSError("interrupted")
+
+    with monkeypatch.context() as patch, pytest.raises(OSError, match="interrupted"):
+        patch.setattr(owner, method, interrupt)
+        extractor.extract_one(source, out)
+    if refresh and step == "write":
+        assert all(path.read_bytes() == b"old" for path in paths)
+    assert extractor.demos_to_process(source, out, force=False) == [source]
+    extractor.extract_one(source, out)
+    assert extractor.demos_to_process(source, out, force=False) == []
+    for path, (name, frame) in zip(paths, tables.items(), strict=True):
+        assert pq.read_table(path).equals(schema.to_arrow(frame, name), check_metadata=True)
 
 
 def test_extract_validates_once_before_writing(tables, tmp_path, monkeypatch):
