@@ -67,6 +67,9 @@ CACHE, OUT = Path("data/tick_features"), Path("experiments/tick_features")
 # V1 rerun inputs (experiments/V1_RERUN.md): re-extracted tick tables, command-based habits
 V1_TICKS, V1_FINGERPRINTS = Path("data/v1/ticks"), Path("data/v1/fingerprints")
 V1_CACHE = Path("data/v1/tick_features")
+FULL_TICKS, FULL_FINGERPRINTS = Path("data/full_dataset/ticks"), Path("data/full_dataset/fingerprints")
+FULL_CACHE, FULL_OUT = Path("data/full_dataset/tick_features"), Path("experiments/full_dataset")
+FULL_TRANSFERS = FULL_OUT / "transfers.json"  # written by experiments/full_dataset/manifest.py
 SEED, FOLDS, RESAMPLES = 0, 5, 1000
 NEGATIVES_PER_POSITIVE, SAME_DEMO_SHARE = 9, 0.25
 GAP_CAP = 9.0  # ml/evaluate.py: one feature counts at most 3 pooled standard deviations
@@ -178,6 +181,17 @@ def use_v1(folder: Path) -> Path:
     global TICKS, FINGERPRINTS, CACHE
     TICKS, FINGERPRINTS, CACHE = V1_TICKS, V1_FINGERPRINTS, V1_CACHE
     return folder / "v1"
+
+
+def use_full_dataset(folder: Path) -> Path:
+    """Make the full-dataset inputs (experiments/full_dataset/) the defaults of this module, transfers
+    included, and return the folder's output folder under experiments/full_dataset/. Scripts call it only
+    with --full-dataset; without it nothing changes."""
+    global TICKS, FINGERPRINTS, CACHE
+    TICKS, FINGERPRINTS, CACHE = FULL_TICKS, FULL_FINGERPRINTS, FULL_CACHE
+    TRANSFERS.clear()
+    TRANSFERS.update({name: tuple(sides) for name, sides in json.loads(FULL_TRANSFERS.read_text()).items()})
+    return FULL_OUT / folder.name
 
 
 def load_observations(ticks: Path | None = None, fingerprints: Path | None = None,
@@ -312,24 +326,30 @@ def sample_pairs(obs: pd.DataFrame, rng: np.random.Generator, cross_match: bool)
     return pd.DataFrame({"a": i[picked], "b": j[picked], "same": same[picked]})
 
 
-def transfer_pairs(obs: pd.DataFrame, transfers: dict = TRANSFERS) -> pd.DataFrame:
+def _starts(match: pd.Series, prefixes: str | list[str]) -> pd.Series:
+    """Rows whose match folder starts with the prefix, or with any of a list of prefixes."""
+    return match.str.startswith(tuple([prefixes] if isinstance(prefixes, str) else prefixes))
+
+
+def transfer_pairs(obs: pd.DataFrame, transfers: dict | None = None) -> pd.DataFrame:
     """Each transfer player's after-maps (query, column a) against his before-maps and every other
-    player's maps outside the query's match. Raises ValueError if a name matches more than one SteamID
-    or if a before prefix and an after prefix match a common match."""
+    player's maps outside the query's match. Each side is a match folder prefix or a list of them.
+    `transfers` left out: the module's TRANSFERS, read at call time. Raises ValueError if a name matches
+    more than one SteamID or if a before prefix and an after prefix match a common match."""
+    transfers = TRANSFERS if transfers is None else transfers
     matches = obs["match"].drop_duplicates()
     for name, (before, after) in transfers.items():
         ids = sorted(obs.loc[obs["name"].str.lower() == name.lower(), "player"].unique())
         if len(ids) > 1:
             raise ValueError(f"transfer {name!r} matches several SteamIDs: {ids}")
-        common = sorted(set(matches[matches.str.startswith(before)])
-                        & set(matches[matches.str.startswith(after)]))
+        common = sorted(set(matches[_starts(matches, before)]) & set(matches[_starts(matches, after)]))
         if common:
             raise ValueError(f"transfer {name!r}: before {before!r} and after {after!r} both match {common}")
     rows = []
     for name, (before, after) in transfers.items():
         mine = obs["name"].str.lower() == name.lower()
-        queries = np.flatnonzero(mine & obs["match"].str.startswith(after))
-        own = np.flatnonzero(mine & obs["match"].str.startswith(before))
+        queries = np.flatnonzero(mine & _starts(obs["match"], after))
+        own = np.flatnonzero(mine & _starts(obs["match"], before))
         for q in queries:
             others = np.flatnonzero(~mine & (obs["match"] != obs["match"].iloc[q]))
             rows += [{"a": q, "b": b, "same": True, "transfer": name} for b in own]

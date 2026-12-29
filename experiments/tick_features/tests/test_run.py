@@ -225,6 +225,34 @@ def test_transfer_prefixes_sharing_a_match_are_rejected():
         r.transfer_pairs(obs, {"a": ("y", "")})
 
 
+def test_a_transfer_side_can_be_a_list_of_match_folders():
+    obs = pd.DataFrame({"player": ["1", "1", "1", "2"], "name": ["a", "a", "a", "b"],
+                        "match": ["p-1", "q-7", "z-3", "p-1"], "demo": ["d1", "d2", "d3", "d1"]})
+    pairs = r.transfer_pairs(obs, {"a": (["p-1", "q-7"], ["z-3"])})
+    assert pairs[["a", "b", "same"]].values.tolist() == [[2, 0, True], [2, 1, True], [2, 3, False]]
+    with pytest.raises(ValueError, match="both match"):
+        r.transfer_pairs(obs, {"a": (["p-1", "z"], ["z-3"])})
+
+
+def test_the_full_dataset_switch_sets_inputs_and_transfers(tmp_path, monkeypatch):
+    moves = tmp_path / "transfers.json"
+    moves.write_text('{"a": [["p-1"], ["z-3"]]}')
+    saved = (r.TICKS, r.FINGERPRINTS, r.CACHE, dict(r.TRANSFERS))
+    monkeypatch.setattr(r, "FULL_TRANSFERS", moves)
+    try:
+        out = r.use_full_dataset(Path("experiments/per_map_norm"))
+        assert out == Path("experiments/full_dataset/per_map_norm")
+        assert (r.TICKS, r.FINGERPRINTS, r.CACHE) == (r.FULL_TICKS, r.FULL_FINGERPRINTS, r.FULL_CACHE)
+        assert r.TRANSFERS == {"a": (["p-1"], ["z-3"])}
+        obs = pd.DataFrame({"player": ["1", "1"], "name": ["a", "a"], "match": ["p-1", "z-3"],
+                            "demo": ["d1", "d2"]})
+        assert r.transfer_pairs(obs)[["a", "b", "same"]].values.tolist() == [[1, 0, True]]
+    finally:
+        r.TICKS, r.FINGERPRINTS, r.CACHE = saved[:3]
+        r.TRANSFERS.clear()
+        r.TRANSFERS.update(saved[3])
+
+
 # ---------- feature kinds ----------
 
 

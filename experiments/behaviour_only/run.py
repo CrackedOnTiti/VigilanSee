@@ -125,5 +125,10 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description="Behaviour-only feature sets on the 14 dev maps.")
     cli.add_argument("--resamples", type=int, default=tf.RESAMPLES)
     cli.add_argument("--v1", action="store_true", help="V1 rerun, see experiments/V1_RERUN.md")
+    cli.add_argument("--full-dataset", action="store_true",
+                     help="the full dataset, see experiments/full_dataset/SUMMARY.md")
     args = cli.parse_args()
-    main(args.resamples, tf.use_v1(HERE) if args.v1 else HERE)
+    if args.v1 and args.full_dataset:
+        cli.error("--v1 and --full-dataset are two data sets: choose one")
+    out = tf.use_v1(HERE) if args.v1 else tf.use_full_dataset(HERE) if args.full_dataset else HERE
+    main(args.resamples, out)
