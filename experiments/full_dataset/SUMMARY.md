@@ -83,7 +83,7 @@ From the repo root. The metadata and file list come from the Hub at the pinned r
 # 1. the dataset's metadata Parquet files (no demo) into data/full_dataset/meta/, from
 #    https://huggingface.co/datasets/blanchon/opencs2_dataset_demo/tree/912a363098feec3f220e41d68634d2f71676c28b/data
 uv run experiments/full_dataset/select.py        # data/full_dataset/selection.csv
-uv run experiments/full_dataset/fetch.py         # streams the demos (112 GB in all); rerun to retry
+uv run experiments/full_dataset/fetch.py         # streams the demos (131 GB in all, dataset_counts.csv); rerun to retry
 uv run experiments/full_dataset/manifest.py      # names, set-asides, manifest, transfers
 # 2. the comparisons, each on data/full_dataset/ (outputs in this folder)
 uv run experiments/tick_features/run.py --ticks data/full_dataset/ticks \

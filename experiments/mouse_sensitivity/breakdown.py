@@ -64,4 +64,7 @@ if __name__ == "__main__":
     import argparse
     cli = argparse.ArgumentParser(description="Stability by match without flagged maps.")
     cli.add_argument("--v1", action="store_true", help="V1 rerun, see experiments/V1_RERUN.md")
-    main(HERE / "v1" if cli.parse_args().v1 else HERE)
+    cli.add_argument("--full-dataset", action="store_true", help="reads and writes the full-dataset folder")
+    args = cli.parse_args()
+    full = HERE.parents[1] / "experiments" / "full_dataset" / "followups" / HERE.name
+    main(HERE / "v1" if args.v1 else full if args.full_dataset else HERE)

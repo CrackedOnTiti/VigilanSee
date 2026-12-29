@@ -52,6 +52,7 @@ _spec.loader.exec_module(sc)
 rb, tf = sc.rb, sc.tf
 
 CACHE = tf.ROOT / "data" / "mouse_sensitivity"
+NAMES_FROM_OBS = False  # set by --full-dataset
 SENS = "sensitivity"
 BEST = rb.BEST
 BEST_SENS = f"{BEST} + {SENS}"
@@ -162,6 +163,16 @@ def identity(run: dict, steps: np.ndarray) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def full_dataset_out() -> Path:
+    """--full-dataset: the inputs of experiments/full_dataset/ (data/full_dataset/), outputs in
+    experiments/full_dataset/followups/<this folder>/. Names come from the observations, which carry the
+    public HLTV name there (manifest.py); demo.parquet holds the in-game name."""
+    global CACHE, NAMES_FROM_OBS
+    tf.use_full_dataset(HERE)
+    CACHE, NAMES_FROM_OBS = tf.ROOT / "data" / "full_dataset" / HERE.name, True
+    return tf.FULL_OUT / "followups" / HERE.name
+
+
 def main(out: Path = HERE) -> None:
     run = rb.setup()
     obs = run["obs"]
@@ -176,6 +187,8 @@ def main(out: Path = HERE) -> None:
         for i, sid in rows["player"].items():
             estimates.append({"obs": i, "demo_id": demo, "player": sid,
                               **sv.estimates(sv.samples(by_player[sid]))})
+    if NAMES_FROM_OBS:
+        names = dict(zip(obs["player"].astype(str), obs["name"], strict=True))
     steps = pd.DataFrame(estimates).set_index("obs").loc[obs.index]
     steps.insert(2, "name", steps["player"].map(names))
     headers = pd.read_csv(CACHE / "headers.csv")
@@ -188,7 +201,7 @@ def main(out: Path = HERE) -> None:
     steps.assign(player=steps["player"].map(public)).round(6).to_csv(out / "estimates.csv", index=False)
     table.assign(player=table["player"].map(public)).round(6).to_csv(out / "players.csv", index=False)
     stability(steps).round(5).to_csv(out / "stability.csv", index=False)
-    checked = pro_check(table)
+    checked = pd.DataFrame() if NAMES_FROM_OBS else pro_check(table)  # its 8 players are the dev set's
     if len(checked):  # no pro_settings.csv: the check was skipped (SUMMARY says why)
         checked.round(4).to_csv(out / "pro_check.csv", index=False)
     results.round(4).to_csv(out / "results.csv", index=False)
@@ -203,4 +216,9 @@ if __name__ == "__main__":
     import argparse
     cli = argparse.ArgumentParser(description="Mouse sensitivity from raw mouse input, 14 dev maps.")
     cli.add_argument("--v1", action="store_true", help="V1 rerun, see experiments/V1_RERUN.md")
-    main(tf.use_v1(HERE) if cli.parse_args().v1 else HERE)
+    cli.add_argument("--full-dataset", action="store_true",
+                     help="the full dataset, see experiments/full_dataset/followups/SUMMARY.md")
+    args = cli.parse_args()
+    if args.v1 and args.full_dataset:
+        cli.error("--v1 and --full-dataset are two data sets: choose one")
+    main(tf.use_v1(HERE) if args.v1 else full_dataset_out() if args.full_dataset else HERE)
