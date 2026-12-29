@@ -1,0 +1,16 @@
+test,features,auc,auc_lo,auc_hi,detect,detect_lo,detect_hi,pos,neg,pos_players,players,vs_without_auc,vs_without_auc_lo,vs_without_auc_hi,vs_without_detect,vs_without_detect_lo,vs_without_detect_hi
+all,hardware,0.6884,0.662,0.7172,0.169,0.1056,0.2395,3661,31187,516,604,,,,,,
+all,"habits,buy + jump + movement + inspect + sensitivity",0.9934,0.9903,0.9959,0.976,0.9603,0.9864,5417,48753,620,629,,,,,,
+all,"habits,buy + jump + movement + inspect + sensitivity + hardware",0.9929,0.9898,0.9955,0.9736,0.9602,0.9834,5417,48753,620,629,-0.0004,-0.0012,0.0002,-0.0023,-0.0068,0.0028
+all,movement + inspect,0.9178,0.9019,0.9326,0.5683,0.4907,0.6473,5417,48753,620,629,,,,,,
+all,movement + inspect + hardware,0.9155,0.9027,0.9277,0.5842,0.5253,0.6493,5417,48753,620,629,-0.0023,-0.0098,0.0052,0.0159,-0.0245,0.058
+cross-match,hardware,0.6701,0.6344,0.7042,0.146,0.0952,0.2297,2550,21291,308,604,,,,,,
+cross-match,"habits,buy + jump + movement + inspect + sensitivity",0.9919,0.988,0.9954,0.9661,0.9426,0.982,3750,33750,344,629,,,,,,
+cross-match,"habits,buy + jump + movement + inspect + sensitivity + hardware",0.9914,0.9875,0.9947,0.963,0.9379,0.9789,3750,33750,344,629,-0.0006,-0.0015,0.0003,-0.0031,-0.0124,0.0054
+cross-match,movement + inspect,0.9074,0.8869,0.9263,0.5361,0.422,0.6237,3750,33750,344,629,,,,,,
+cross-match,movement + inspect + hardware,0.9047,0.8888,0.9197,0.5645,0.4707,0.6363,3750,33750,344,629,-0.0027,-0.0128,0.0069,0.0284,-0.0239,0.0746
+transfer,hardware,0.6137,0.5635,0.662,0.1835,0.1362,0.2925,430,271752,45,604,,,,,,
+transfer,"habits,buy + jump + movement + inspect + sensitivity",0.9815,0.9704,0.9911,0.9069,0.8298,0.9467,671,417930,46,629,,,,,,
+transfer,"habits,buy + jump + movement + inspect + sensitivity + hardware",0.9818,0.9716,0.9912,0.9072,0.8336,0.9537,671,417930,46,629,0.0003,-0.0018,0.0023,0.0003,-0.025,0.0309
+transfer,movement + inspect,0.8633,0.8154,0.9038,0.3989,0.3298,0.58,671,417930,46,629,,,,,,
+transfer,movement + inspect + hardware,0.8694,0.8305,0.9036,0.4426,0.3595,0.5766,671,417930,46,629,0.0061,-0.0081,0.0207,0.0437,-0.0413,0.0797

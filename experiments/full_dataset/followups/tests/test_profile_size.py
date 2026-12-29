@@ -43,3 +43,13 @@ def test_population_is_fixed_for_every_k():
     t = ps.population(maps, "cross-match", 4)
     assert t["same"].sum() == 20
     assert (~t["same"]).sum() == 20 * 3
+
+
+def test_move_sides_marks_both_sides_only():
+    spec = importlib.util.spec_from_file_location("groups", HERE / "groups.py")
+    groups = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(groups)
+    groups.tf.TRANSFERS.clear()
+    groups.tf.TRANSFERS.update({"A": (["m1"], ["m2", "m3"])})
+    obs = pd.DataFrame({"name": ["a", "a", "a", "b"], "match": ["m1-x", "m2-y", "m4-z", "m1-x"]})
+    assert groups.move_sides(obs).tolist() == [0, 1, -1, -1]

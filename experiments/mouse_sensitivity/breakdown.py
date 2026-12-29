@@ -28,7 +28,7 @@ SAME_SETTING = 0.005
 def main(out: Path = HERE) -> None:
     e = pd.read_csv(out / "estimates.csv")
     flagged = e[e["flag_not_constant"]]
-    v = e[~e["flag_not_constant"]].reset_index(drop=True)
+    v = e[~e["flag_not_constant"]].dropna(subset=["step_yaw"]).reset_index(drop=True)  # no estimate
     v["match"] = v["demo_id"].str.split("__").str[0]
     i, j = np.triu_indices(len(v), k=1)
     change = np.abs(np.log(v["step_yaw"].to_numpy()[i] / v["step_yaw"].to_numpy()[j]))

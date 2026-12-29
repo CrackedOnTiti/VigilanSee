@@ -18,6 +18,7 @@ Writes, under data/ (never committed):
   data/full_dataset/mouse_sensitivity/<demo_id>.parquet and headers.csv
   data/full_dataset/hardware_fingerprint/<demo_id>.parquet
   data/full_dataset/raw_done/<demo_id>.json   one record per map (sizes, rows, seconds, status)
+and, committed, experiments/full_dataset/followups/stream_raw.csv: the same records in one table.
 demo_id = <match folder>__<map_game>, the key of ml/ticks. Refuses any held-out name. Rerun to retry.
 
 Usage (repo root): uv run experiments/full_dataset/followups/stream_raw.py [--workers 2] [--limit N]
@@ -40,6 +41,7 @@ MANIFEST = HERE.parent / "manifest.csv"
 BASE = ROOT / "data" / "full_dataset"
 DEMOS, TICKS = BASE / "demos", BASE / "ticks"
 MOUSE, FRAMES, DONE = BASE / "mouse_sensitivity", BASE / "hardware_fingerprint", BASE / "raw_done"
+RECORDS = Path(__file__).resolve().parent / "stream_raw.csv"
 WORKERS = 2
 
 
@@ -114,6 +116,12 @@ def write_headers() -> int:
     return len(ok)
 
 
+def write_records() -> None:
+    """The per-map records, committed: map id, status, seconds and row counts (no player in them)."""
+    records = [json.loads(p.read_text()) for p in sorted(DONE.glob("*.json"))]
+    pd.DataFrame(records).to_csv(RECORDS, index=False)
+
+
 def main(workers: int, limit: int | None) -> None:
     for folder in (MOUSE, FRAMES, DONE, DEMOS):
         folder.mkdir(parents=True, exist_ok=True)
@@ -130,6 +138,7 @@ def main(workers: int, limit: int | None) -> None:
             print(f"{i}/{len(todo)} {record['demo_id']}: {record['status']} "
                   f"{record.get('mouse_rows', '')} {record.get('frame_rows', '')}", flush=True)
     print(f"{write_headers()} maps with both raw extractions")
+    write_records()
 
 
 if __name__ == "__main__":

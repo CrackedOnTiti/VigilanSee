@@ -1,0 +1,51 @@
+variant,k,games,players,kind,kmax,scored_games,impostor_trials,impostor_players
+cross-match,1.0,1867.0,344,eligible per k,,,,
+cross-match,2.0,1726.0,328,eligible per k,,,,
+cross-match,3.0,1174.0,217,eligible per k,,,,
+cross-match,4.0,868.0,112,eligible per k,,,,
+cross-match,5.0,656.0,89,eligible per k,,,,
+cross-match,6.0,430.0,58,eligible per k,,,,
+cross-match,7.0,329.0,39,eligible per k,,,,
+cross-match,8.0,198.0,25,eligible per k,,,,
+cross-match,9.0,102.0,14,eligible per k,,,,
+cross-match,10.0,68.0,7,eligible per k,,,,
+cross-match,11.0,46.0,4,eligible per k,,,,
+cross-match,12.0,33.0,3,eligible per k,,,,
+cross-match,13.0,3.0,3,eligible per k,,,,
+cross-match,14.0,0.0,0,eligible per k,,,,
+all,1.0,2492.0,620,eligible per k,,,,
+all,2.0,2054.0,401,eligible per k,,,,
+all,3.0,1739.0,296,eligible per k,,,,
+all,4.0,1363.0,202,eligible per k,,,,
+all,5.0,1018.0,133,eligible per k,,,,
+all,6.0,730.0,85,eligible per k,,,,
+all,7.0,499.0,52,eligible per k,,,,
+all,8.0,363.0,35,eligible per k,,,,
+all,9.0,255.0,23,eligible per k,,,,
+all,10.0,145.0,12,eligible per k,,,,
+all,11.0,79.0,6,eligible per k,,,,
+all,12.0,55.0,4,eligible per k,,,,
+all,13.0,42.0,3,eligible per k,,,,
+all,14.0,0.0,0,eligible per k,,,,
+transfer,1.0,348.0,46,eligible per k,,,,
+transfer,2.0,348.0,46,eligible per k,,,,
+transfer,3.0,253.0,42,eligible per k,,,,
+transfer,4.0,229.0,38,eligible per k,,,,
+transfer,5.0,104.0,20,eligible per k,,,,
+transfer,6.0,38.0,9,eligible per k,,,,
+transfer,7.0,13.0,3,eligible per k,,,,
+transfer,8.0,9.0,2,eligible per k,,,,
+transfer,9.0,0.0,0,eligible per k,,,,
+transfer,10.0,0.0,0,eligible per k,,,,
+transfer,11.0,0.0,0,eligible per k,,,,
+transfer,12.0,0.0,0,eligible per k,,,,
+transfer,13.0,0.0,0,eligible per k,,,,
+transfer,14.0,0.0,0,eligible per k,,,,
+cross-match,,,112,population,4.0,868.0,96309.0,112.0
+all,,,202,population,4.0,1363.0,273963.0,202.0
+transfer,,,38,population,4.0,229.0,25394.0,112.0
+cross-match,,,58,population,6.0,430.0,24267.0,58.0
+all,,,85,population,6.0,730.0,61320.0,85.0
+transfer,,,9,population,6.0,38.0,2160.0,58.0
+cross-match,,,25,population,8.0,198.0,4704.0,25.0
+all,,,35,population,8.0,363.0,12342.0,35.0

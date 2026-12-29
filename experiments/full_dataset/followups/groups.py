@@ -31,7 +31,10 @@ Part 3, what drops after a team change (team_change.csv, team_change_drop.csv).
   pair sets   transfer: the transfer pairs of tick_features (after-map query against the before-maps and
               against other players' maps). cross-match: the sampled cross-match pairs. cross-match, same
               players: the cross-match pairs with a transfer player on either side (the same players where
-              possible: their genuine pairs inside one team, against impostors).
+              possible: their genuine pairs inside one team, against impostors). Genuine pairs whose two
+              maps lie on both sides of the move are left out: they are transfer pairs. (Fixed after the
+              first run, which kept them: 671 of its 1,027 genuine pairs. The rule above was already
+              this one; the code did not apply it.)
   drop        per row, AUC on transfer minus AUC on cross-match (and on cross-match, same players). The
               pairs differ, so the difference is not paired by pair; its 95% interval comes from the same
               1,000 player draws applied to both (one replicate difference per draw). A negative value is
@@ -116,6 +119,17 @@ def drop(d_t: np.ndarray, on_t: dict, d_c: np.ndarray, on_c: dict) -> dict:
     return {"auc_transfer": pt[0], "auc_cross": pc[0], "drop": pt[0] - pc[0], "drop_lo": lo, "drop_hi": hi}
 
 
+def move_sides(obs: pd.DataFrame) -> np.ndarray:
+    """Per observation: 0 before a transfer player's move, 1 after, -1 for everyone else."""
+    sides = {k.lower(): v for k, v in tf.TRANSFERS.items()}
+    out = np.full(len(obs), -1)
+    for i, (name, match) in enumerate(zip(obs["name"].str.lower(), obs["match"], strict=True)):
+        for k, matches in enumerate(sides.get(name, ())):
+            if match.startswith(tuple([matches] if isinstance(matches, str) else matches)):  # prefixes
+                out[i] = k
+    return out
+
+
 def removal_rows(name: str, z: pd.DataFrame, on: dict) -> tuple[list[dict], float]:
     d = {label: tf.set_distance(z, members) for label, members in REMOVALS.items()}
     rows = []
@@ -198,7 +212,8 @@ def main(resamples: int) -> None:
         on_of[name], dist_of[name] = on, dist
         if name == "cross-match":
             moved = np.isin(obs["player"].to_numpy(), obs.loc[tests["transfer"]["a"], "player"].unique())
-            keep = moved[a] | moved[b]
+            side = move_sides(obs)  # genuine pairs inside one team: drop those that span the move
+            keep = (moved[a] | moved[b]) & ~(same & (side[a] != side[b]))
             on_same = {k: (v[keep] if k != "draws" else v) for k, v in on.items()}
             on_of["cross-match, same players"] = on_same
             dist_of["cross-match, same players"] = {k: v[keep] for k, v in dist.items()}
