@@ -17,6 +17,8 @@ Rules:
 
 | Date | Title | Author | Status |
 |---|---|---|---|
+| 2026-12-28 | [Demo parsing cost, a parser of our own, and untrusted demos](2026-12-28-demo-parsing.md) | CrackedOnTiti | in progress |
+| 2026-12-28 | [Profile size and flag threshold for the beta](2026-12-28-profile-size-threshold.md) | CrackedOnTiti | done |
 | 2026-12-26 | [Research V1 rerun after the button-timing fix](2026-12-26-v1-rerun.md) | CrackedOnTiti | done |
 | 2026-12-24 | [Identity without settings and key bindings](2026-12-24-identity-without-settings.md) | CrackedOnTiti | done |
 | 2026-12-24 | [Learned weights after the prior correction](2026-12-24-learned-weights-corrected.md) | CrackedOnTiti | done |
