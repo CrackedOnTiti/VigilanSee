@@ -1,0 +1,61 @@
+test,features,lower,upper,pairs,predicted,observed
+all,"logistic, best-set groups",0.0,0.1,46139,0.0058,0.0062
+all,"logistic, best-set groups",0.1,0.2,1330,0.1427,0.1128
+all,"logistic, best-set groups",0.2,0.3,717,0.2459,0.2315
+all,"logistic, best-set groups",0.3,0.4,501,0.3508,0.3513
+all,"logistic, best-set groups",0.4,0.5,420,0.4472,0.4357
+all,"logistic, best-set groups",0.5,0.6,391,0.5484,0.5473
+all,"logistic, best-set groups",0.6,0.7,412,0.6483,0.6456
+all,"logistic, best-set groups",0.7,0.8,448,0.7525,0.7455
+all,"logistic, best-set groups",0.8,0.9,724,0.8546,0.8481
+all,"logistic, best-set groups",0.9,1.0,3088,0.9713,0.9799
+all,"logistic, best set + pitch",0.0,0.1,46143,0.0059,0.0063
+all,"logistic, best set + pitch",0.1,0.2,1324,0.1426,0.1118
+all,"logistic, best set + pitch",0.2,0.3,713,0.2457,0.2314
+all,"logistic, best set + pitch",0.3,0.4,506,0.3497,0.3399
+all,"logistic, best set + pitch",0.4,0.5,435,0.4497,0.4437
+all,"logistic, best set + pitch",0.5,0.6,386,0.5508,0.557
+all,"logistic, best set + pitch",0.6,0.7,397,0.6487,0.6373
+all,"logistic, best set + pitch",0.7,0.8,444,0.751,0.759
+all,"logistic, best set + pitch",0.8,0.9,718,0.8529,0.8398
+all,"logistic, best set + pitch",0.9,1.0,3104,0.9709,0.98
+cross-match,"logistic, best-set groups",0.0,0.1,31842,0.0065,0.0072
+cross-match,"logistic, best-set groups",0.1,0.2,995,0.142,0.1095
+cross-match,"logistic, best-set groups",0.2,0.3,489,0.2469,0.2331
+cross-match,"logistic, best-set groups",0.3,0.4,377,0.3486,0.2997
+cross-match,"logistic, best-set groups",0.4,0.5,321,0.4494,0.4237
+cross-match,"logistic, best-set groups",0.5,0.6,306,0.5489,0.5098
+cross-match,"logistic, best-set groups",0.6,0.7,306,0.6483,0.6634
+cross-match,"logistic, best-set groups",0.7,0.8,299,0.7523,0.7659
+cross-match,"logistic, best-set groups",0.8,0.9,485,0.8533,0.8536
+cross-match,"logistic, best-set groups",0.9,1.0,2080,0.9714,0.9846
+cross-match,"logistic, best set + pitch",0.0,0.1,31850,0.0064,0.0072
+cross-match,"logistic, best set + pitch",0.1,0.2,981,0.1406,0.1081
+cross-match,"logistic, best set + pitch",0.2,0.3,515,0.2459,0.2369
+cross-match,"logistic, best set + pitch",0.3,0.4,369,0.3459,0.29
+cross-match,"logistic, best set + pitch",0.4,0.5,317,0.4498,0.4164
+cross-match,"logistic, best set + pitch",0.5,0.6,290,0.5509,0.5172
+cross-match,"logistic, best set + pitch",0.6,0.7,297,0.6501,0.6599
+cross-match,"logistic, best set + pitch",0.7,0.8,296,0.7509,0.7432
+cross-match,"logistic, best set + pitch",0.8,0.9,482,0.852,0.8776
+cross-match,"logistic, best set + pitch",0.9,1.0,2103,0.9723,0.9824
+transfer,"logistic, best-set groups",0.0,0.1,399637,0.0048,0.0002
+transfer,"logistic, best-set groups",0.1,0.2,7837,0.1417,0.0041
+transfer,"logistic, best-set groups",0.2,0.3,3642,0.2445,0.0096
+transfer,"logistic, best-set groups",0.3,0.4,2207,0.3479,0.0213
+transfer,"logistic, best-set groups",0.4,0.5,1531,0.446,0.0209
+transfer,"logistic, best-set groups",0.5,0.6,1053,0.5474,0.0351
+transfer,"logistic, best-set groups",0.6,0.7,832,0.6474,0.0553
+transfer,"logistic, best-set groups",0.7,0.8,697,0.7504,0.0703
+transfer,"logistic, best-set groups",0.8,0.9,602,0.8482,0.1296
+transfer,"logistic, best-set groups",0.9,1.0,563,0.9516,0.3854
+transfer,"logistic, best set + pitch",0.0,0.1,399810,0.0048,0.0002
+transfer,"logistic, best set + pitch",0.1,0.2,7798,0.1417,0.004
+transfer,"logistic, best set + pitch",0.2,0.3,3586,0.2443,0.0103
+transfer,"logistic, best set + pitch",0.3,0.4,2223,0.3485,0.0189
+transfer,"logistic, best set + pitch",0.4,0.5,1487,0.4462,0.0249
+transfer,"logistic, best set + pitch",0.5,0.6,1038,0.5474,0.0366
+transfer,"logistic, best set + pitch",0.6,0.7,820,0.6477,0.0488
+transfer,"logistic, best set + pitch",0.7,0.8,694,0.7502,0.0778
+transfer,"logistic, best set + pitch",0.8,0.9,585,0.8474,0.1282
+transfer,"logistic, best set + pitch",0.9,1.0,560,0.9514,0.3911

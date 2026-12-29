@@ -21,7 +21,8 @@ Rules, in order:
    fewer than MIN_MATCHES matches.
 All maps share one patch (14141), so "recent" can only mean the match date.
 
-Writes data/full_dataset/selection.csv (with SteamIDs, never committed) and prints the counts.
+Writes data/full_dataset/selection.csv (with SteamIDs, never committed) and
+experiments/full_dataset/selection_counts.csv (counts only).
 
 Usage (repo root): uv run experiments/full_dataset/select.py
 """
@@ -34,6 +35,7 @@ import pandas as pd
 
 META = Path("data/full_dataset/meta")
 OUT = Path("data/full_dataset/selection.csv")
+COUNTS = Path("experiments/full_dataset/selection_counts.csv")  # committed: counts only, no ID
 MATCHES_PER_TEAM = 2  # a transfer player's matches wanted with each of his teams
 MIN_MATCHES = 3  # matches wanted for every chosen player (the profile rows need other matches)
 TARGET_MAPS = 200
@@ -113,22 +115,43 @@ def select(d: pd.DataFrame) -> pd.DataFrame:
     return out.assign(order=out["match_id"].map({m: i for i, m in enumerate(chosen)}))
 
 
-def main() -> None:
-    d = load()
-    if d["event"].str.contains(HELD_OUT).any():
-        d = d[~d["event"].str.contains(HELD_OUT)]
-    out = select(d)
-    per_map, team = rosters(out)
+def counts(meta: pd.DataFrame, valid: pd.DataFrame, out: pd.DataFrame, transfers: int, both: int,
+           in_dataset: int) -> pd.DataFrame:
+    rows = [("demos in the dataset", len(meta)), ("demos with two rosters of 5 or 6", len(valid)),
+            ("dataset patches", ";".join(sorted(meta["patch_version"].astype(str).unique()))),
+            ("dataset first date", str(meta["match_date"].min())[:10]),
+            ("dataset last date", str(meta["match_date"].max())[:10]),
+            ("held-out events in the dataset", int(meta["event"].str.contains(HELD_OUT).sum())),
+            ("transfer players in the dataset", in_dataset),
+            ("maps chosen", len(out)), ("matches chosen", out["match_id"].nunique()),
+            ("events chosen", out["event"].nunique()), ("transfer players chosen", transfers),
+            (f"transfer players chosen with >= {MATCHES_PER_TEAM} matches on two teams", both)]
+    return pd.DataFrame(rows, columns=["count", "value"])
+
+
+def transfer_players(d: pd.DataFrame) -> tuple[int, int]:
+    per_map, team = rosters(d)
     plays = collections.defaultdict(lambda: collections.defaultdict(set))
-    for mid, groups in zip(out["match_id"], per_map, strict=True):
+    for mid, groups in zip(d["match_id"], per_map, strict=True):
         for g in groups:
             for p in g:
                 plays[p][team[g]].add(mid)
     transfers = [p for p, t in plays.items() if len(t) >= 2]
     both = [p for p in transfers if sum(len(m) >= MATCHES_PER_TEAM for m in plays[p].values()) >= 2]
+    return len(transfers), len(both)
+
+
+def main() -> None:
+    meta = pd.concat([pd.read_parquet(f, columns=COLUMNS) for f in sorted(META.glob("*.parquet"))])
+    d = load()
+    if d["event"].str.contains(HELD_OUT).any():
+        d = d[~d["event"].str.contains(HELD_OUT)]
+    out = select(d)
+    transfers, both = transfer_players(out)
     print(f"{len(out)} maps, {out['match_id'].nunique()} matches, {out['event'].nunique()} events, "
-          f"{len(plays)} players, {len(transfers)} transfer players "
-          f"({len(both)} with >= {MATCHES_PER_TEAM} matches on two teams)")
+          f"{transfers} transfer players ({both} with >= {MATCHES_PER_TEAM} matches on two teams)")
+    COUNTS.parent.mkdir(parents=True, exist_ok=True)
+    counts(meta, d, out, transfers, both, transfer_players(d)[0]).to_csv(COUNTS, index=False)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     out.drop(columns=["teams"]).assign(
         players=[";".join(f"{p['name']}={int(p['steamid'])}" for g in t for p in g["players"])
