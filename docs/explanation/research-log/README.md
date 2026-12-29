@@ -1,7 +1,7 @@
 ---
 title: Research log
 status: current
-last_reviewed: 2026-12-04
+last_reviewed: 2026-12-29
 ---
 
 # Research log
@@ -17,6 +17,14 @@ Rules:
 
 | Date | Title | Author | Status |
 |---|---|---|---|
+| 2026-12-26 | [Research V1 rerun after the button-timing fix](2026-12-26-v1-rerun.md) | CrackedOnTiti | done |
+| 2026-12-24 | [Identity without settings and key bindings](2026-12-24-identity-without-settings.md) | CrackedOnTiti | done |
+| 2026-12-24 | [Learned weights after the prior correction](2026-12-24-learned-weights-corrected.md) | CrackedOnTiti | done |
+| 2026-12-24 | [Client frame rate as a hardware fingerprint on LAN demos](2026-12-24-hardware-fingerprint-lan.md) | CrackedOnTiti | done |
+| 2026-12-23 | [Mouse sensitivity read from demos as an identity feature](2026-12-23-mouse-sensitivity.md) | CrackedOnTiti | done |
+| 2026-12-22 | [Crosshair placement and fire mode by distance](2026-12-22-crosshair-placement.md) | keynepekar | done |
+| 2026-12-17 | [Fold leak in the tick features standardisation, fixed and rerun](2026-12-17-tick-features-fold-leak.md) | CrackedOnTiti | done |
+| 2026-12-17 | [Runs of matches now require full coverage](2026-12-17-run-coverage.md) | CrackedOnTiti | done |
 | 2026-12-04 | [Tick features vs habits,buy on 14 maps](2026-12-04-tick-features-vs-habits-buy.md) | CrackedOnTiti | done |
 | 2026-12-04 | [Motor habits vs opening routes across team transfers, first look](2026-12-04-transfers-first-look.md) | CrackedOnTiti | superseded |
 | 2026-12-04 | [Tick extractor verified on 14 real HLTV maps](2026-12-04-tick-extractor-verified.md) | CrackedOnTiti | done |
