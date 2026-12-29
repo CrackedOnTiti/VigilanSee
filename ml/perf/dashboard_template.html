@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VigilanSee: extraction performance</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { --surface: #ffffff; --panel: #f6f6f6; --line: #dddddd; --text: #191919; --muted: #666666;
+        --series: #257de0; --good: #0aac23; --bad: #dc3c3d; --grid: #e8e8e8; }
+@media (prefers-color-scheme: dark) {
+  :root { --surface: #191919; --panel: #232323; --line: #383838; --text: #efefef; --muted: #9c9c9c;
+          --series: #338ced; --good: #0aac23; --bad: #eb6263; --grid: #2c2c2c; }
+}
+body { margin: 0; padding: 24px; background: var(--surface); color: var(--text);
+       font: 14px/1.45 system-ui, sans-serif; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.muted { color: var(--muted); }
+.controls { display: flex; gap: 16px; flex-wrap: wrap; margin: 16px 0; align-items: center; }
+select { font: inherit; padding: 4px 8px; background: var(--panel); color: var(--text);
+         border: 1px solid var(--line); border-radius: 6px; }
+.target { padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+          margin: 12px 0; }
+.target b.met { color: var(--good); } .target b.not { color: var(--bad); }
+.stages { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.stage { text-align: left; font: inherit; color: var(--text); background: var(--panel);
+         border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+.stage:hover, .stage:focus-visible { border-color: var(--series); outline: none; }
+.stage.on { border: 2px solid var(--series); padding: 9px 11px; }
+.stage .name { font-weight: 600; } .stage .value { font-size: 20px; font-variant-numeric: tabular-nums; }
+.details { margin-top: 20px; }
+table { border-collapse: collapse; margin: 8px 0 16px; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: 4px 10px; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 600; }
+svg text { fill: var(--muted); font-size: 11px; }
+#tip { position: fixed; pointer-events: none; background: var(--panel); border: 1px solid var(--line);
+       border-radius: 6px; padding: 6px 8px; display: none; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Tick extraction: time, CPU and memory per stage</h1>
+<div class="muted">Built from <code>ml/perf/results/*.csv</code> by <code>ml/perf/dashboard.py</code>.
+Medians over the repetitions of a run. Protocol: <code>docs/how-to/measure-performance.md</code>.</div>
+<div class="controls">
+  <label>Run <select id="run"></select></label>
+  <label>Scenario <select id="scenario">
+    <option value="five">5 demos at once</option><option value="alone">1 demo alone</option></select></label>
+  <span class="muted" id="machine"></span>
+</div>
+<div class="target" id="target"></div>
+<div class="stages" id="stages"></div>
+<div class="details" id="details"></div>
+<div id="tip"></div>
+<script type="application/json" id="data">/*DATA*/[]</script>
+<script>
+"use strict";
+const ROWS = JSON.parse(document.getElementById("data").textContent);
+const BLOCKS = ["start", "read", "parse", "transform", "validate", "write", "total"];
+const NAMES = { start: "start (imports)", read: "read and decompress", parse: "parse", transform: "transform",
+                validate: "validate", write: "write", total: "whole demo" };
+const NOTES = { start: "From the spawn of the worker to the end of its imports (Python, pandas, pyarrow, demoparser2).",
+  read: "demoparser2 opens the file and reads the header and its tables. It reads the file lazily: the " +
+    "decompression of the packets runs inside parse and cannot be timed apart from Python.",
+  total: "Wall and CPU time from spawn to exit, measured by the parent. Peak RAM is the highest block peak." };
+const TARGET_S = 60;
+const $ = (id) => document.getElementById(id);
+const median = (xs) => { const s = xs.filter((x) => x !== null).sort((a, b) => a - b);
+  if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const fmt = (x, d = 1) => (x === null || x === undefined ? "" : x.toFixed(d));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const runs = [...new Set(ROWS.map((r) => r.run))].sort();
+let block = "total";
+
+function pick(run, scenario, b) {
+  return ROWS.filter((r) => r.run === run && r.scenario === scenario && r.block === b && r.status === "ok");
+}
+function stats(rows) {
+  return { wall: median(rows.map((r) => r.wall_s)), cpu: median(rows.map((r) => r.cpu_s)),
+           peak: median(rows.map((r) => r.peak_rss_mb)) };
+}
+function target(run) {
+  const five = ROWS.filter((r) => r.run === run && r.scenario === "five" && r.block === "total");
+  if (!five.length) return "No 5-at-once scenario in this run.";
+  const reps = {};
+  five.forEach((r) => { reps[r.repetition] = Math.max(reps[r.repetition] || 0, r.wall_s); });
+  const slowest = Object.values(reps), failed = five.filter((r) => r.status !== "ok").length;
+  const met = failed === 0 && Math.max(...slowest) < TARGET_S;
+  return `Target, 5 demos at once, each under ${TARGET_S} s: <b class="${met ? "met" : "not"}">` +
+    `${met ? "met" : "not met"}</b>. Slowest demo per repetition: ${slowest.map((s) => fmt(s) + " s").join(", ")}.` +
+    ` Failed extractions: ${failed}.`;
+}
+function render() {
+  const run = $("run").value, scenario = $("scenario").value;
+  const any = ROWS.find((r) => r.run === run) || {};
+  $("machine").textContent = `${any.cpu || ""}, ${any.logical_cpus || ""} logical CPUs, ${any.ram_gib || ""} GiB, ` +
+    `commit ${any.git_commit || ""}${any.git_dirty === "True" ? " (uncommitted changes)" : ""}`;
+  $("target").innerHTML = target(run);
+  $("stages").innerHTML = BLOCKS.map((b) => {
+    const s = stats(pick(run, scenario, b));
+    return `<button class="stage${b === block ? " on" : ""}" data-block="${b}" aria-pressed="${b === block}">` +
+      `<div class="name">${NAMES[b]}</div><div class="value">${fmt(s.wall)} s</div>` +
+      `<div class="muted">CPU ${fmt(s.cpu)} s, peak ${fmt(s.peak, 0)} MB</div></button>`;
+  }).join("");
+  document.querySelectorAll(".stage").forEach((el) => el.addEventListener("click", () => {
+    block = el.dataset.block; render(); }));
+  details(run, scenario);
+}
+function details(run, scenario) {
+  const rows = pick(run, scenario, block);
+  const demos = [...new Set(rows.map((r) => r.demo))];
+  let html = `<h2>${NAMES[block]}, ${scenario === "five" ? "5 demos at once" : "1 demo alone"}</h2>`;
+  if (NOTES[block]) html += `<p class="muted">${NOTES[block]}</p>`;
+  html += "<table><tr><th>Demo</th><th>MB</th><th>time per demo s</th><th>CPU s</th><th>peak RAM MB</th>" +
+    (block === "total" ? "<th>tick rows</th><th>demos per hour</th><th>cost per demo</th>" : "") + "</tr>";
+  demos.forEach((d) => {
+    const own = rows.filter((r) => r.demo === d), s = stats(own), first = own[0];
+    html += `<tr><td>${esc(d)}</td><td>${fmt(first.demo_mb, 0)}</td><td>${fmt(s.wall, 2)}</td><td>${fmt(s.cpu, 2)}</td>` +
+      `<td>${fmt(s.peak, 0)}</td>` + (block === "total" ? `<td>${fmt(median(own.map((r) => r.tick_rows)), 0)}</td>` +
+      `<td>${fmt(median(own.map((r) => r.demos_per_hour)), 0)}</td>` +
+      `<td>${first.cost_per_demo === null ? "no price given" : fmt(median(own.map((r) => r.cost_per_demo)), 4) + " " + esc(first.currency)}</td>` : "") +
+      "</tr>";
+  });
+  html += "</table>";
+  const history = runs.map((r) => ({ run: r, rows: pick(r, scenario, block) })).filter((h) => h.rows.length)
+    .map((h) => ({ run: h.run, commit: h.rows[0].git_commit, label: h.rows[0].label, ...stats(h.rows) }));
+  html += `<h3>History, ${history.length} run(s)</h3>` + chart(history);
+  html += "<table><tr><th>Run</th><th>Machine</th><th>Commit</th><th>time per demo s</th><th>CPU s</th><th>peak RAM MB</th></tr>" +
+    history.map((h) => `<tr><td>${esc(h.run)}</td><td>${esc(h.label)}</td><td>${esc(h.commit)}</td><td>${fmt(h.wall, 2)}</td>` +
+      `<td>${fmt(h.cpu, 2)}</td><td>${fmt(h.peak, 0)}</td></tr>`).join("") + "</table>";
+  $("details").innerHTML = html;
+  document.querySelectorAll("#history circle").forEach((c) => {
+    c.addEventListener("mousemove", (e) => { const t = $("tip"); t.style.display = "block";
+      t.style.left = e.clientX + 12 + "px"; t.style.top = e.clientY + 12 + "px"; t.textContent = c.dataset.tip; });
+    c.addEventListener("mouseleave", () => { $("tip").style.display = "none"; });
+  });
+}
+function chart(history) {
+  if (history.length < 2) return '<div class="muted">The chart appears from two runs on.</div>';
+  const W = 560, H = 160, L = 44, R = 12, T = 10, B = 24;
+  const max = Math.max(...history.map((h) => h.wall)) * 1.15 || 1;
+  const x = (i) => L + (i * (W - L - R)) / (history.length - 1), y = (v) => T + (H - T - B) * (1 - v / max);
+  const ticks = [0, max / 2, max].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>` +
+    `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v)} s</text>`).join("");
+  const path = history.map((h, i) => `${i ? "L" : "M"}${x(i)},${y(h.wall)}`).join("");
+  const dots = history.map((h, i) => `<circle cx="${x(i)}" cy="${y(h.wall)}" r="5" fill="var(--series)" stroke="var(--surface)"` +
+    ` stroke-width="2" data-tip="${esc(h.run)}, ${esc(h.label)}: ${fmt(h.wall, 2)} s per demo"/>` +
+    `<circle cx="${x(i)}" cy="${y(h.wall)}" r="12" fill="transparent" data-tip="${esc(h.run)}, ${esc(h.label)}: ${fmt(h.wall, 2)} s per demo"/>`).join("");
+  return `<svg id="history" width="${W}" height="${H}" role="img" aria-label="Median time per demo by run">` +
+    ticks + `<path d="${path}" fill="none" stroke="var(--series)" stroke-width="2"/>` + dots + "</svg>";
+}
+$("run").innerHTML = runs.map((r) => `<option>${esc(r)}</option>`).join("");
+$("run").value = runs[runs.length - 1] || "";
+$("run").addEventListener("change", render);
+$("scenario").addEventListener("change", render);
+if (runs.length) render(); else $("target").textContent = "No results yet: run ml/perf/measure.py.";
+</script>
+</body>
+</html>
