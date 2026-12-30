@@ -62,6 +62,8 @@
    "cct-season-3-europe-series-19-2026-algo-vs-bebop-2391821",
    "cct-season-3-europe-series-19-2026-leo-vs-algo-2391807",
    "cct-season-3-europe-series-19-2026-minlate-vs-algo-2391827",
+   "cct-season-3-europe-series-19-2026-og-vs-algo-2391839",
+   "cct-season-3-europe-series-19-2026-qwentry-vs-algo-2391841",
    "nodwin-clutch-series-6-2026-algo-vs-minlate-2391550",
    "nodwin-clutch-series-6-2026-genone-vs-algo-2391547",
    "nodwin-clutch-series-6-2026-nemiga-vs-algo-2391556"
@@ -111,6 +113,7 @@
  "ChipaaN": [
   [
    "cct-season-3-europe-series-19-2026-rune-eaters-vs-olybet-2391816",
+   "esl-challenger-league-season-51-europe-cup-3-2026-donstu-vs-olybet-2392755",
    "urban-riga-open-season-3-2026-olybet-vs-fokus-2392243",
    "urban-riga-open-season-3-2026-the-night-club-vs-olybet-2392239"
   ],
@@ -158,6 +161,7 @@
  ],
  "Ex1st": [
   [
+   "cct-season-3-europe-series-19-2026-ecstatic-vs-minlate-2391836",
    "cct-season-3-europe-series-19-2026-minlate-vs-algo-2391827",
    "cct-season-3-europe-series-19-2026-minlate-vs-hashiras-2391820",
    "cct-season-3-europe-series-19-2026-minlate-vs-rebels-2391812",
@@ -228,6 +232,7 @@
  ],
  "k0s": [
   [
+   "cct-season-3-europe-series-19-2026-genone-vs-ursa-2391838",
    "cct-season-3-europe-series-20-2026-megoshort-vs-ursa-2392378",
    "cct-season-3-europe-series-20-2026-omega-vs-ursa-2392373",
    "european-pro-league-series-6-2026-megoshort-vs-ursa-2392130",
@@ -235,6 +240,7 @@
   ],
   [
    "esl-challenger-league-season-51-europe-cup-3-2026-csdiilit-vs-elitenergy-2392741",
+   "esl-challenger-league-season-51-europe-cup-3-2026-g2-ares-vs-elitenergy-2392772",
    "esl-challenger-league-season-51-europe-cup-3-2026-just-players-vs-elitenergy-2392798",
    "esl-challenger-league-season-51-europe-cup-3-2026-qwentry-vs-elitenergy-2392804"
   ]
@@ -264,6 +270,7 @@
   [
    "cct-season-3-north-america-series-4-2026-akimbo-vs-incontrol-2393123",
    "dust2-us-eagle-masters-series-7-2026-akimbo-vs-chicanery-2393343",
+   "dust2-us-eagle-masters-series-7-2026-boss-vs-akimbo-2392866",
    "dust2-us-eagle-masters-series-7-2026-insane-players-vs-akimbo-2393425",
    "pgl-astana-2026-north-america-open-qualifier-2-akimbo-vs-regain-2392553"
   ],
@@ -371,7 +378,8 @@
   [
    "esl-challenger-league-season-51-oceania-cup-3-2026-ground-zero-vs-abyssal-2392911",
    "esl-challenger-league-season-51-oceania-cup-3-2026-rooster-vs-ground-zero-2392906",
-   "pgl-astana-2026-oceania-closed-qualifier-ground-zero-vs-abyssal-2392324"
+   "pgl-astana-2026-oceania-closed-qualifier-ground-zero-vs-abyssal-2392324",
+   "pgl-astana-2026-oceania-closed-qualifier-ground-zero-vs-abyssal-2392329"
   ]
  ],
  "slugy": [
@@ -409,6 +417,7 @@
  "tAk": [
   [
    "esl-challenger-league-season-51-europe-cup-3-2026-donstu-vs-g2-ares-2392790",
+   "esl-challenger-league-season-51-europe-cup-3-2026-g2-ares-vs-elitenergy-2392772",
    "esl-challenger-league-season-51-europe-cup-3-2026-g2-ares-vs-zajezdzacze-2392726",
    "esl-challenger-league-season-51-europe-cup-3-2026-omega-vs-g2-ares-2392740",
    "esl-challenger-league-season-51-europe-cup-3-2026-unity-vs-g2-ares-2392795"
@@ -448,6 +457,7 @@
    "nodwin-clutch-series-7-2026-lavked-vs-bebop-2393166",
    "nodwin-clutch-series-7-closed-qualifier-2026-lavked-vs-megoshort-2393146",
    "pgl-astana-2026-europe-closed-qualifier-illwill-vs-lavked-2392283",
+   "pgl-astana-2026-europe-closed-qualifier-lavked-vs-k27-2392288",
    "pgl-astana-2026-europe-open-qualifier-1-lavked-vs-atreides-2392431"
   ],
   [
@@ -476,6 +486,8 @@
    "betboom-storm-season-2-2026-keyd-stars-vs-crashers-2392492",
    "betboom-storm-season-2-2026-keyd-stars-vs-fake-do-biru-2392497",
    "betboom-storm-season-2-2026-keyd-stars-vs-mibr-academy-2392460",
+   "betboom-storm-season-2-2026-keyd-stars-vs-pain-academy-2392482",
+   "betboom-storm-season-2-2026-keyd-stars-vs-vasco-2392481",
    "pgl-astana-2026-south-america-closed-qualifier-dash-vs-keyd-stars-2392296"
   ]
  ],
@@ -492,7 +504,8 @@
    "radio-popular-roman-imperium-cup-vii-2026-bestia-vs-betboom-2392541",
    "radio-popular-roman-imperium-cup-vii-2026-sinners-vs-betboom-2392534",
    "stake-ranked-episode-1-2026-g2-vs-betboom-2392453",
-   "stake-ranked-episode-1-2026-gamerlegion-vs-betboom-2392452"
+   "stake-ranked-episode-1-2026-gamerlegion-vs-betboom-2392452",
+   "stake-ranked-episode-1-2026-heroic-vs-betboom-2392441"
   ]
  ]
 }
