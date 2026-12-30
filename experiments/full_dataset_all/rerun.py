@@ -60,7 +60,8 @@ HERE = Path(__file__).resolve().parent
 EXP = ROOT / "experiments"
 BASE = ROOT / "data" / "full_dataset"
 MOUSE_EST, CELLS = BASE / "mouse_estimates", BASE / "cells_v2"
-MOUSE_OUT = HERE / "followups" / "mouse_sensitivity"
+OUT = Path("experiments/full_dataset_all")  # outputs, relative to the repo root (main() runs from there)
+MOUSE_OUT = OUT / "followups" / "mouse_sensitivity"
 PROFILE_PLAYERS, PROFILE_MIN_MAPS = 150, 5
 POPULATIONS = (4, 6, 8, 10)
 HELD_OUT = "singapore|major|heldout"
@@ -106,7 +107,7 @@ def mouse(resamples: int) -> None:
     ms.rb.tf.RESAMPLES = resamples
     original = ms.rb.setup
     ms.rb.setup = lambda resamples=resamples: original(resamples)
-    ms.main(ROOT / out, workers=1)
+    ms.main(out, workers=1)  # relative: main() runs from the repo root
 
 
 def profile_players(obs: pd.DataFrame, transfers: dict) -> np.ndarray:
@@ -123,7 +124,7 @@ def profile_players(obs: pd.DataFrame, transfers: dict) -> np.ndarray:
 
 def profile(resamples: int) -> None:
     ps = _load("followups_profile_size", EXP / "full_dataset" / "followups" / "profile_size.py")
-    ps.OUT = HERE / "followups" / "profile_size"
+    ps.OUT = OUT / "followups" / "profile_size"
     ps.SENSITIVITY, ps.MOUSE_RESULTS = MOUSE_OUT / "estimates.csv", MOUSE_OUT / "results.csv"
     ps.POPULATIONS = POPULATIONS
     tf = ps.tf
@@ -144,7 +145,7 @@ def profile(resamples: int) -> None:
 
 def cells(resamples: int) -> None:
     ce = _load("weapon_cells", EXP / "weapon_context" / "cells.py")
-    ce.OUT, ce.CACHE = HERE / "weapon_context" / "cells", CELLS
+    ce.OUT, ce.CACHE = OUT / "weapon_context" / "cells", CELLS
     load = ce.wc._load
 
     def patched(name, path):
@@ -155,8 +156,8 @@ def cells(resamples: int) -> None:
     ce.wc._load = patched
     ce.score(resamples)
     check = pd.read_csv(ce.OUT / "check.csv")
-    published = pd.read_csv(HERE / "tick_features" / "results.csv").set_index(["test", "features"])["auc"]
-    check["auc_tick_features"] = [published[(t, "habits,buy + jump + movement + inspect")]
+    published = pd.read_csv(OUT / "tick_features" / "results.csv").set_index(["test", "features"])["auc"]
+    check["auc_tick_features"] = [published.get((t, "habits,buy + jump + movement + inspect"), np.nan)
                                   for t in check["test"]]
     check.to_csv(ce.OUT / "check.csv", index=False)
 

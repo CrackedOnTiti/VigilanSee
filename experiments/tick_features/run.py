@@ -71,6 +71,7 @@ import multiprocessing
 import os
 import pickle
 import sys
+import types
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -427,7 +428,8 @@ def _transfer_rows_numpy(obs: pd.DataFrame, transfers: dict) -> pd.DataFrame:
                                        "same": np.r_[np.ones(len(own), bool), np.zeros(len(others), bool)],
                                        "transfer": name}))
     if not parts:
-        return pd.DataFrame(columns=["a", "b", "same", "transfer"])
+        return pd.DataFrame({"a": np.zeros(0, int), "b": np.zeros(0, int), "same": np.zeros(0, bool),
+                             "transfer": np.zeros(0, str)})
     return pd.concat(parts, ignore_index=True)
 
 
@@ -484,6 +486,7 @@ def _tick_chunk(bounds: tuple[int, int]) -> dict[str, np.ndarray]:
 def _tick_columns_parallel(obs: pd.DataFrame, tick: list[dict], a: np.ndarray, b: np.ndarray) -> dict:
     """group_distances()'s tick loop over WORKERS forked processes, cached on the exact pairs (the
     observations' map and player of each side, and the groups)."""
+    a, b = np.asarray(a, dtype=int), np.asarray(b, dtype=int)  # an empty test can come as object
     digest = hashlib.sha256()
     for part in (obs["demo"].to_numpy()[a], obs["player"].astype(str).to_numpy()[a],
                  obs["demo"].to_numpy()[b], obs["player"].astype(str).to_numpy()[b]):
@@ -494,9 +497,21 @@ def _tick_columns_parallel(obs: pd.DataFrame, tick: list[dict], a: np.ndarray, b
         return pickle.loads(path.read_bytes())
     _SHARED.update(tick=tick, same_map=obs["map"].to_numpy(), a=a, b=b)
     edges = np.linspace(0, len(a), WORKERS * 8 + 1).astype(int)
-    with ProcessPoolExecutor(WORKERS, mp_context=multiprocessing.get_context("fork")) as pool:
-        parts = list(pool.map(_tick_chunk, zip(edges[:-1], edges[1:], strict=True)))
-    _SHARED.clear()
+    # the scripts load this file with spec_from_file_location, so its module may not be importable by name:
+    # the workers find _tick_chunk through a stand-in module under that name, only while the pool runs
+    previous = sys.modules.get(__name__)
+    stand_in = types.ModuleType(__name__)
+    stand_in._tick_chunk = _tick_chunk
+    sys.modules[__name__] = stand_in
+    try:
+        with ProcessPoolExecutor(WORKERS, mp_context=multiprocessing.get_context("fork")) as pool:
+            parts = list(pool.map(_tick_chunk, zip(edges[:-1], edges[1:], strict=True)))
+    finally:
+        if previous is None:
+            del sys.modules[__name__]
+        else:
+            sys.modules[__name__] = previous
+        _SHARED.clear()
     out = {g: np.concatenate([p[g] for p in parts]) if parts else np.full(0, np.nan) for g in TICK_GROUPS}
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".part")

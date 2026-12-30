@@ -321,3 +321,15 @@ def test_vectors_are_read_from_the_stream_files_in_the_all_maps_mode(tmp_path, m
     monkeypatch.setattr(r, "VECTORS", vectors)
     obs, features, tick = r.load_observations(ticks, fingerprints, tmp_path / "cache")
     assert list(obs["player"]) == ["1"] and tick[0]["jump"].sum() == 17
+
+
+def test_the_parallel_tick_distances_equal_the_loop(tmp_path, monkeypatch):
+    obs, fold, pairs, features, tick, player = _toy_experiment()
+    obs = obs.assign(demo=obs["demo"].astype(str), map=np.where(obs["demo"] == "0", "m", "n"))
+    loop = r.group_distances(pairs, obs, tick, r.Baseline(features, player), fold)
+    monkeypatch.setattr(r, "MAX_PAIRS", 10**9)
+    monkeypatch.setattr(r, "CACHE", tmp_path)
+    monkeypatch.setattr(r, "WORKERS", 2)
+    fast = r.group_distances(pairs, obs, tick, r.Baseline(features, player), fold)
+    pd.testing.assert_frame_equal(loop, fast)
+    pd.testing.assert_frame_equal(loop, r.group_distances(pairs, obs, tick, r.Baseline(features, player), fold))
