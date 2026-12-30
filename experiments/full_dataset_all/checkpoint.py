@@ -17,8 +17,8 @@
 2. stream_raw.csv: the raw records (data/full_dataset/raw_done/, the stream_raw.py format) of every map.
 3. products.csv: one row per map of data/full_dataset/products_done/ (map id, earlier or new, status,
    bytes downloaded by this stream, seconds).
-4. data/full_dataset/headers_all.csv (not committed): patch per map with raw fields, as stream_raw.py
-   write_headers() does, for the mouse and hardware coverage tables.
+4. data/full_dataset/mouse_estimates/headers.csv (not committed): patch per map with raw fields, as
+   stream_raw.py write_headers() does, for the mouse coverage table (rerun.py mouse).
 No SteamID may reach a committed file: each is checked, and removed if one is found.
 
 Usage (repo root, never while stream.py runs): uv run experiments/full_dataset_all/checkpoint.py
@@ -88,7 +88,8 @@ def main() -> None:
                    "fingerprint rows renamed": int(renamed.group(1)) if renamed else None}]).to_csv(
         HERE / "renamed.csv", mode="a", header=not (HERE / "renamed.csv").exists(), index=False)
     ok = raw[raw["status"] == "ok"]
-    ok[["demo_id", "patch_version"]].to_csv(BASE / "headers_all.csv", index=False)
+    (BASE / "mouse_estimates").mkdir(parents=True, exist_ok=True)
+    ok[["demo_id", "patch_version"]].to_csv(BASE / "mouse_estimates" / "headers.csv", index=False)
     for path in (HERE / "stream_raw.csv", HERE / "products.csv", HERE / "renamed.csv"):
         if STEAMID.search(path.read_text()):
             path.unlink()

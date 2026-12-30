@@ -168,11 +168,9 @@ def fetch_new(m, row: dict, lfs: dict, match: str, stem: str, key: str) -> tuple
         raw["status"] = message
         if not str(info.get("status", "")).startswith(("ok", "failed")):
             info["status"] = message
-    finally:
+    finally:  # the match folder stays: another worker may be writing a map of the same match into it
         dem.unlink(missing_ok=True)
         dem.with_suffix(".part").unlink(missing_ok=True)
-        if folder.exists() and not any(folder.iterdir()):
-            folder.rmdir()
     return info, raw
 
 
