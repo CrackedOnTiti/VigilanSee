@@ -1,0 +1,13 @@
+column,pearson,spearman,n
+reload_per_min,0.9986,0.9942,2500
+inspect_per_min,0.9986,0.9986,2500
+use_per_min,0.9997,0.9994,2500
+jumps_per_min,0.9971,0.9965,2500
+crouch_per_min,0.7881,0.8052,2500
+switch_per_min,0.9991,0.9989,2500
+walk_frac,0.9991,0.9989,2500
+back_frac,0.9989,0.9989,2500
+strafe_only_frac,0.999,0.9989,2500
+w_plus_strafe_frac,0.9993,0.9992,2500
+knife_out_frac,0.9899,0.9783,2500
+clip_at_reload,1.0,1.0,1834

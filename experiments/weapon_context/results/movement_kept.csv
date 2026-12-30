@@ -1,0 +1,2 @@
+what,median,q25,q75,player_maps
+"movement transitions kept inside one class, share of the pooled ones",0.9961,0.9951,0.997,2500

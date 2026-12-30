@@ -1,0 +1,31 @@
+test,set,against,d_auc,d_auc_lo,d_auc_hi,d_detect,d_detect_lo,d_detect_hi
+all,best set + role,best set,-0.0051,-0.0069,-0.0034,-0.0313,-0.0427,-0.0195
+all,best set + role + sensitivity,best set + sensitivity,-0.0027,-0.0039,-0.0016,-0.0184,-0.027,-0.0123
+all,C (conditioned),U (unconditioned),-0.0191,-0.0258,-0.0133,-0.1424,-0.1927,-0.0935
+all,C (conditioned) + sensitivity,U (unconditioned) + sensitivity,-0.0114,-0.0159,-0.0076,-0.0823,-0.112,-0.0509
+all,C + role,U (unconditioned),-0.0283,-0.0354,-0.0222,-0.1924,-0.2442,-0.1502
+all,C + role + sensitivity,U (unconditioned) + sensitivity,-0.0184,-0.0238,-0.0139,-0.1252,-0.1692,-0.0943
+all,C + role,C (conditioned),-0.0092,-0.0115,-0.0069,-0.0499,-0.0752,-0.0313
+all,C + role + sensitivity,C (conditioned) + sensitivity,-0.007,-0.009,-0.0053,-0.0429,-0.0652,-0.0324
+all,U (unconditioned),best set,-0.002,-0.0031,-0.0007,-0.0102,-0.0209,-0.0003
+all,U (unconditioned) + sensitivity,best set + sensitivity,-0.0013,-0.002,-0.0007,-0.0079,-0.0142,-0.0026
+cross-match,best set + role,best set,-0.0048,-0.007,-0.0026,-0.0241,-0.0432,-0.0076
+cross-match,best set + role + sensitivity,best set + sensitivity,-0.0027,-0.0041,-0.0014,-0.018,-0.0294,-0.0083
+cross-match,C (conditioned),U (unconditioned),-0.0198,-0.0279,-0.0127,-0.14,-0.2033,-0.0826
+cross-match,C (conditioned) + sensitivity,U (unconditioned) + sensitivity,-0.0121,-0.0175,-0.0074,-0.0836,-0.1268,-0.0468
+cross-match,C + role,U (unconditioned),-0.0287,-0.0374,-0.0213,-0.1943,-0.2525,-0.1394
+cross-match,C + role + sensitivity,U (unconditioned) + sensitivity,-0.0191,-0.0255,-0.0137,-0.1343,-0.1855,-0.0907
+cross-match,C + role,C (conditioned),-0.0089,-0.0116,-0.0062,-0.0543,-0.0793,-0.026
+cross-match,C + role + sensitivity,C (conditioned) + sensitivity,-0.007,-0.0094,-0.005,-0.0508,-0.0725,-0.0304
+cross-match,U (unconditioned),best set,-0.002,-0.0035,-0.0003,-0.0131,-0.0261,0.0087
+cross-match,U (unconditioned) + sensitivity,best set + sensitivity,-0.0014,-0.0023,-0.0005,-0.0097,-0.0211,-0.0013
+transfer,best set + role,best set,-0.0088,-0.0161,-0.0024,-0.0443,-0.1078,0.0177
+transfer,best set + role + sensitivity,best set + sensitivity,-0.0057,-0.0107,-0.0016,-0.0506,-0.0899,-0.006
+transfer,C (conditioned),U (unconditioned),-0.0091,-0.026,0.006,-0.0113,-0.1828,0.075
+transfer,C (conditioned) + sensitivity,U (unconditioned) + sensitivity,-0.0056,-0.0181,0.0051,-0.0347,-0.1277,0.0398
+transfer,C + role,U (unconditioned),-0.0255,-0.0466,-0.0075,-0.1022,-0.2938,0.0168
+transfer,C + role + sensitivity,U (unconditioned) + sensitivity,-0.0183,-0.0353,-0.0049,-0.1034,-0.2489,-0.0056
+transfer,C + role,C (conditioned),-0.0164,-0.024,-0.0099,-0.0909,-0.1422,-0.0051
+transfer,C + role + sensitivity,C (conditioned) + sensitivity,-0.0127,-0.0197,-0.0073,-0.0687,-0.1434,-0.0169
+transfer,U (unconditioned),best set,-0.0034,-0.0065,0.0003,-0.0288,-0.0556,0.014
+transfer,U (unconditioned) + sensitivity,best set + sensitivity,-0.0034,-0.0059,-0.0011,-0.0303,-0.0536,-0.0015

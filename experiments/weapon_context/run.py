@@ -531,7 +531,7 @@ def write_checks(obs, features, habits_t, records, tick, fell) -> None:
             continue
         both = pd.concat([fp, habits_t[c]], axis=1).dropna()
         rows.append({"column": c, "pearson": both.iloc[:, 0].corr(both.iloc[:, 1]),
-                     "spearman": both.iloc[:, 0].corr(both.iloc[:, 1], method="spearman"), "n": len(both)})
+                     "spearman": both.iloc[:, 0].rank().corr(both.iloc[:, 1].rank()), "n": len(both)})
     pd.DataFrame(rows).round(4).to_csv(OUT / "habits_check.csv", index=False)
     fb = pd.DataFrame({"class": THREE, "cells": len(fell), "fallback": fell.sum(axis=0)})
     fb["share"] = fb["fallback"] / fb["cells"]
