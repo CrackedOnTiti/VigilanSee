@@ -1,0 +1,13 @@
+count,value
+demos in the dataset,1988
+demos with two rosters of 5 or 6,1935
+dataset patches,14141
+dataset first date,2026-03-23
+dataset last date,2026-04-20
+held-out events in the dataset,0
+transfer players in the dataset,58
+maps chosen,1935
+matches chosen,848
+events chosen,70
+transfer players chosen,58
+transfer players chosen with >= 2 matches on two teams,30
