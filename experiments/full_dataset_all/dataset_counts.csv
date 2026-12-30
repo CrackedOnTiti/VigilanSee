@@ -1,0 +1,21 @@
+count,value
+maps listed,486
+maps ok,431
+"maps ok, team names from rosters",11
+maps left out: no team name,55
+matches listed,219
+matches ok,195
+events ok,41
+players ok,916
+transfer players in transfers.json,46
+first match date,2026-03-23
+last match date,2026-04-20
+patches,14141
+demo bytes downloaded,227467859733
+maps ok on de_ancient,82
+maps ok on de_anubis,32
+maps ok on de_dust2,87
+maps ok on de_inferno,55
+maps ok on de_mirage,71
+maps ok on de_nuke,57
+maps ok on de_overpass,47
