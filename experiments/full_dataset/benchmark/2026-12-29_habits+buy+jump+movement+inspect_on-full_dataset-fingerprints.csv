@@ -1,0 +1,58 @@
+features,evaluation,config,metric,value,player_lo,player_hi,match_lo,match_hi,queries,players,positives,negatives,count_maps
+"habits,buy,jump,movement,inspect","Leave-one-match-out, strict",global,auc,0.990463,0.987503,0.992957,0.987035,0.993312,1867,344,,,250
+"habits,buy,jump,movement,inspect","Leave-one-match-out, strict",global,detect,0.952284,0.926172,0.967561,0.923916,0.96878,1867,344,,,250
+"habits,buy,jump,movement,inspect","Leave-one-match-out, strict",k2,auc,0.990706,0.987789,0.99321,0.98726,0.993509,1867,344,,,250
+"habits,buy,jump,movement,inspect","Leave-one-match-out, strict",k2,detect,0.953601,0.93019,0.968534,0.92796,0.9705,1867,344,,,250
+"habits,buy,jump,movement,inspect","Leave-one-match-out, strict",straub,auc,0.990607,0.987645,0.993111,0.987139,0.993484,1867,344,,,250
+"habits,buy,jump,movement,inspect","Leave-one-match-out, strict",straub,detect,0.952052,0.927417,0.967604,0.924851,0.969811,1867,344,,,250
+"habits,buy,jump,movement,inspect",Chronological (past: all maps),global,auc,0.986847,0.98267,0.990885,0.981464,0.991797,1007,297,,,250
+"habits,buy,jump,movement,inspect",Chronological (past: all maps),global,detect,0.926008,0.893476,0.960237,0.882848,0.965793,1007,297,,,250
+"habits,buy,jump,movement,inspect",Chronological (past: all maps),k2,auc,0.987009,0.982947,0.991016,0.981713,0.991873,1007,297,,,250
+"habits,buy,jump,movement,inspect",Chronological (past: all maps),k2,detect,0.92445,0.89308,0.96107,0.88449,0.966119,1007,297,,,250
+"habits,buy,jump,movement,inspect",Chronological (past: all maps),straub,auc,0.986974,0.982817,0.991,0.98156,0.99195,1007,297,,,250
+"habits,buy,jump,movement,inspect",Chronological (past: all maps),straub,detect,0.92762,0.894354,0.961215,0.882888,0.966064,1007,297,,,250
+"habits,buy,jump,movement,inspect","Cross-team, strict",global,auc,0.978527,0.96236,0.990267,0.969878,0.987428,348,46,,,250
+"habits,buy,jump,movement,inspect","Cross-team, strict",global,detect,0.866021,0.768066,0.954028,0.806603,0.947465,348,46,,,250
+"habits,buy,jump,movement,inspect","Cross-team, strict",k2,auc,0.978734,0.962376,0.990351,0.970285,0.987459,348,46,,,250
+"habits,buy,jump,movement,inspect","Cross-team, strict",k2,detect,0.863123,0.770367,0.955833,0.808019,0.948829,348,46,,,250
+"habits,buy,jump,movement,inspect","Cross-team, strict",straub,auc,0.978713,0.962264,0.990538,0.970027,0.98762,348,46,,,250
+"habits,buy,jump,movement,inspect","Cross-team, strict",straub,detect,0.862609,0.767587,0.953921,0.805979,0.948001,348,46,,,250
+"habits,buy,jump,movement,inspect","Zhang Test A (pairwise, no profile)",any,auc,0.985938,0.982147,0.989725,,,,,5417,48753,250
+"habits,buy,jump,movement,inspect","Zhang Test A (pairwise, no profile)",any,ap,0.932324,0.918608,0.945701,,,,,5417,48753,250
+"habits,buy,jump,movement,inspect","Zhang Test A (pairwise, no profile)",any,detect,0.930148,0.898447,0.950609,,,,,5417,48753,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 1, mean-LLR",any,auc,0.987771,0.980683,0.994466,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 1, mean-LLR",any,ap,0.948418,0.92472,0.976505,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 1, mean-LLR",any,detect,0.930783,0.850616,0.975304,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 1, our profile",global,auc,0.987982,0.980327,0.995094,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 1, our profile",global,ap,0.963049,0.942909,0.98563,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 1, our profile",global,detect,0.934806,0.890314,0.983157,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 1, our profile",k2,auc,0.987982,0.980327,0.995094,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 1, our profile",k2,ap,0.963049,0.942909,0.98563,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 1, our profile",k2,detect,0.934806,0.890314,0.983157,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 1, our profile",straub,auc,0.987982,0.980327,0.995094,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 1, our profile",straub,ap,0.963049,0.942909,0.98563,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 1, our profile",straub,detect,0.934806,0.890314,0.983157,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 3, mean-LLR",any,auc,0.995722,0.992309,0.999057,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 3, mean-LLR",any,ap,0.984084,0.973272,0.996333,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 3, mean-LLR",any,detect,0.980002,0.952702,0.997628,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 3, our profile",global,auc,0.995348,0.992009,0.998901,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 3, our profile",global,ap,0.98515,0.976634,0.996198,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 3, our profile",global,detect,0.973476,0.94717,0.996433,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 3, our profile",k2,auc,0.995426,0.991955,0.998827,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 3, our profile",k2,ap,0.985651,0.97707,0.996075,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 3, our profile",k2,detect,0.973428,0.946649,0.997022,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 3, our profile",straub,auc,0.995585,0.99233,0.998939,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 3, our profile",straub,ap,0.985844,0.977802,0.996454,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 3, our profile",straub,detect,0.974812,0.947578,0.996467,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 5, mean-LLR",any,auc,0.994876,0.990911,0.998627,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 5, mean-LLR",any,ap,0.982073,0.970508,0.995434,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 5, mean-LLR",any,detect,0.982897,0.946835,0.997331,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 5, our profile",global,auc,0.995375,0.991712,0.998738,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 5, our profile",global,ap,0.984139,0.974426,0.995547,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 5, our profile",global,detect,0.984474,0.949497,0.997025,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 5, our profile",k2,auc,0.994741,0.99006,0.998658,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 5, our profile",k2,ap,0.983369,0.972589,0.995678,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 5, our profile",k2,detect,0.983328,0.938367,0.997093,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 5, our profile",straub,auc,0.995727,0.992174,0.998826,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 5, our profile",straub,ap,0.985579,0.975674,0.996042,,,,,252,1008,250
+"habits,buy,jump,movement,inspect","Zhang Test B, K = 5, our profile",straub,detect,0.985403,0.950353,0.99749,,,,,252,1008,250
