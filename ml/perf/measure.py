@@ -30,7 +30,13 @@ the highest block peak, the output rows, demos per hour and cost per demo.
 
 demos per hour: demos in the batch x 3600 / batch wall time.
 cost per demo: --price-per-hour / demos per hour, in --currency; empty without a price. The CPU
-seconds per demo are always written (cpu_s on the total row).
+seconds per demo are always written (cpu_s on the total row). Both are left empty for a batch where any
+extraction failed: a failed attempt is not a demo done.
+
+A worker that exits with a non-zero code has failed, whatever status its JSON line gives.
+The target is met only when each repetition of the five scenario has exactly one successful total row
+for each of the five demos of demo_set.csv, and each of them is under TARGET_S. A missing, duplicated
+or unknown total row fails it.
 
 Writes ml/perf/results/<date>_<label>.csv. ml/perf/dashboard.py turns those files into a page.
 Refuses any demo path or event that names the held-out PGL Major Singapore 2026 set.
@@ -231,6 +237,8 @@ def run_batch(dems: list[Path], out: Path) -> tuple[list[dict], dict]:
         lines = [line for line in stdout.splitlines() if line.startswith("{")]
         record |= json.loads(lines[-1]) if lines else {
             "status": f"error: worker exit {proc.returncode}: {stderr.strip()[-200:]}", "blocks": {}}
+        if proc.returncode != 0:  # the exit code wins over the JSON status
+            record["status"] = f"error: worker exit {proc.returncode}: {stderr.strip()[-200:]}"[:300]
         record["cpu_s"] = usage.ru_utime + usage.ru_stime
         records[i] = record
 
@@ -274,7 +282,8 @@ def rows_of(records: list[dict], batch: dict, rows: list[dict], common: dict,
             price: float | None) -> list[dict]:
     """One CSV row per (demo, block) and one "total" row per demo."""
     n = len(records)
-    per_hour = n * 3600 / batch["batch_wall_s"]
+    complete = all(record["status"] == "ok" for record in records)
+    per_hour = n * 3600 / batch["batch_wall_s"] if complete else None  # empty for a failed batch
     out = []
     for row, record in zip(rows, records, strict=True):
         base = common | batch | {"demo": row["map_game"], "demo_mb": round(int(row["size"]) / 1e6, 1),
@@ -286,7 +295,7 @@ def rows_of(records: list[dict], batch: dict, rows: list[dict], common: dict,
         peaks = [b["peak_rss_mb"] for b in blocks.values()]
         total = {"block": "total", "wall_s": record["wall_s"], "cpu_s": record["cpu_s"],
                  "peak_rss_mb": max(peaks) if peaks else None, "demos_per_hour": per_hour,
-                 "cost_per_demo": price / per_hour if price is not None else None}
+                 "cost_per_demo": price / per_hour if price is not None and per_hour else None}
         total |= {k: record.get(k) for k in ("tick_rows", "event_rows", "player_rows")}
         out.append(base | total)
     return out
@@ -296,7 +305,31 @@ def rounded(row: dict) -> dict:
     return {k: (round(v, 4) if isinstance(v, float) else v) for k, v in row.items()}
 
 
-def summary(table: list[dict]) -> list[str]:
+def expected_demos() -> list[str]:
+    return [row["map_game"] for row in demo_set()]
+
+
+def target_check(five: list[dict], expected: list[str]) -> tuple[bool, dict, int, int]:
+    """(met, slowest wall per repetition, failed extractions, bad repetitions) of the five scenario's
+    total rows. A repetition is bad unless it has exactly one total row per expected demo, all ok,
+    and nothing else."""
+    reps = sorted({r["repetition"] for r in five})
+    slowest, bad = {}, 0
+    for rep in reps:
+        rows = [r for r in five if r["repetition"] == rep]
+        slowest[rep] = max(r["wall_s"] for r in rows)
+        ok = sorted(r["demo"] for r in rows if r["status"] == "ok")
+        if ok != sorted(expected) or len(rows) != len(expected):
+            bad += 1
+    failed = sum(r["status"] != "ok" for r in five)
+    met = bool(reps) and bad == 0 and failed == 0 and max(slowest.values()) < TARGET_S
+    return met, slowest, failed, bad
+
+
+def summary(table: list[dict], expected: list[str] | None = None) -> list[str]:
+    """Medians per block, then the target verdict. expected: the demos each repetition must hold
+    (default: the five of demo_set.csv)."""
+    expected = expected_demos() if expected is None else expected
     lines = []
     for scenario in ("alone", "five"):
         part = [r for r in table if r["scenario"] == scenario]
@@ -306,18 +339,16 @@ def summary(table: list[dict]) -> list[str]:
         for block in (*BLOCKS, "total"):
             values = [r for r in part if r["block"] == block and r["status"] == "ok"]
             if values:
-                med = {k: statistics.median(r[k] for r in values) for k in ("wall_s", "cpu_s", "peak_rss_mb")}
+                med = {k: statistics.median([r[k] for r in values if r[k] is not None] or [float("nan")])
+                       for k in ("wall_s", "cpu_s", "peak_rss_mb")}
                 lines.append(f"  {block:9} wall {med['wall_s']:7.2f} s  cpu {med['cpu_s']:7.2f} s  "
                              f"peak {med['peak_rss_mb']:7.0f} MB")
     five = [r for r in table if r["scenario"] == "five" and r["block"] == "total"]
     if five:
-        slowest = {}
-        for r in five:
-            slowest[r["repetition"]] = max(slowest.get(r["repetition"], 0), r["wall_s"])
-        failed = sum(r["status"] != "ok" for r in five)
-        verdict = "met" if failed == 0 and max(slowest.values()) < TARGET_S else "not met"
-        lines.append(f"target (5 at once, each under {TARGET_S} s): {verdict}; slowest demo per repetition "
-                     f"{', '.join(f'{v:.1f} s' for v in slowest.values())}; failed extractions {failed}")
+        met, slowest, failed, bad = target_check(five, expected)
+        lines.append(f"target (5 at once, each under {TARGET_S} s): {'met' if met else 'not met'}; slowest "
+                     f"demo per repetition {', '.join(f'{v:.1f} s' for v in slowest.values())}; failed "
+                     f"extractions {failed}; repetitions without exactly one ok total per demo {bad}")
     return lines
 
 
@@ -355,7 +386,7 @@ def main(repetitions: int, label: str, price: float | None, currency: str, scena
         writer = csv.DictWriter(f, fieldnames=COLUMNS)
         writer.writeheader()
         writer.writerows(rounded({k: r.get(k) for k in COLUMNS}) for r in table)
-    print("\n".join(summary(table)))
+    print("\n".join(summary(table, [row["map_game"] for row in rows])))
     print(f"Written: {path.relative_to(REPO)}")
     return path
 

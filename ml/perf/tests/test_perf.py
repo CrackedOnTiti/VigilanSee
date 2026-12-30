@@ -1,6 +1,9 @@
 import csv
 import importlib.util
+import json
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -75,9 +78,9 @@ def test_the_target_needs_every_demo_of_every_repetition_under_a_minute():
     for rep, walls in [(1, [40.0, 59.0]), (2, [41.0, 58.0])]:
         common = {"scenario": "five", "repetition": rep}
         rows += measure.rows_of(_records(walls), batch, _demos(2), common, None)
-    assert "target (5 at once, each under 60 s): met" in measure.summary(rows)[-1]
+    assert "target (5 at once, each under 60 s): met" in measure.summary(rows, ["d0", "d1"])[-1]
     rows[-1]["wall_s"] = 61.0
-    assert ": not met" in measure.summary(rows)[-1]
+    assert ": not met" in measure.summary(rows, ["d0", "d1"])[-1]
 
 
 def test_a_failed_worker_misses_the_target():
@@ -86,7 +89,8 @@ def test_a_failed_worker_misses_the_target():
     records = [*_records([5.0]), failed]
     rows = measure.rows_of(records, batch, _demos(2), {"scenario": "five", "repetition": 1}, None)
     assert rows[-1]["block"] == "total" and rows[-1]["peak_rss_mb"] is None
-    assert "not met" in measure.summary(rows)[-1] and "failed extractions 1" in measure.summary(rows)[-1]
+    line = measure.summary(rows, ["d0", "d1"])[-1]
+    assert "not met" in line and "failed extractions 1" in line
 
 
 def test_the_dashboard_embeds_the_csv_and_loads_nothing_from_outside(tmp_path):
@@ -104,3 +108,63 @@ def test_the_dashboard_embeds_the_csv_and_loads_nothing_from_outside(tmp_path):
     assert "2027-01-01T000000Z" in page and "t<\\/script>" in page and "t</script>" not in page
     assert not re.search(r"""(src|href)=["']?https?:""", page)
     assert "fetch(" not in page and "XMLHttpRequest" not in page
+
+
+# ---------- a failed run must not pass (Keyne's cases in #214) ----------
+
+STUB = """import json, sys
+dem = sys.argv[2]
+print(json.dumps({"status": "ok", "blocks": {}, "tick_rows": 1, "event_rows": 1, "player_rows": 1}))
+sys.exit(1 if "bad" in dem else 0)
+"""
+PUBLISHED = HERE / "results" / "2026-12-29_cloud-xeon-4vcpu.csv"
+
+
+def test_a_worker_exiting_non_zero_fails_whatever_its_json_says(tmp_path, monkeypatch):
+    stub = tmp_path / "stub_worker.py"
+    stub.write_text(STUB)
+    monkeypatch.setattr(measure, "__file__", str(stub))
+    names = ["d0", "d1", "bad2", "d3", "d4"]
+    records, batch = measure.run_batch([tmp_path / f"{n}.dem" for n in names], tmp_path / "out")
+    assert [r["status"] == "ok" for r in records] == [True, True, False, True, True]
+    assert records[2]["status"].startswith("error: worker exit 1")
+    demos = [{"map_game": n, "size": "1"} for n in names]
+    rows = measure.rows_of(records, batch, demos, {"scenario": "five", "repetition": 1}, 0.36)
+    totals = [r for r in rows if r["block"] == "total"]
+    assert all(t["demos_per_hour"] is None and t["cost_per_demo"] is None for t in totals)
+    line = measure.summary(rows, names)[-1]
+    assert ": not met" in line and "failed extractions 1" in line
+
+
+def published_cases():
+    rows = dashboard.load(PUBLISHED.parent)
+    rows = [r for r in rows if r["file"] == PUBLISHED.name]
+    totals = [i for i, r in enumerate(rows) if r["scenario"] == "five" and r["block"] == "total"
+              and r["repetition"] == 3.0]
+    removed = rows[:totals[0]] + rows[totals[0] + 1:]
+    duplicated = [*rows[:totals[0]], rows[totals[1]], *rows[totals[0] + 1:]]
+    return {"published": (rows, True), "one total removed": (removed, False),
+            "a duplicate in its place": (duplicated, False)}
+
+
+@pytest.mark.parametrize("case", ["published", "one total removed", "a duplicate in its place"])
+def test_summary_needs_one_ok_total_per_demo_and_repetition(case):
+    rows, met = published_cases()[case]
+    line = measure.summary(rows, dashboard.expected_demos())[-1]
+    assert (": met;" in line) is met
+
+
+def dashboard_target(rows: list[dict]) -> str:
+    """The page's own target() run under node on these rows."""
+    page = dashboard.build(rows)
+    script = page[page.index("const TARGET_S"):page.index("function render()")]
+    js = f"const ROWS = {json.dumps(rows)};\n{script}\nconsole.log(target(ROWS[0].run));"
+    return subprocess.run(["node"], input=js, capture_output=True, text=True, check=True).stdout
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is needed to run the page's script")
+@pytest.mark.parametrize("case", ["published", "one total removed", "a duplicate in its place"])
+def test_the_dashboard_target_needs_one_ok_total_per_demo_and_repetition(case):
+    rows, met = published_cases()[case]
+    out = dashboard_target(rows)
+    assert ('class="met"' in out) is met and ('class="not"' in out) is not met

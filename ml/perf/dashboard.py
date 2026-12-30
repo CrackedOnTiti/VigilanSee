@@ -4,7 +4,9 @@
 # ///
 """Build ml/perf/dashboard.html from the CSV files of ml/perf/results/ (written by measure.py).
 
-The page is dashboard_template.html with the measurements put in place of its /*DATA*/[] marker.
+The page is dashboard_template.html with the measurements put in place of its /*DATA*/[] marker and
+the demo names of demo_set.csv in place of /*EXPECTED*/[] (the target needs each of them once per
+repetition).
 
 Usage (repo root): uv run ml/perf/dashboard.py [--out ml/perf/dashboard.html]
 
@@ -21,6 +23,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
+DEMO_SET = HERE / "demo_set.csv"
 NUMBERS = {"wall_s", "cpu_s", "peak_rss_mb", "demo_mb", "batch_wall_s", "batch_peak_rss_sum_mb",
            "min_mem_available_mb", "demos_per_hour", "price_per_hour", "cost_per_demo", "tick_rows",
            "event_rows", "player_rows", "repetition", "n_parallel", "logical_cpus", "ram_gib"}
@@ -38,9 +41,17 @@ def load(folder: Path) -> list[dict]:
     return rows
 
 
-def build(rows: list[dict]) -> str:
-    data = json.dumps(rows, separators=(",", ":")).replace("</", "<\\/")
-    return PAGE.replace("/*DATA*/[]", data)
+def expected_demos(path: Path = DEMO_SET) -> list[str]:
+    with path.open(newline="") as f:
+        return [row["map_game"] for row in csv.DictReader(f)]
+
+
+def build(rows: list[dict], expected: list[str] | None = None) -> str:
+    def embed(value) -> str:
+        return json.dumps(value, separators=(",", ":")).replace("</", "<\\/")
+
+    expected = expected_demos() if expected is None else expected
+    return PAGE.replace("/*DATA*/[]", embed(rows)).replace("/*EXPECTED*/[]", embed(expected))
 
 
 PAGE = (HERE / "dashboard_template.html").read_text()  # plain HTML and JavaScript

@@ -36,6 +36,8 @@ output rows, demos per hour and cost per demo.
 - Demos per hour = demos in the batch x 3600 / wall time of the batch.
 - Cost per demo = price of the machine per hour / demos per hour. It is written only when a price is
   given (`--price-per-hour`, `--currency`). The CPU seconds per demo are always written.
+- Demos per hour and cost per demo stay empty for a batch where any extraction failed.
+- A worker that exits with a non-zero code counts as failed, whatever status it printed.
 
 ## The demo set
 
@@ -71,8 +73,9 @@ scenario. The dashboard and the summary give medians over the repetitions.
 
 ## The target
 
-The team's target: 5 demos at once, each under 1 minute. It is met when, in every repetition of the
-five scenario, every extraction succeeds and the slowest demo takes under 60 s.
+The team's target: 5 demos at once, each under 1 minute. It is met when every repetition of the
+five scenario has exactly one successful total row for each of the five demos of the set, and the
+slowest demo takes under 60 s. A missing or duplicated row fails it.
 
 ## Hardware and environment to record
 

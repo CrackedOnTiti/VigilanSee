@@ -63,6 +63,7 @@ const NOTES = { start: "From the spawn of the worker to the end of its imports (
     "decompression of the packets runs inside parse and cannot be timed apart from Python.",
   total: "Wall and CPU time from spawn to exit, measured by the parent. Peak RAM is the highest block peak." };
 const TARGET_S = 60;
+const EXPECTED = /*EXPECTED*/[];  // the demos of demo_set.csv: each needs one ok total per repetition
 const $ = (id) => document.getElementById(id);
 const median = (xs) => { const s = xs.filter((x) => x !== null).sort((a, b) => a - b);
   if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -84,10 +85,16 @@ function target(run) {
   const reps = {};
   five.forEach((r) => { reps[r.repetition] = Math.max(reps[r.repetition] || 0, r.wall_s); });
   const slowest = Object.values(reps), failed = five.filter((r) => r.status !== "ok").length;
-  const met = failed === 0 && Math.max(...slowest) < TARGET_S;
+  const want = [...EXPECTED].sort().join("\n");
+  const bad = Object.keys(reps).filter((rep) => {
+    const rows = five.filter((r) => String(r.repetition) === rep);
+    const ok = rows.filter((r) => r.status === "ok").map((r) => r.demo).sort().join("\n");
+    return rows.length !== EXPECTED.length || ok !== want;
+  }).length;
+  const met = EXPECTED.length > 0 && bad === 0 && failed === 0 && Math.max(...slowest) < TARGET_S;
   return `Target, 5 demos at once, each under ${TARGET_S} s: <b class="${met ? "met" : "not"}">` +
     `${met ? "met" : "not met"}</b>. Slowest demo per repetition: ${slowest.map((s) => fmt(s) + " s").join(", ")}.` +
-    ` Failed extractions: ${failed}.`;
+    ` Failed extractions: ${failed}. Repetitions without exactly one ok total per demo: ${bad}.`;
 }
 function render() {
   const run = $("run").value, scenario = $("scenario").value;
@@ -117,7 +124,7 @@ function details(run, scenario) {
     html += `<tr><td>${esc(d)}</td><td>${fmt(first.demo_mb, 0)}</td><td>${fmt(s.wall, 2)}</td><td>${fmt(s.cpu, 2)}</td>` +
       `<td>${fmt(s.peak, 0)}</td>` + (block === "total" ? `<td>${fmt(median(own.map((r) => r.tick_rows)), 0)}</td>` +
       `<td>${fmt(median(own.map((r) => r.demos_per_hour)), 0)}</td>` +
-      `<td>${first.cost_per_demo === null ? "no price given" : fmt(median(own.map((r) => r.cost_per_demo)), 4) + " " + esc(first.currency)}</td>` : "") +
+      `<td>${first.price_per_hour === null ? "no price given" : fmt(median(own.map((r) => r.cost_per_demo)), 4) + " " + esc(first.currency)}</td>` : "") +
       "</tr>";
   });
   html += "</table>";
