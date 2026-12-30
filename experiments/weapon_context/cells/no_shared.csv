@@ -1,0 +1,4 @@
+test,pairs,same map pairs,no shared class (layer 1 fallback only),"same map, no shared cell (layer 2 fallback only)"
+all,54170,17601,42,15
+cross-match,37500,5754,39,6
+transfer,418601,65124,169,36

@@ -1,0 +1,4 @@
+test,auc_here,auc_tick_features
+all,0.9868,0.9868
+cross-match,0.9845,0.9845
+transfer,0.9671,0.9671

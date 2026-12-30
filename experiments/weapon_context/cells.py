@@ -697,6 +697,7 @@ def team_change(obs: pd.DataFrame, tests: dict, change: dict, groups) -> list:
                      "neg_transfer": int((~ot["same"]).sum()),
                      "players_transfer": len(np.unique(ot["pa"][ot["same"]])),
                      "pos_same_players": int(oc["same"].sum()), "neg_same_players": int((~oc["same"]).sum()),
+                     "players_same_players": len(np.unique(oc["pa"][oc["same"]])),
                      **groups.drop(d_t[label][kt], ot, d_c[label][kc], oc)})
     return rows
 
