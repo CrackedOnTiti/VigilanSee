@@ -116,6 +116,52 @@ def test_held_out_tick_tables_are_refused(tmp_path):
     assert not (tmp_path / "out").exists()
 
 
+def stub_extraction(tmp_path, monkeypatch, maps: dict[str, list[str]]) -> Path:
+    """Tick folders <ticks>/<match>/<map>/ holding the given files; map_vectors is stubbed (no Parquet)."""
+    ticks = tmp_path / "ticks"
+    for folder, files in maps.items():
+        (ticks / folder).mkdir(parents=True, exist_ok=True)
+        for name in files:
+            (ticks / folder / name).write_bytes(b"")
+    vector = {"pitch": np.ones(30), "inspect": np.ones(21), "jump": np.ones(17), "movement": np.ones(729)}
+    monkeypatch.setattr(counts, "map_vectors", lambda folder: {"7": vector})
+    return ticks
+
+
+def test_a_reused_output_folder_loads_only_the_last_extraction(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    first = stub_extraction(tmp_path / "1", monkeypatch, {"event-a/m1-a": ["ticks.parquet"],
+                                                          "event-b/m1-b": ["ticks.parquet"]})
+    assert counts.extract(first, out) == 2
+    second = stub_extraction(tmp_path / "2", monkeypatch, {"event-b/m1-b": ["ticks.parquet"]})
+    assert counts.extract(second, out) == 1
+    assert len(list(out.glob("*__*.csv"))) == 2  # A's CSV is still in the folder
+    loaded = counts.load_counts(["jump"], out)
+    assert list(loaded.index.get_level_values(1)) == ["event-b/m1-b"]
+
+
+def test_split_recordings_stop_the_extraction(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    ticks = stub_extraction(tmp_path, monkeypatch, {
+        "event-b/m1-b": ["ticks.parquet"],
+        "event-c/m1-c": ["ticks-p1.parquet", "ticks-p2.parquet", "ticks-p3.parquet"]})
+    with pytest.raises(SystemExit, match="split recordings are not supported"):
+        counts.extract(ticks, out)
+    assert not out.exists()
+
+
+def test_an_older_source_record_must_match_the_folder(tmp_path):
+    vectors = {"7": {"pitch": np.ones(30), "inspect": np.ones(21), "jump": np.ones(17),
+                     "movement": np.ones(729)}}
+    for name in ("event-a__m1-a", "event-b__m1-b"):
+        counts.map_table(vectors).to_csv(tmp_path / f"{name}.csv", index=False)
+    (tmp_path / counts.SOURCE).write_text('{"ticks": "x", "maps": 1}')
+    with pytest.raises(SystemExit, match=r"2 count CSVs but source\.json records 1 maps"):
+        counts.load_counts(["jump"], tmp_path)
+    (tmp_path / counts.SOURCE).write_text('{"ticks": "x", "maps": 2}')
+    assert len(counts.load_counts(["jump"], tmp_path)) == 2
+
+
 # ---------- combination ----------
 
 
@@ -221,3 +267,70 @@ def test_a_count_only_set_runs(synthetic):
 def test_a_noise_group_does_not_identify(synthetic):
     records, _ = bm.trial_task(("lomo", "global", settings("movement", synthetic)))
     assert auc_of(records) < 0.7
+
+
+# ---------- order of the z-scored columns (Keyne's case in #212) ----------
+
+
+def write_constant_habit(tmp_path, monkeypatch, with_b: bool = True):
+    """18 players, three matches, two maps each. habits.a is constant per player (no spread within a
+    player, so past_standard drops it), habits.b varies, every player has his own jump distribution."""
+    rng = np.random.default_rng(5)
+    fingerprints, count_dir = tmp_path / "fingerprints", tmp_path / "counts"
+    fingerprints.mkdir()
+    count_dir.mkdir()
+    own = rng.dirichlet(np.ones(17), 18)
+    level = rng.normal(size=18)
+    for m in range(3):
+        match = f"event-2026-match{m}"
+        for g, name in enumerate(("dust2", "nuke")):
+            map_game = f"x-vs-y-m{g + 1}-{name}"
+            rows, vectors = [], {}
+            for p in range(18):
+                rows.append({"player": str(p), "name": f"p{p}", "team": f"team{p // 5}", "match": match,
+                             "map_game": map_game, "played_on": f"2026-01-{m + 1:02d}",
+                             "habits.a": level[p], "habits.b": level[p] + rng.normal()})
+                if not with_b:
+                    del rows[-1]["habits.b"]
+                vectors[str(p)] = {"pitch": rng.multinomial(300, np.ones(30) / 30),
+                                   "inspect": rng.multinomial(50, np.ones(21) / 21),
+                                   "jump": rng.multinomial(300, own[p]),
+                                   "movement": rng.multinomial(2000, np.ones(729) / 729)}
+            pd.DataFrame(rows).to_csv(fingerprints / f"{match}__{map_game}.csv", index=False)
+            counts.map_table(vectors).to_csv(count_dir / f"{match}__{map_game}.csv", index=False)
+    monkeypatch.setattr(ev, "FINGERPRINTS", fingerprints)
+    bm.data_of.cache_clear()
+    bm.mixed_of.cache_clear()
+    return count_dir
+
+
+@pytest.fixture
+def constant_habit(tmp_path, monkeypatch):
+    return write_constant_habit(tmp_path, monkeypatch)
+
+
+def distance_vectors(data: mixed.Mixed, config: str) -> dict:
+    return {(p, d.name): d.sort_index() for p, d in mixed.lomo(data, config, 0)}
+
+
+@pytest.mark.parametrize("config", ["straub", "global", "k2"])
+def test_swapping_the_z_columns_changes_no_distance(constant_habit, config):
+    data = mixed.Mixed.load("habits,jump", constant_habit)
+    swapped = mixed.replace(data, raw=data.raw[list(reversed(data.raw.columns))])
+    before, after = distance_vectors(data, config), distance_vectors(swapped, config)
+    assert len(before) == 108 and before.keys() == after.keys()
+    for key, d in before.items():
+        pd.testing.assert_series_equal(d, after[key], rtol=1e-12, atol=0)
+
+
+def test_zhang_test_a_keeps_the_count_group_when_no_habit_is_usable(tmp_path, monkeypatch):
+    """habits.a alone has no spread within a player: the z group is empty, the jump group still scores."""
+    constant_habit = write_constant_habit(tmp_path, monkeypatch, with_b=False)
+    records, _ = bm.zhang_task((("zhang-a",), ("global",),
+                                bm.Settings("habits,jump", seed=0, resamples=20,
+                                            fingerprints=str(ev.FINGERPRINTS), counts=str(constant_habit))))
+    frame = pd.DataFrame(records)
+    a = frame[frame["evaluation"].str.startswith("Zhang Test A") & (frame["metric"] == "auc")]
+    assert len(a) and a["value"].notna().all()
+    bm.data_of.cache_clear()
+    bm.mixed_of.cache_clear()

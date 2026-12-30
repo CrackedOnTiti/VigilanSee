@@ -19,7 +19,9 @@ w = n / (n + k), where n is his number of maps on that map (the cell is rescaled
 The blend is on the whole vector, so for movement it also weighs the rows by how often each state occurs.
 
 Storage: one CSV per map, data/counts/<match>__<map_game>.csv, columns player and "<group>.<i>". The
-benchmark reads only these, never the tick tables.
+benchmark reads only these, never the tick tables. source.json lists the CSVs of the last extraction;
+only those are loaded, so CSVs left in the folder by an earlier extraction are not. Split recordings
+(ticks-p1.parquet, ticks-p2.parquet...) are not supported: extraction stops on them.
 
 Usage (repo root): uv run ml/counts.py [--ticks data/v1/ticks] [--out data/counts]
 """
@@ -105,21 +107,48 @@ def extract(ticks: Path, out: Path) -> int:
     refused = [str(d) for d in folders if held_out(d)]
     if held_out(ticks) or refused:
         raise SystemExit(f"refusing held-out tick tables: {refused or [str(ticks)]}")
+    split_parts = sorted(str(p) for p in ticks.glob("*/*/ticks-p*.parquet"))
+    if split_parts:
+        raise SystemExit(f"split recordings are not supported by the count extraction: {split_parts}")
     out.mkdir(parents=True, exist_ok=True)
+    names = []
     for folder in folders:
         name = f"{folder.parent.name}__{folder.name}"
         map_table(map_vectors(folder)).to_csv(out / f"{name}.csv", index=False)
+        names.append(f"{name}.csv")
         print(f"  {name}", file=sys.stderr, flush=True)
-    (out / SOURCE).write_text(json.dumps({"ticks": str(ticks), "maps": len(folders)}, indent=2) + "\n")
+    source = {"ticks": str(ticks), "maps": len(folders), "files": names}
+    (out / SOURCE).write_text(json.dumps(source, indent=2) + "\n")
     return len(folders)
+
+
+def extraction_files(path: Path) -> list[Path]:
+    """The CSVs of the last extraction into `path`: those source.json lists. An older source.json without
+    the list must match the folder's CSV count. With no source.json (CSVs written by hand), every CSV."""
+    found = sorted(path.glob("*__*.csv"))
+    record = path / SOURCE
+    if not record.exists():
+        return found
+    source = json.loads(record.read_text())
+    if "files" not in source:
+        if len(found) != source["maps"]:
+            raise SystemExit(f"{path}: {len(found)} count CSVs but {SOURCE} records {source['maps']} maps; "
+                             "extract again into an empty folder")
+        return found
+    files = [path / name for name in source["files"]]
+    missing = [str(f) for f in files if not f.exists()]
+    if missing:
+        raise SystemExit(f"{path}: CSVs listed in {SOURCE} are missing: {missing}")
+    return files
 
 
 # ---------- loading ----------
 
 def load_counts(groups: list[str], path: Path = COUNTS) -> pd.DataFrame:
     """Count columns of `groups`, indexed by (player, map_game) with map_game = '<match>/<map_game>', the
-    index of evaluate.load_fingerprints. Empty (no rows) when no CSV exists."""
-    files = sorted(path.glob("*__*.csv"))
+    index of evaluate.load_fingerprints. Only the CSVs of the last extraction (extraction_files). Empty
+    (no rows) when no CSV exists."""
+    files = extraction_files(path)
     wanted = [c for c in columns() if c.split(".")[0] in groups]
     if not files:
         return pd.DataFrame(columns=wanted, index=pd.MultiIndex.from_arrays([[], []],

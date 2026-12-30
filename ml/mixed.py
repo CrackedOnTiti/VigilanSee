@@ -185,18 +185,20 @@ class Fitted:
     z: np.ndarray | None
     pooled: np.ndarray | None
     scale: Scale
+    columns: pd.Index | None = None  # the raw columns behind z, in z's order
 
 
 def fit_rows(data: Mixed, train: np.ndarray, seed: int) -> Fitted | None:
     """z-scoring, pooled variance and the scales, from the `train` rows only."""
-    z = pooled = None
+    z = pooled = columns = None
     if data.zvectors:
         standard = ev.past_standard(data.raw[train & data.has[Z]])
         if standard is not None:
             mean, std, pooled = standard
-            z = ((data.raw[mean.index] - mean) / std).fillna(0).to_numpy()
+            columns = mean.index
+            z = ((data.raw[columns] - mean) / std).fillna(0).to_numpy()
     scale = group_scales(data, train, z, pooled, [seed, REFERENCE_SEED])
-    return Fitted(z, pooled, scale) if scale else None
+    return Fitted(z, pooled, scale, columns) if scale else None
 
 
 def profile_distances(data: Mixed, fitted: Fitted, q: int, profile_rows: np.ndarray, own: np.ndarray,
@@ -257,9 +259,10 @@ def held_out_trials(data: Mixed, own_rows, config: str, seed: int) -> list:
         k = count_k(config, data, outside)
         z_k = None
         if Z_CONTEXT[config] is not None and fitted.z is not None:
-            columns = data.raw.columns[data.raw[outside].std() > 0]
-            z_k = Z_CONTEXT[config].per_feature(data.raw[outside][columns], columns)
-            z_k = z_k[:fitted.z.shape[1]] if len(z_k) >= fitted.z.shape[1] else None
+            spread = data.raw.columns[data.raw[outside].std() > 0]
+            # k of each fitted column by name: past_standard also drops columns with no spread within
+            # a player, so a position in `spread` is not a position in z (Keyne, #212)
+            z_k = Z_CONTEXT[config].per_feature(data.raw[outside][spread], fitted.columns)
         for q in np.flatnonzero(~outside & observed):
             player, map_game = data.index[q]
             own = own_rows(player, map_game)
@@ -339,8 +342,8 @@ def fit(data: Mixed, run: zhang.Protocol, fold: int, straub, seed: int) -> Mixed
     train = run.data.fold != fold
     pairs = run.train_pairs[fold]
     zfit = None
-    if data.zvectors:
-        usable = data.has[Z]
+    if data.zvectors and ev.past_standard(data.raw[train].dropna(how="all")) is not None:
+        usable = data.has[Z]  # no usable z column: the set goes on with its count groups only
         zfit = zhang.fit_fold(data.raw, train, zhang.pair_kept(pairs, usable), straub)
     a, b = pairs["a"].to_numpy(), pairs["b"].to_numpy()
     z, pooled = (zfit.z, zfit.pooled) if zfit else (None, None)
