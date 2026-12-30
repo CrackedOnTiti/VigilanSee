@@ -1,0 +1,13 @@
+tick_features,benchmark,bench_auc,bench_auc_lo,bench_auc_hi,tick_auc,tick_auc_lo,tick_auc_hi,auc_bench_in_tick,auc_tick_in_bench,bench_detect,bench_detect_lo,bench_detect_hi,tick_detect,tick_detect_lo,tick_detect_hi,detect_bench_in_tick,detect_tick_in_bench,bench_positives,bench_negatives,tick_pos,tick_neg
+"habits,buy","habits,buy",0.9375,0.914,0.9653,0.9267,0.8899,0.961,True,True,0.7258,0.6417,0.8513,0.665,0.5324,0.797,True,True,202.0,1402.0,202,1818
+pitch,pitch,0.6446,0.5847,0.7053,0.6282,0.5692,0.6811,True,True,0.201,0.1112,0.3199,0.1073,0.0499,0.1766,False,False,202.0,1402.0,202,1818
+inspect,inspect,0.8423,0.7992,0.9166,0.8362,0.7827,0.8931,True,True,0.4264,0.3605,0.7055,0.3757,0.2253,0.5556,True,True,202.0,1402.0,202,1818
+jump,jump,0.9377,0.897,0.9773,0.9166,0.869,0.9526,True,True,0.8445,0.7406,0.9274,0.8047,0.7139,0.8717,True,True,202.0,1402.0,202,1818
+movement,movement,0.8807,0.8304,0.9188,0.8793,0.8254,0.9243,True,True,0.507,0.38,0.7185,0.4444,0.1415,0.676,True,True,202.0,1402.0,202,1818
+tick without routes,"pitch,inspect,jump,movement",0.9545,0.9345,0.9827,0.9404,0.9146,0.9655,True,True,0.7791,0.6777,0.9253,0.7035,0.5405,0.8437,True,True,202.0,1402.0,202,1818
+"habits,buy + pitch","habits,buy,pitch",0.9026,0.8639,0.9365,0.8844,0.85,0.918,True,True,0.6286,0.4846,0.7512,0.5039,0.3637,0.6488,True,True,202.0,1402.0,202,1818
+"habits,buy + inspect","habits,buy,inspect",0.9688,0.9539,0.987,0.9571,0.9267,0.9801,True,True,0.8439,0.7817,0.9342,0.7926,0.6233,0.9031,True,True,202.0,1402.0,202,1818
+"habits,buy + jump","habits,buy,jump",0.9862,0.9772,0.9959,0.9758,0.9628,0.9866,True,False,0.9334,0.8767,0.9812,0.8889,0.8252,0.9381,True,True,202.0,1402.0,202,1818
+"habits,buy + movement","habits,buy,movement",0.9572,0.931,0.9825,0.9432,0.9075,0.9754,True,True,0.7613,0.6545,0.916,0.7607,0.4069,0.8616,True,True,202.0,1402.0,202,1818
+"habits,buy + jump + movement","habits,buy,jump,movement",0.9853,0.9705,0.9969,0.9759,0.9526,0.9921,True,True,0.9072,0.8098,0.9859,0.8922,0.686,0.9543,True,True,202.0,1402.0,202,1818
+"habits,buy + jump + movement + inspect","habits,buy,jump,movement,inspect",0.9904,0.9787,0.9992,0.9862,0.9738,0.9958,True,True,0.9484,0.8591,0.9967,0.9422,0.836,0.9843,True,True,202.0,1402.0,202,1818
