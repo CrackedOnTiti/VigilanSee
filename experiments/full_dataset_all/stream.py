@@ -16,6 +16,12 @@ per-map products are written. Kept per map: events.parquet and demo.parquet of t
 read by the analyses), the fingerprints CSV, and the products below. The 283 earlier maps keep every file
 they had; their products are computed from those files, without a download.
 
+Set aside before any download, and counted in products.csv: a file whose name ends in -pN (N a number),
+one part of a map split over several files (5 in the selection, 4 without their other part in the
+dataset). The 250-map pipeline takes one whole map per file and reads ticks.parquet, never a part; joining
+parts would change that unit. An earlier map without a tick table stays set aside, as in the 250-map run,
+and is not listed again.
+
 Per map, at most WORKERS at a time, in a process of its own:
 1. new maps only: download at the pinned revision, check size and sha256 against the Hub's LFS entry,
    set the file date to the HLTV match date, then, unchanged:
@@ -51,6 +57,7 @@ import importlib.util
 import json
 import os
 import pickle
+import re
 import subprocess
 import sys
 import time
@@ -196,6 +203,10 @@ def products(m, match: str, stem: str, key: str) -> dict:
     return {"products_s": round(time.time() - start, 1)}
 
 
+SPLIT_PART = re.compile(r"-p\d+$")  # ml/ticks/transform.py DemoId: the -pN part of a split map
+SPLIT_STATUS = "set aside: part of a split map (-pN file), not a whole map"
+
+
 def process(task: tuple[dict, dict, bool]) -> str:
     row, lfs, old = task
     m = modules()
@@ -209,6 +220,10 @@ def process(task: tuple[dict, dict, bool]) -> str:
         return f"{key}: already done"
     start = time.time()
     status = {"demo_id": key, "old": old, "status": "ok", "downloaded_bytes": 0}
+    if SPLIT_PART.search(Path(row["file_name"]).stem):
+        status |= {"status": SPLIT_STATUS, "seconds": 0.0}
+        _json(record, status)
+        return f"{key}: {SPLIT_STATUS}"
     if old:
         if not (TICKS / match / stem / "ticks.parquet").exists():
             return f"{key}: set aside earlier, skipped"
@@ -251,8 +266,10 @@ def tasks(limit: int | None) -> list[tuple[dict, dict, bool]]:
         match, stem = fetch.local_names(pd.Series(r))
         key = f"{match}__{stem}"
         done = PRODUCTS_DONE / f"{key}.json"
-        if done.exists() and json.loads(done.read_text())["status"] == "ok":
+        if done.exists() and json.loads(done.read_text())["status"] in ("ok", SPLIT_STATUS):
             continue
+        if key in old and not (TICKS / match / stem / "ticks.parquet").exists():
+            continue  # set aside in the 250-map run (no tick table): stays set aside, as the module text says
         out.append((r, {"sha256": lfs["oid"], "size": lfs["size"]}, key in old))
     return out[:limit]
 
