@@ -165,7 +165,7 @@ betboom-storm-season-2-2026-metanoia-wolves-vs-r2-2392468__metanoia-vs-r2-m1-nuk
 betboom-storm-season-2-2026-metanoia-wolves-vs-r2-2392468__metanoia-vs-r2-m2-dust2,ok,8.7,1364630.0,14141,2.6,170590.0,3.4
 betboom-storm-season-2-2026-metanoia-wolves-vs-r2-2392468__metanoia-vs-r2-m3-inferno,ok,11.0,1669940.0,14141,2.7,208700.0,4.4
 betboom-storm-season-2-2026-mibr-academy-vs-bestia-academy-2392487__mibr-academy-vs-bestia-academy-m1-ancient,ok,13.5,1247891.0,14141,1.9,155994.0,3.5
-betboom-storm-season-2-2026-mibr-academy-vs-bestia-academy-2392487__mibr-academy-vs-bestia-academy-m2-mirage-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/betboom-storm-season-2-2026-mibr-academy-vs-bestia-academy-2392487/mibr-academy-vs-bestia-academy-m2-mirage-p2/ticks.parquet,6.8,1659287.0,14141,3.3,,
+betboom-storm-season-2-2026-mibr-academy-vs-bestia-academy-2392487__mibr-academy-vs-bestia-academy-m2-mirage-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/betboom-storm-season-2-2026-mibr-academy-vs-bestia-academy-2392487/mibr-academy-vs-bestia-academy-m2-mirage-p2/ticks.parquet,18.6,1659287.0,14141,3.3,,
 betboom-storm-season-2-2026-pain-academy-vs-magicos-2392490__pain-academy-vs-magicos-m1-anubis,ok,19.3,1631560.0,14141,2.5,203930.0,4.3
 betboom-storm-season-2-2026-pain-academy-vs-magicos-2392490__pain-academy-vs-magicos-m2-dust2,ok,20.6,1453580.0,14141,2.5,181710.0,3.8
 betboom-storm-season-2-2026-r2-vs-pain-academy-2392479__r2-vs-pain-academy-m1-nuke,ok,23.7,2438600.0,14141,3.4,304850.0,6.9
@@ -613,7 +613,7 @@ esea-season-56-europe-finals-2026-oldboys-pl-vs-qwentry-2392564__oldboys-vs-qwen
 esea-season-56-europe-finals-2026-oldboys-pl-vs-qwentry-2392564__oldboys-vs-qwentry-m2-mirage,ok,14.9,1505630.0,14141,2.0,188240.0,3.7
 esea-season-56-europe-finals-2026-oldboys-pl-vs-qwentry-2392564__oldboys-vs-qwentry-m3-ancient-part2,ok,16.3,1721880.0,14141,2.7,215250.0,6.9
 esea-season-56-europe-finals-2026-qwentry-vs-banger-gang-2392561__qwentry-vs-banger-gang-m1-mirage,ok,5.8,1477274.0,14141,2.1,184690.0,3.3
-esea-season-56-europe-finals-2026-qwentry-vs-banger-gang-2392561__qwentry-vs-banger-gang-m2-dust2-p3,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/esea-season-56-europe-finals-2026-qwentry-vs-banger-gang-2392561/qwentry-vs-banger-gang-m2-dust2-p3/ticks.parquet,4.6,1104598.0,14141,1.6,,
+esea-season-56-europe-finals-2026-qwentry-vs-banger-gang-2392561__qwentry-vs-banger-gang-m2-dust2-p3,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/esea-season-56-europe-finals-2026-qwentry-vs-banger-gang-2392561/qwentry-vs-banger-gang-m2-dust2-p3/ticks.parquet,3.7,1104598.0,14141,1.3,,
 esea-season-56-europe-finals-2026-qwentry-vs-banger-gang-2392561__qwentry-vs-banger-gang-m3-overpass,ok,9.3,1904507.0,14141,3.3,238062.0,5.6
 esea-season-56-europe-finals-2026-tnt-vs-phantom-academy-2392563__tnt-vs-phantom-academy-m1-nuke-part2,ok,12.7,1455588.0,14141,2.2,181920.0,5.4
 esea-season-56-europe-finals-2026-tnt-vs-phantom-academy-2392563__tnt-vs-phantom-academy-m2-ancient,ok,25.1,2784612.0,14141,5.4,348108.0,8.2
@@ -938,7 +938,7 @@ esl-challenger-league-season-51-south-america-cup-2-2026-metanoia-wolves-vs-dash
 esl-challenger-league-season-51-south-america-cup-2-2026-metanoia-wolves-vs-dash-2392061__metanoia-wolves-vs-dash-m2-ancient,ok,4.8,1745953.0,14141,2.8,218251.0,4.9
 esl-challenger-league-season-51-south-america-cup-2-2026-shinden-vs-uno-mille-2392069__shinden-vs-uno-mille-m1-dust2,ok,4.0,1265090.0,14141,2.7,158140.0,3.8
 esl-challenger-league-season-51-south-america-cup-2-2026-shinden-vs-uno-mille-2392069__shinden-vs-uno-mille-m2-nuke,ok,5.3,1857780.0,14141,3.5,232210.0,5.7
-esl-challenger-league-season-51-south-america-cup-2-2026-uno-mille-vs-metanoia-wolves-2392067__uno-mille-vs-metanoia-wolves-m1-dust2-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/esl-challenger-league-season-51-south-america-cup-2-2026-uno-mille-vs-metanoia-wolves-2392067/uno-mille-vs-metanoia-wolves-m1-dust2-p2/ticks.parquet,5.0,1912360.0,14141,2.9,,
+esl-challenger-league-season-51-south-america-cup-2-2026-uno-mille-vs-metanoia-wolves-2392067__uno-mille-vs-metanoia-wolves-m1-dust2-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/esl-challenger-league-season-51-south-america-cup-2-2026-uno-mille-vs-metanoia-wolves-2392067/uno-mille-vs-metanoia-wolves-m1-dust2-p2/ticks.parquet,18.0,1912360.0,14141,2.4,,
 esl-challenger-league-season-51-south-america-cup-2-2026-uno-mille-vs-metanoia-wolves-2392067__uno-mille-vs-metanoia-wolves-m2-inferno,ok,8.1,1858630.0,14141,3.1,232340.0,6.1
 esl-challenger-league-season-51-south-america-cup-3-2026-crashers-vs-lp-2392954__crashers-vs-lp-m1-inferno,ok,20.4,2127780.0,14141,3.0,265992.0,5.1
 esl-challenger-league-season-51-south-america-cup-3-2026-crashers-vs-lp-2392954__crashers-vs-lp-m2-nuke,ok,13.9,1594164.0,14141,2.2,199284.0,3.3
@@ -1148,7 +1148,7 @@ hlc-belgrade-pro-2026-magic-vs-pivosquad-2393052__magic-vs-pivosquad-m1-dust2,ok
 hlc-belgrade-pro-2026-magic-vs-pivosquad-2393052__magic-vs-pivosquad-m2-anubis,ok,3.0,798540.0,14141,1.5,99820.0,2.1
 hlc-belgrade-pro-2026-magic-vs-re-di-2393050__magic-vs-re-di-m1-dust2,ok,9.9,904740.0,14141,1.4,113080.0,2.0
 hlc-belgrade-pro-2026-magic-vs-re-di-2393050__magic-vs-re-di-m2-anubis,ok,9.7,887680.0,14141,1.7,111150.0,2.8
-hlc-belgrade-pro-2026-pivosquad-vs-re-di-2393055__pivosquad-vs-re-de-m1-inferno-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/hlc-belgrade-pro-2026-pivosquad-vs-re-di-2393055/pivosquad-vs-re-de-m1-inferno-p2/ticks.parquet,1.5,300979.0,14141,0.6,,
+hlc-belgrade-pro-2026-pivosquad-vs-re-di-2393055__pivosquad-vs-re-de-m1-inferno-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/hlc-belgrade-pro-2026-pivosquad-vs-re-di-2393055/pivosquad-vs-re-de-m1-inferno-p2/ticks.parquet,1.3,300979.0,14141,0.5,,
 hlc-belgrade-pro-2026-pivosquad-vs-re-di-2393055__pivosquad-vs-re-de-m2-anubis,ok,3.9,1452280.0,14141,2.2,181540.0,3.6
 hlc-belgrade-pro-2026-pivosquad-vs-re-di-2393055__pivosquad-vs-re-de-m3-dust2,ok,3.3,1007920.0,14141,1.6,126040.0,2.5
 iem-rio-2026-3dmax-vs-falcons-2393084__3dmax-vs-falcons-m1-inferno,ok,27.4,2630300.0,14141,4.1,328780.0,6.6
@@ -1425,7 +1425,7 @@ nodwin-clutch-series-7-closed-qualifier-2026-rune-eaters-vs-brute-2393135__rune-
 nodwin-clutch-series-7-closed-qualifier-2026-rune-eaters-vs-elitenergy-2393138__rune-eaters-vs-elitenergy-m1-inferno,ok,15.6,1394390.0,14141,2.7,174340.0,3.7
 nodwin-clutch-series-7-closed-qualifier-2026-rune-eaters-vs-elitenergy-2393138__rune-eaters-vs-elitenergy-m2-dust2,ok,8.0,1681070.0,14141,2.3,210140.0,4.5
 nodwin-clutch-series-7-closed-qualifier-2026-rune-eaters-vs-elitenergy-2393138__rune-eaters-vs-elitenergy-m3-anubis,ok,7.7,1923800.0,14141,3.5,240480.0,4.5
-nodwin-clutch-series-7-closed-qualifier-2026-unity-vs-hashiras-2393147__unity-vs-hashiras-m2-ancient-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/nodwin-clutch-series-7-closed-qualifier-2026-unity-vs-hashiras-2393147/unity-vs-hashiras-m2-ancient-p2/ticks.parquet,6.7,1793630.0,14141,1.8,,
+nodwin-clutch-series-7-closed-qualifier-2026-unity-vs-hashiras-2393147__unity-vs-hashiras-m2-ancient-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/nodwin-clutch-series-7-closed-qualifier-2026-unity-vs-hashiras-2393147/unity-vs-hashiras-m2-ancient-p2/ticks.parquet,5.9,1793630.0,14141,2.0,,
 nodwin-clutch-series-7-closed-qualifier-2026-unity-vs-hashiras-2393152__unity-vs-hashiras-m1-overpass,ok,18.0,1669130.0,14141,4.7,208650.0,4.8
 nodwin-clutch-series-7-closed-qualifier-2026-unity-vs-hashiras-2393152__unity-vs-hashiras-m2-ancient,ok,4.8,1570120.0,14141,3.4,196270.0,6.6
 parken-challenger-championship-season-3-2026-3dmax-vs-wazabi-2392655__3dmax-vs-wazabi-m1-overpass,ok,23.5,2322650.0,14141,5.0,290300.0,7.2
