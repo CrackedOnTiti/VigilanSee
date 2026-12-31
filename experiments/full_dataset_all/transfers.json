@@ -35,6 +35,7 @@
    "cct-season-3-europe-series-19-2026-megoshort-vs-csdiilit-2391825",
    "cct-season-3-europe-series-19-2026-megoshort-vs-qwentry-2391811",
    "cct-season-3-europe-series-19-2026-omega-vs-megoshort-2391817",
+   "cct-season-3-europe-series-20-2026-astral-vs-megoshort-2392386",
    "cct-season-3-europe-series-20-2026-megoshort-vs-olybet-2392369",
    "cct-season-3-europe-series-20-2026-megoshort-vs-ursa-2392378",
    "european-pro-league-series-6-2026-megoshort-vs-ursa-2392130",
@@ -60,6 +61,7 @@
  "Anber": [
   [
    "cct-season-3-europe-series-19-2026-algo-vs-bebop-2391821",
+   "cct-season-3-europe-series-19-2026-esc-vs-algo-2391845",
    "cct-season-3-europe-series-19-2026-leo-vs-algo-2391807",
    "cct-season-3-europe-series-19-2026-minlate-vs-algo-2391827",
    "cct-season-3-europe-series-19-2026-og-vs-algo-2391839",
@@ -201,6 +203,7 @@
  "H0NeST": [
   [
    "dust2-us-eagle-masters-series-7-2026-outfit-49-vs-chicanery-2392867",
+   "dust2-us-eagle-masters-series-7-2026-outfit-49-vs-reign-above-2393079",
    "esl-challenger-league-season-51-north-america-cup-2-2026-outfit-49-vs-aether-2392095",
    "esl-challenger-league-season-51-north-america-cup-2-2026-outfit-49-vs-reign-above-2392093",
    "esl-challenger-league-season-51-north-america-cup-3-2026-outfit-49-vs-f5-2392982"
@@ -232,6 +235,7 @@
  ],
  "k0s": [
   [
+   "cct-season-3-europe-series-19-2026-ecstatic-vs-ursa-2391843",
    "cct-season-3-europe-series-19-2026-genone-vs-ursa-2391838",
    "cct-season-3-europe-series-20-2026-megoshort-vs-ursa-2392378",
    "cct-season-3-europe-series-20-2026-omega-vs-ursa-2392373",
@@ -240,6 +244,7 @@
   ],
   [
    "esl-challenger-league-season-51-europe-cup-3-2026-csdiilit-vs-elitenergy-2392741",
+   "esl-challenger-league-season-51-europe-cup-3-2026-elitenergy-vs-qwentry-2392786",
    "esl-challenger-league-season-51-europe-cup-3-2026-g2-ares-vs-elitenergy-2392772",
    "esl-challenger-league-season-51-europe-cup-3-2026-just-players-vs-elitenergy-2392798",
    "esl-challenger-league-season-51-europe-cup-3-2026-qwentry-vs-elitenergy-2392804"
@@ -419,6 +424,7 @@
    "esl-challenger-league-season-51-europe-cup-3-2026-donstu-vs-g2-ares-2392790",
    "esl-challenger-league-season-51-europe-cup-3-2026-g2-ares-vs-elitenergy-2392772",
    "esl-challenger-league-season-51-europe-cup-3-2026-g2-ares-vs-zajezdzacze-2392726",
+   "esl-challenger-league-season-51-europe-cup-3-2026-lavked-vs-g2-ares-2392780",
    "esl-challenger-league-season-51-europe-cup-3-2026-omega-vs-g2-ares-2392740",
    "esl-challenger-league-season-51-europe-cup-3-2026-unity-vs-g2-ares-2392795"
   ],
@@ -488,7 +494,8 @@
    "betboom-storm-season-2-2026-keyd-stars-vs-mibr-academy-2392460",
    "betboom-storm-season-2-2026-keyd-stars-vs-pain-academy-2392482",
    "betboom-storm-season-2-2026-keyd-stars-vs-vasco-2392481",
-   "pgl-astana-2026-south-america-closed-qualifier-dash-vs-keyd-stars-2392296"
+   "pgl-astana-2026-south-america-closed-qualifier-dash-vs-keyd-stars-2392296",
+   "pgl-astana-2026-south-america-closed-qualifier-keyd-stars-vs-fake-do-biru-2392307"
   ]
  ],
  "zorte": [
@@ -503,6 +510,9 @@
    "bc-game-masters-championship-season-1-2026-betboom-vs-sinners-2392278",
    "radio-popular-roman-imperium-cup-vii-2026-bestia-vs-betboom-2392541",
    "radio-popular-roman-imperium-cup-vii-2026-sinners-vs-betboom-2392534",
+   "stake-ranked-episode-1-2026-betboom-vs-9ine-2392449",
+   "stake-ranked-episode-1-2026-betboom-vs-heroic-2392451",
+   "stake-ranked-episode-1-2026-g2-vs-betboom-2392446",
    "stake-ranked-episode-1-2026-g2-vs-betboom-2392453",
    "stake-ranked-episode-1-2026-gamerlegion-vs-betboom-2392452",
    "stake-ranked-episode-1-2026-heroic-vs-betboom-2392441"
