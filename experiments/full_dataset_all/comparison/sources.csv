@@ -1,0 +1,11 @@
+table,run_250,run_all
+tick_features,experiments/full_dataset/tick_features/results.csv,experiments/full_dataset_all/tick_features/results.csv
+mouse_sensitivity,experiments/full_dataset/followups/mouse_sensitivity/results.csv,experiments/full_dataset_all/followups/mouse_sensitivity/results.csv
+profile_curve,experiments/full_dataset/followups/profile_size/profile_curve.csv,experiments/full_dataset_all/followups/profile_size/profile_curve.csv
+profile_answers,experiments/full_dataset/followups/profile_size/answers.csv,experiments/full_dataset_all/followups/profile_size/answers.csv
+profile_thresholds,experiments/full_dataset/followups/profile_size/thresholds.csv,experiments/full_dataset_all/followups/profile_size/thresholds.csv
+profile_population,experiments/full_dataset/followups/profile_size/population.csv,experiments/full_dataset_all/followups/profile_size/population.csv
+cells,experiments/weapon_context/cells/results.csv,experiments/full_dataset_all/weapon_context/cells/results.csv
+cells_paired,experiments/weapon_context/cells/paired.csv,experiments/full_dataset_all/weapon_context/cells/paired.csv
+cells_team_change,experiments/weapon_context/cells/team_change.csv,experiments/full_dataset_all/weapon_context/cells/team_change.csv
+cells_class_counts,experiments/weapon_context/cells/class_counts.csv,experiments/full_dataset_all/weapon_context/cells/class_counts.csv

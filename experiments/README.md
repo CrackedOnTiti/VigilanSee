@@ -24,6 +24,7 @@ Tick tables come from `ml/ticks/extract_ticks.py` (see [ml/ticks/README.md](../m
 | `full_dataset` | Do the comparisons hold on 250 public pro maps, and how much do the intervals narrow? | Several commands, see its Reproduce section | [SUMMARY.md](full_dataset/SUMMARY.md) |
 | `full_dataset/followups` | On the 250 maps: how many maps a profile needs, which flag cut-off, the removals, what drops after a team change, and the raw-demo experiments | Several commands, see its Reproduce section | [SUMMARY.md](full_dataset/followups/SUMMARY.md) |
 | `weapon_context` | Is the role (weapons held) a fingerprint, do behaviour features identify better within one weapon class, and does a role change explain the drop after a team change? Then: does a profile per weapon class and per map x side x class add to the best set? | `uv run experiments/weapon_context/run.py inventory`, `extract`, `score`; `uv run experiments/weapon_context/cells.py extract`, `score` | [SUMMARY.md](weapon_context/SUMMARY.md), [SUMMARY_cells.md](weapon_context/SUMMARY_cells.md) |
+| `full_dataset_all` | Do the main results hold on every usable map of the same dataset, and how much do the intervals narrow? | Several commands, see its Reproduce section | [SUMMARY.md](full_dataset_all/SUMMARY.md) |
 
 Tests: each folder with a `tests/` directory runs with pytest and the versions pinned in its scripts, for example
 `uv run --with pytest --with numpy==2.5.5 --with pandas==3.1.1 --with pyarrow==26.0.1 pytest -q experiments/tick_features/tests`.
