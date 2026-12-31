@@ -1,0 +1,7 @@
+test,stage,pos,neg,pos_players,share_kept
+all,before cap,158434,1425906,1446,1.0
+cross-match,before cap,145904,1313136,1284,1.0
+transfer,before cap,2432,4734109,46,1.0
+all,after cap,50000,450000,1323,0.3156
+cross-match,after cap,50000,450000,1235,0.3427
+transfer,after cap,2432,497568,46,0.1056

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12,<3.14"
-# dependencies = ["pandas==3.1.1", "numpy==2.5.5", "pyarrow==26.0.1"]
+# dependencies = ["pandas==3.1.1", "numpy==2.5.5", "pyarrow==26.0.1", "scikit-learn==1.10.0"]
 # ///
 """Part 2 of experiments/full_dataset_all/: the main results again, on every usable map.
 
