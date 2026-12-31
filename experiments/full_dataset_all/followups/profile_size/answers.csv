@@ -1,0 +1,5 @@
+kmax,profile_size,threshold_at_k,cut_on_t
+4,2,2,0.95
+6,2,2,0.95
+8,2,2,0.95
+10,2,2,0.95
