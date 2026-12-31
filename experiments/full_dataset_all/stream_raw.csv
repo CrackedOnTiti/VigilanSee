@@ -1,4 +1,16 @@
 demo_id,status,download_s,mouse_rows,patch_version,mouse_s,frame_rows,frames_s
+1xbet-spring-battle-cup-2026-depo-vs-the-unit-2393359__depo-vs-the-unit-m1-mirage,ok,6.4,1136050.0,14141,2.2,141980.0,2.8
+1xbet-spring-battle-cup-2026-depo-vs-the-unit-2393359__depo-vs-the-unit-m2-overpass,ok,3.9,1293200.0,14141,2.5,161810.0,2.8
+1xbet-spring-battle-cup-2026-depo-vs-winners-2393362__depo-vs-winners-m1-dust2,ok,13.9,1436330.0,14141,3.1,179410.0,3.5
+1xbet-spring-battle-cup-2026-depo-vs-winners-2393362__depo-vs-winners-m2-mirage,ok,5.9,1906720.0,14141,3.1,238310.0,5.7
+1xbet-spring-battle-cup-2026-depo-vs-winners-2393364__depo-vs-winners-m1-inferno,ok,23.0,1253600.0,14141,2.4,156800.0,3.3
+1xbet-spring-battle-cup-2026-depo-vs-winners-2393364__depo-vs-winners-m2-dust2,ok,15.9,1625860.0,14141,2.7,203250.0,4.0
+1xbet-spring-battle-cup-2026-depo-vs-winners-2393364__depo-vs-winners-m3-overpass,ok,25.8,1592180.0,14141,2.3,198840.0,3.9
+1xbet-spring-battle-cup-2026-dnk-vs-winners-2393363__dnk-vs-winners-m1-mirage,ok,8.5,1330200.0,14141,2.1,166330.0,3.0
+1xbet-spring-battle-cup-2026-dnk-vs-winners-2393363__dnk-vs-winners-m2-overpass,ok,7.7,1045660.0,14141,1.5,130740.0,2.4
+1xbet-spring-battle-cup-2026-winners-vs-dnk-2393360__winners-vs-dnk-m1-overpass,ok,13.9,1328500.0,14141,2.0,166070.0,3.2
+1xbet-spring-battle-cup-2026-winners-vs-dnk-2393360__winners-vs-dnk-m2-dust2,ok,12.2,1225690.0,14141,1.6,153150.0,3.2
+1xbet-spring-battle-cup-2026-winners-vs-dnk-2393360__winners-vs-dnk-m3-mirage,ok,14.2,1561360.0,14141,2.3,195170.0,4.1
 bc-game-masters-championship-season-1-2026-9ine-vs-og-2392265__9ine-vs-og-m1-inferno,ok,33.1,3244574.0,14141,5.8,405610.0,9.6
 bc-game-masters-championship-season-1-2026-9ine-vs-og-2392265__9ine-vs-og-m2-ancient,ok,5.2,1618690.0,14141,2.9,202340.0,5.6
 bc-game-masters-championship-season-1-2026-9ine-vs-og-2392265__9ine-vs-og-m3-nuke,ok,19.6,2034560.0,14141,4.2,254320.0,7.0
@@ -153,7 +165,7 @@ betboom-storm-season-2-2026-metanoia-wolves-vs-r2-2392468__metanoia-vs-r2-m1-nuk
 betboom-storm-season-2-2026-metanoia-wolves-vs-r2-2392468__metanoia-vs-r2-m2-dust2,ok,8.7,1364630.0,14141,2.6,170590.0,3.4
 betboom-storm-season-2-2026-metanoia-wolves-vs-r2-2392468__metanoia-vs-r2-m3-inferno,ok,11.0,1669940.0,14141,2.7,208700.0,4.4
 betboom-storm-season-2-2026-mibr-academy-vs-bestia-academy-2392487__mibr-academy-vs-bestia-academy-m1-ancient,ok,13.5,1247891.0,14141,1.9,155994.0,3.5
-betboom-storm-season-2-2026-mibr-academy-vs-bestia-academy-2392487__mibr-academy-vs-bestia-academy-m2-mirage-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/betboom-storm-season-2-2026-mibr-academy-vs-bestia-academy-2392487/mibr-academy-vs-bestia-academy-m2-mirage-p2/ticks.parquet,24.8,1659287.0,14141,3.2,,
+betboom-storm-season-2-2026-mibr-academy-vs-bestia-academy-2392487__mibr-academy-vs-bestia-academy-m2-mirage-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/betboom-storm-season-2-2026-mibr-academy-vs-bestia-academy-2392487/mibr-academy-vs-bestia-academy-m2-mirage-p2/ticks.parquet,6.0,1659287.0,14141,3.0,,
 betboom-storm-season-2-2026-pain-academy-vs-magicos-2392490__pain-academy-vs-magicos-m1-anubis,ok,19.3,1631560.0,14141,2.5,203930.0,4.3
 betboom-storm-season-2-2026-pain-academy-vs-magicos-2392490__pain-academy-vs-magicos-m2-dust2,ok,20.6,1453580.0,14141,2.5,181710.0,3.8
 betboom-storm-season-2-2026-r2-vs-pain-academy-2392479__r2-vs-pain-academy-m1-nuke,ok,23.7,2438600.0,14141,3.4,304850.0,6.9
@@ -166,6 +178,8 @@ betboom-storm-season-2-2026-uno-mille-vs-bestia-academy-2392462__uno-mille-vs-be
 betboom-storm-season-2-2026-uno-mille-vs-bestia-academy-2392462__uno-mille-vs-bestia-academy-m2-inferno,ok,28.2,2577780.0,14141,4.2,322210.0,8.6
 betboom-storm-season-2-2026-uno-mille-vs-pain-academy-2392467__uno-mille-vs-pain-academy-m1-mirage,ok,13.2,3008847.0,14141,6.1,376131.0,10.6
 betboom-storm-season-2-2026-uno-mille-vs-pain-academy-2392467__uno-mille-vs-pain-academy-m2-dust2,ok,21.4,1959892.0,14141,4.0,244967.0,6.6
+cct-2026-challengers-europe-series-1-brute-vs-young-ninjas-2393370__brute-vs-young-ninjas-m3-overpass,ok,16.9,1713150.0,14141,2.5,215330.0,4.0
+cct-2026-challengers-europe-series-1-heroic-academy-vs-the-last-resort-2393366__heroic-academy-vs-the-last-resort-m1-nuke,ok,14.4,1572800.0,14141,1.9,196600.0,3.4
 cct-2026-contenders-europe-series-3-benched-gods-vs-bankapepsi-2392559__benched-gofs-vs-bankapepsi-m3-inferno,ok,26.8,2393200.0,14141,3.8,299380.0,8.0
 cct-season-3-europe-series-19-2026-algo-vs-bebop-2391821__algo-vs-bebop-m1-mirage,ok,28.0,1451890.0,14141,2.2,181490.0,3.7
 cct-season-3-europe-series-19-2026-algo-vs-bebop-2391821__algo-vs-bebop-m2-nuke,ok,27.3,1655090.0,14141,2.6,206890.0,4.4
@@ -431,6 +445,8 @@ dfrag-open-series-4-2026-abyssal-vs-dxa-2393253__abyssal-vs-dxa-m2-nuke,ok,9.5,2
 dfrag-open-series-4-2026-abyssal-vs-dxa-2393253__abyssal-vs-dxa-m3-mirage,ok,18.9,1709120.0,14141,2.3,213660.0,3.8
 dfrag-open-series-4-2026-abyssal-vs-dxa-2393265__abyssal-vs-dxa-m1-inferno,ok,7.1,1647370.0,14141,4.8,205900.0,6.2
 dfrag-open-series-4-2026-abyssal-vs-dxa-2393265__abyssal-vs-dxa-m2-mirage,ok,7.9,1554970.0,14141,3.3,194320.0,4.4
+dfrag-open-series-4-2026-abyssal-vs-rooster-2393262__abyssal-vs-rooster-m1-overpass,ok,7.8,1569000.0,14141,2.3,196110.0,4.0
+dfrag-open-series-4-2026-abyssal-vs-rooster-2393262__abyssal-vs-rooster-m2-nuke,ok,6.3,1630980.0,14141,2.4,203880.0,4.5
 dfrag-open-series-4-2026-arcade-vs-abyssal-2393254__arcade-vs-abyssal-m1-overpass,ok,9.5,2100153.0,14141,3.1,262592.0,5.0
 dfrag-open-series-4-2026-arcade-vs-abyssal-2393254__arcade-vs-abyssal-m2-nuke,ok,8.6,1872596.0,14141,2.6,234036.0,4.7
 dfrag-open-series-4-2026-arcade-vs-abyssal-2393254__arcade-vs-abyssal-m3-mirage,ok,6.9,1752703.0,14141,2.4,219107.0,4.0
@@ -448,6 +464,8 @@ dfrag-open-series-4-2026-mglbros-vs-dxa-2393255__mglbros-vs-dxa-m2-ancient,ok,6.
 dfrag-open-series-4-2026-mglbros-vs-dxa-2393255__mglbros-vs-dxa-m3-dust2,ok,6.6,1337810.0,14141,1.9,167250.0,3.3
 dfrag-open-series-4-2026-rooster-vs-ding-cuts-2393259__rooster-vs-ding-cuts-m1-mirage,ok,4.2,1537350.0,14141,2.1,192200.0,3.5
 dfrag-open-series-4-2026-rooster-vs-ding-cuts-2393259__rooster-vs-ding-cuts-m2-dust2,ok,4.8,1570660.0,14141,2.5,196330.0,3.9
+dfrag-open-series-4-2026-rooster-vs-ding-cuts-2393264__rooster-vs-ding-cuts-m1-overpass,ok,6.0,1505620.0,14141,2.5,188260.0,3.8
+dfrag-open-series-4-2026-rooster-vs-ding-cuts-2393264__rooster-vs-ding-cuts-m2-mirage,ok,4.7,1372930.0,14141,2.4,171630.0,4.1
 dfrag-open-series-4-2026-rooster-vs-the-bardolphs-2393257__rooster-vs-the-bardolphs-m1-nuke,ok,6.0,1259820.0,14141,2.8,157480.0,2.9
 dfrag-open-series-4-2026-rooster-vs-the-bardolphs-2393257__rooster-vs-the-bardolphs-m2-overpass,ok,5.0,1441940.0,14141,2.2,178850.0,3.6
 dfrag-open-series-4-2026-rooster-vs-time-waves-2393261__rooster-vs-time-waves-m1-anubis,ok,6.3,1298100.0,14141,2.3,162300.0,3.4
@@ -566,6 +584,7 @@ dust2-us-eagle-masters-series-7-2026-outfit-49-vs-chicanery-2392867__outfit-49-v
 dust2-us-eagle-masters-series-7-2026-outfit-49-vs-reign-above-2393079__outfit-49-vs-reign-above-m1-anubis,ok,28.1,1954821.0,14141,2.7,244312.0,5.5
 dust2-us-eagle-masters-series-7-2026-outfit-49-vs-reign-above-2393079__outfit-49-vs-reign-above-m3-ancient,ok,17.5,1754511.0,14141,2.7,219630.0,4.2
 dust2-us-eagle-masters-series-7-2026-regain-vs-aether-2393076__regain-vs-aether-m3-mirage,ok,5.6,1297428.0,14141,1.9,162195.0,3.1
+dust2-us-eagle-masters-series-7-2026-regain-vs-empire-2393342__regain-vs-empire-m1-inferno,ok,24.9,2549859.0,14141,3.8,318683.0,6.1
 dust2-us-eagle-masters-series-7-2026-reign-above-vs-clockwork-2393112__reign-above-vs-clockwork-m3-nuke,ok,21.2,2217229.0,14141,3.7,277132.0,4.9
 dust2-us-eagle-masters-series-7-2026-zomblers-vs-clockwork-2392863__zomblers-vs-clockwork-m3-inferno,ok,16.1,1470100.0,14141,2.2,183725.0,3.7
 dust2-us-eagle-masters-series-7-2026-zomblers-vs-empire-2393073__zomblers-vs-empire-m3-dust2,ok,27.2,2623062.0,14141,4.0,327892.0,8.2
@@ -594,7 +613,7 @@ esea-season-56-europe-finals-2026-oldboys-pl-vs-qwentry-2392564__oldboys-vs-qwen
 esea-season-56-europe-finals-2026-oldboys-pl-vs-qwentry-2392564__oldboys-vs-qwentry-m2-mirage,ok,14.9,1505630.0,14141,2.0,188240.0,3.7
 esea-season-56-europe-finals-2026-oldboys-pl-vs-qwentry-2392564__oldboys-vs-qwentry-m3-ancient-part2,ok,16.3,1721880.0,14141,2.7,215250.0,6.9
 esea-season-56-europe-finals-2026-qwentry-vs-banger-gang-2392561__qwentry-vs-banger-gang-m1-mirage,ok,5.8,1477274.0,14141,2.1,184690.0,3.3
-esea-season-56-europe-finals-2026-qwentry-vs-banger-gang-2392561__qwentry-vs-banger-gang-m2-dust2-p3,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/esea-season-56-europe-finals-2026-qwentry-vs-banger-gang-2392561/qwentry-vs-banger-gang-m2-dust2-p3/ticks.parquet,4.3,1104598.0,14141,1.2,,
+esea-season-56-europe-finals-2026-qwentry-vs-banger-gang-2392561__qwentry-vs-banger-gang-m2-dust2-p3,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/esea-season-56-europe-finals-2026-qwentry-vs-banger-gang-2392561/qwentry-vs-banger-gang-m2-dust2-p3/ticks.parquet,10.9,1104598.0,14141,1.7,,
 esea-season-56-europe-finals-2026-qwentry-vs-banger-gang-2392561__qwentry-vs-banger-gang-m3-overpass,ok,9.3,1904507.0,14141,3.3,238062.0,5.6
 esea-season-56-europe-finals-2026-tnt-vs-phantom-academy-2392563__tnt-vs-phantom-academy-m1-nuke-part2,ok,12.7,1455588.0,14141,2.2,181920.0,5.4
 esea-season-56-europe-finals-2026-tnt-vs-phantom-academy-2392563__tnt-vs-phantom-academy-m2-ancient,ok,25.1,2784612.0,14141,5.4,348108.0,8.2
@@ -919,7 +938,7 @@ esl-challenger-league-season-51-south-america-cup-2-2026-metanoia-wolves-vs-dash
 esl-challenger-league-season-51-south-america-cup-2-2026-metanoia-wolves-vs-dash-2392061__metanoia-wolves-vs-dash-m2-ancient,ok,4.8,1745953.0,14141,2.8,218251.0,4.9
 esl-challenger-league-season-51-south-america-cup-2-2026-shinden-vs-uno-mille-2392069__shinden-vs-uno-mille-m1-dust2,ok,4.0,1265090.0,14141,2.7,158140.0,3.8
 esl-challenger-league-season-51-south-america-cup-2-2026-shinden-vs-uno-mille-2392069__shinden-vs-uno-mille-m2-nuke,ok,5.3,1857780.0,14141,3.5,232210.0,5.7
-esl-challenger-league-season-51-south-america-cup-2-2026-uno-mille-vs-metanoia-wolves-2392067__uno-mille-vs-metanoia-wolves-m1-dust2-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/esl-challenger-league-season-51-south-america-cup-2-2026-uno-mille-vs-metanoia-wolves-2392067/uno-mille-vs-metanoia-wolves-m1-dust2-p2/ticks.parquet,25.7,1912360.0,14141,2.6,,
+esl-challenger-league-season-51-south-america-cup-2-2026-uno-mille-vs-metanoia-wolves-2392067__uno-mille-vs-metanoia-wolves-m1-dust2-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/esl-challenger-league-season-51-south-america-cup-2-2026-uno-mille-vs-metanoia-wolves-2392067/uno-mille-vs-metanoia-wolves-m1-dust2-p2/ticks.parquet,12.7,1912360.0,14141,2.2,,
 esl-challenger-league-season-51-south-america-cup-2-2026-uno-mille-vs-metanoia-wolves-2392067__uno-mille-vs-metanoia-wolves-m2-inferno,ok,8.1,1858630.0,14141,3.1,232340.0,6.1
 esl-challenger-league-season-51-south-america-cup-3-2026-crashers-vs-lp-2392954__crashers-vs-lp-m1-inferno,ok,20.4,2127780.0,14141,3.0,265992.0,5.1
 esl-challenger-league-season-51-south-america-cup-3-2026-crashers-vs-lp-2392954__crashers-vs-lp-m2-nuke,ok,13.9,1594164.0,14141,2.2,199284.0,3.3
@@ -1129,19 +1148,28 @@ hlc-belgrade-pro-2026-magic-vs-pivosquad-2393052__magic-vs-pivosquad-m1-dust2,ok
 hlc-belgrade-pro-2026-magic-vs-pivosquad-2393052__magic-vs-pivosquad-m2-anubis,ok,3.0,798540.0,14141,1.5,99820.0,2.1
 hlc-belgrade-pro-2026-magic-vs-re-di-2393050__magic-vs-re-di-m1-dust2,ok,9.9,904740.0,14141,1.4,113080.0,2.0
 hlc-belgrade-pro-2026-magic-vs-re-di-2393050__magic-vs-re-di-m2-anubis,ok,9.7,887680.0,14141,1.7,111150.0,2.8
-hlc-belgrade-pro-2026-pivosquad-vs-re-di-2393055__pivosquad-vs-re-de-m1-inferno-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/hlc-belgrade-pro-2026-pivosquad-vs-re-di-2393055/pivosquad-vs-re-de-m1-inferno-p2/ticks.parquet,1.5,300979.0,14141,0.5,,
+hlc-belgrade-pro-2026-pivosquad-vs-re-di-2393055__pivosquad-vs-re-de-m1-inferno-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/hlc-belgrade-pro-2026-pivosquad-vs-re-di-2393055/pivosquad-vs-re-de-m1-inferno-p2/ticks.parquet,2.0,300979.0,14141,0.5,,
 hlc-belgrade-pro-2026-pivosquad-vs-re-di-2393055__pivosquad-vs-re-de-m2-anubis,ok,3.9,1452280.0,14141,2.2,181540.0,3.6
 hlc-belgrade-pro-2026-pivosquad-vs-re-di-2393055__pivosquad-vs-re-de-m3-dust2,ok,3.3,1007920.0,14141,1.6,126040.0,2.5
 iem-rio-2026-3dmax-vs-falcons-2393084__3dmax-vs-falcons-m1-inferno,ok,27.4,2630300.0,14141,4.1,328780.0,6.6
 iem-rio-2026-3dmax-vs-falcons-2393084__3dmax-vs-falcons-m2-ancient,ok,5.2,1191270.0,14141,1.7,148900.0,2.7
 iem-rio-2026-aurora-vs-hotu-2393087__aurora-vs-hotu-m1-mirage,ok,5.5,1344030.0,14141,2.5,168000.0,3.8
 iem-rio-2026-aurora-vs-hotu-2393087__aurora-vs-hotu-m2-dust2,ok,26.6,2680610.0,14141,4.0,335060.0,6.8
+iem-rio-2026-b8-vs-aurora-2393234__b8-vs-aurora-m1-mirage,ok,18.1,1725900.0,14141,2.7,215730.0,4.5
+iem-rio-2026-b8-vs-aurora-2393234__b8-vs-aurora-m2-overpass,ok,5.1,1628600.0,14141,2.4,203580.0,4.0
 iem-rio-2026-b8-vs-natus-vincere-2393086__b8-vs-natus-vincere-m1-ancient,ok,10.4,992060.0,14141,1.3,124000.0,2.2
 iem-rio-2026-b8-vs-natus-vincere-2393086__b8-vs-natus-vincere-m2-inferno,ok,17.4,1638650.0,14141,2.6,204840.0,4.1
 iem-rio-2026-b8-vs-passion-ua-2393229__b8-vs-passion-ua-m1-overpass,ok,17.1,1716480.0,14141,2.0,214550.0,3.7
 iem-rio-2026-b8-vs-passion-ua-2393229__b8-vs-passion-ua-m2-mirage,ok,11.4,1210850.0,14141,2.4,151350.0,3.3
+iem-rio-2026-falcons-vs-furia-2393244__falcons-vs-furia-m1-dust2,ok,6.1,2105720.0,14141,4.2,263210.0,5.4
+iem-rio-2026-falcons-vs-furia-2393244__falcons-vs-furia-m2-mirage,ok,5.3,2048540.0,14141,3.4,256050.0,5.1
+iem-rio-2026-falcons-vs-spirit-2393242__falcons-vs-spirit-m1-dust2,ok,9.9,1659990.0,14141,2.7,207500.0,4.5
+iem-rio-2026-falcons-vs-spirit-2393242__falcons-vs-spirit-m2-mirage,ok,7.9,1458370.0,14141,2.1,182290.0,3.4
+iem-rio-2026-furia-vs-mouz-2393238__furia-vs-mouz-m1-mirage,ok,30.2,1678050.0,14141,2.7,209750.0,4.1
+iem-rio-2026-furia-vs-mouz-2393238__furia-vs-mouz-m2-dust2,ok,6.3,2041390.0,14141,3.3,255170.0,6.1
 iem-rio-2026-furia-vs-passion-ua-2393085__furia-vs-passion-ua-m1-inferno,ok,6.7,1506310.0,14141,2.2,188290.0,3.6
 iem-rio-2026-furia-vs-passion-ua-2393085__furia-vs-passion-ua-m2-mirage,ok,8.9,1884480.0,14141,3.6,235560.0,4.9
+iem-rio-2026-furia-vs-vitality-2393243__furia-vs-vitality-m2-ancient,ok,20.1,1873840.0,14141,3.2,234230.0,4.9
 iem-rio-2026-g2-vs-3dmax-2393233__g2-vs-3dmax-m1-inferno,ok,7.4,1819090.0,14141,6.5,227400.0,6.9
 iem-rio-2026-g2-vs-3dmax-2393233__g2-vs-3dmax-m2-dust2,ok,7.9,1185990.0,14141,2.2,148240.0,6.5
 iem-rio-2026-g2-vs-spirit-2393237__g2-vs-spirit-m1-mirage,ok,7.6,1689300.0,14141,3.0,211160.0,7.6
@@ -1155,6 +1183,9 @@ iem-rio-2026-legacy-vs-mouz-2393088__legacy-vs-mouz-m3-mirage,ok,14.9,1370990.0,
 iem-rio-2026-liquid-vs-3dmax-2393227__liquid-vs-3dmax-m2-ancient,ok,7.5,1435980.0,14141,1.9,179490.0,3.1
 iem-rio-2026-mouz-vs-aurora-2393230__mouz-vs-aurora-m1-dust2,ok,6.7,1507690.0,14141,2.5,188460.0,3.7
 iem-rio-2026-mouz-vs-aurora-2393230__mouz-vs-aurora-m2-mirage,ok,6.6,1811980.0,14141,2.5,226500.0,4.4
+iem-rio-2026-natus-vincere-vs-aurora-2393239__natus-vincere-vs-aurora-m1-inferno,ok,18.2,1626020.0,14141,3.0,203230.0,4.3
+iem-rio-2026-natus-vincere-vs-aurora-2393239__natus-vincere-vs-aurora-m2-mirage,ok,20.2,2004840.0,14141,3.0,250590.0,5.3
+iem-rio-2026-natus-vincere-vs-aurora-2393239__natus-vincere-vs-aurora-m3-dust2,ok,5.4,1420100.0,14141,1.9,177510.0,3.4
 iem-rio-2026-natus-vincere-vs-furia-2393228__natus-vincere-vs-furia-m1-mirage,ok,4.0,1322300.0,14141,2.5,165280.0,3.3
 iem-rio-2026-natus-vincere-vs-furia-2393228__natus-vincere-vs-furia-m2-dust2,ok,4.7,1488670.0,14141,2.7,186080.0,3.7
 iem-rio-2026-natus-vincere-vs-furia-2393228__natus-vincere-vs-furia-m3-nuke,ok,7.3,2628780.0,14141,3.8,328590.0,6.4
@@ -1169,7 +1200,13 @@ iem-rio-2026-red-canids-vs-spirit-2393232__red-canids-vs-spirit-m3-overpass,ok,6
 iem-rio-2026-spirit-vs-falcons-2393226__spirit-vs-falcons-m1-anubis,ok,7.7,1482341.0,14141,2.1,185285.0,3.8
 iem-rio-2026-spirit-vs-falcons-2393226__spirit-vs-falcons-m2-mirage,ok,14.4,1435750.0,14141,2.2,179470.0,3.5
 iem-rio-2026-spirit-vs-liquid-2393083__spirit-vs-liquid-m2-dust2,ok,27.2,2044360.0,14141,2.4,255540.0,4.5
+iem-rio-2026-spirit-vs-mouz-2393240__spirit-vs-mouz-m1-dust2,ok,5.1,1621550.0,14141,2.9,202690.0,4.0
+iem-rio-2026-spirit-vs-mouz-2393240__spirit-vs-mouz-m2-mirage,ok,5.1,1771630.0,14141,2.5,221460.0,5.2
+iem-rio-2026-vitality-vs-falcons-2393236__vitality-vs-falcons-m1-mirage,ok,5.5,1833570.0,14141,2.9,229190.0,4.8
+iem-rio-2026-vitality-vs-falcons-2393236__vitality-vs-falcons-m2-dust2,ok,4.9,1613040.0,14141,2.4,201630.0,3.9
+iem-rio-2026-vitality-vs-falcons-2393236__vitality-vs-falcons-m3-nuke,ok,7.1,2653140.0,14141,3.5,331620.0,6.4
 iem-rio-2026-vitality-vs-g2-2393224__vitality-vs-g2-m2-inferno,ok,8.5,2621120.0,14141,3.7,327650.0,6.3
+iem-rio-2026-vitality-vs-natus-vincere-2393241__vitality-vs-natus-vincere-m2-dust2,ok,4.7,1600560.0,14141,2.6,200070.0,4.3
 iem-rio-2026-vitality-vs-red-canids-2393081__vitality-vs-red-canids-m1-nuke,ok,6.9,1652950.0,14141,1.9,206620.0,3.5
 iem-rio-2026-vitality-vs-red-canids-2393081__vitality-vs-red-canids-m2-overpass,ok,7.5,1763170.0,14141,2.4,220400.0,4.0
 lorgar-rankings-season-1-closed-qualifier-2026-astral-vs-daluyong-2392197__astral-vs-daluyong-m1-anubis,ok,17.9,1863560.0,14141,3.6,232950.0,6.7
@@ -1296,26 +1333,62 @@ nodwin-clutch-series-6-2026-tricked-vs-am-2391554__tricked-vs-am-m1-mirage,ok,9.
 nodwin-clutch-series-6-2026-tricked-vs-am-2391554__tricked-vs-am-m2-nuke,ok,6.4,1968690.0,14141,3.2,246090.0,6.8
 nodwin-clutch-series-7-2026-1win-vs-cybershoke-2393180__1win-vs-cybershoke-m1-ancient,ok,6.1,1277190.0,14141,3.4,159660.0,6.2
 nodwin-clutch-series-7-2026-1win-vs-cybershoke-2393180__1win-vs-cybershoke-m2-dust2,ok,8.2,2362420.0,14141,5.7,295310.0,6.8
+nodwin-clutch-series-7-2026-1win-vs-nuclear-tigeres-2393168__1win-vs-nuclear-tigeres-m1-dust2,ok,12.6,1282660.0,14141,2.1,160340.0,2.8
+nodwin-clutch-series-7-2026-1win-vs-nuclear-tigeres-2393168__1win-vs-nuclear-tigeres-m2-anubis,ok,20.6,2015930.0,14141,2.9,252000.0,5.3
+nodwin-clutch-series-7-2026-acend-vs-favbet-2393171__acend-vs-favbet-m1-anubis,ok,6.9,2101850.0,14141,4.1,262740.0,6.2
+nodwin-clutch-series-7-2026-acend-vs-favbet-2393171__acend-vs-favbet-m2-ancient,ok,7.8,1992240.0,14141,3.9,249030.0,5.9
+nodwin-clutch-series-7-2026-acend-vs-genone-2393175__acend-vs-genone-m1-dust2,ok,19.9,1928840.0,14141,2.9,241110.0,5.1
+nodwin-clutch-series-7-2026-acend-vs-genone-2393175__acend-vs-genone-m2-inferno,ok,19.9,1855570.0,14141,2.6,231970.0,5.0
 nodwin-clutch-series-7-2026-acend-vs-ursa-2393162__acend-vs-ursa-m1-dust2,ok,13.3,1285840.0,14141,3.4,160730.0,6.9
 nodwin-clutch-series-7-2026-acend-vs-ursa-2393162__acend-vs-ursa-m2-inferno,ok,12.8,1584420.0,14141,5.9,198070.0,5.7
+nodwin-clutch-series-7-2026-cybershoke-vs-mana-2393173__cybershoke-vs-mana-m1-mirage,ok,4.3,1170430.0,14141,1.7,146310.0,2.9
+nodwin-clutch-series-7-2026-cybershoke-vs-mana-2393173__cybershoke-vs-mana-m2-ancient,ok,7.7,1466570.0,14141,2.2,183320.0,4.0
 nodwin-clutch-series-7-2026-cybershoke-vs-oxuji-2393164__cybershoke-vs-oxuji-m1-nuke,ok,8.6,2243670.0,14141,3.6,280450.0,7.2
 nodwin-clutch-series-7-2026-cybershoke-vs-oxuji-2393164__cybershoke-vs-oxuji-m2-dust2,ok,5.1,1486750.0,14141,2.1,185850.0,3.8
+nodwin-clutch-series-7-2026-esc-vs-ursa-2393167__esc-vs-ursa-m1-inferno,ok,4.1,1437300.0,14141,2.6,179690.0,3.7
+nodwin-clutch-series-7-2026-esc-vs-ursa-2393167__esc-vs-ursa-m2-nuke,ok,26.1,2475690.0,14141,3.5,309470.0,6.1
+nodwin-clutch-series-7-2026-ex-ruby-vs-oxuji-2393184__ex-ruby-vs-oxuji-m1-ancient,ok,4.7,1572760.0,14141,2.2,196600.0,3.8
+nodwin-clutch-series-7-2026-ex-ruby-vs-oxuji-2393184__ex-ruby-vs-oxuji-m2-mirage,ok,4.6,1620620.0,14141,2.6,202560.0,3.9
 nodwin-clutch-series-7-2026-ex-ruby-vs-phantom-2393160__ex-ruby-vs-phantom-m1-nuke,ok,11.0,1060500.0,14141,1.5,132570.0,2.4
 nodwin-clutch-series-7-2026-ex-ruby-vs-phantom-2393160__ex-ruby-vs-phantom-m2-mirage,ok,21.7,2280770.0,14141,3.0,285090.0,5.7
 nodwin-clutch-series-7-2026-ex-ruby-vs-phantom-2393160__ex-ruby-vs-phantom-m3-dust2,ok,16.6,1614750.0,14141,2.3,201850.0,4.0
 nodwin-clutch-series-7-2026-favbet-vs-esc-2393163__favbet-vs-esc-m1-nuke,ok,18.4,1759350.0,14141,2.0,219920.0,3.8
 nodwin-clutch-series-7-2026-favbet-vs-esc-2393163__favbet-vs-esc-m2-inferno,ok,20.6,1901930.0,14141,3.3,237720.0,4.7
 nodwin-clutch-series-7-2026-favbet-vs-esc-2393163__favbet-vs-esc-m3-anubis,ok,13.8,1289050.0,14141,2.1,161140.0,3.3
+nodwin-clutch-series-7-2026-favbet-vs-phantom-2393177__favbet-vs-phantom-m1-ancient,ok,11.4,2330400.0,14141,3.5,291310.0,5.8
+nodwin-clutch-series-7-2026-favbet-vs-phantom-2393177__favbet-vs-phantom-m2-dust2,ok,9.5,1934780.0,14141,2.5,241860.0,4.4
 nodwin-clutch-series-7-2026-lavked-vs-bebop-2393166__lavked-vs-bebop-m1-nuke,ok,7.4,1034080.0,14141,3.5,129260.0,4.8
 nodwin-clutch-series-7-2026-lavked-vs-bebop-2393166__lavked-vs-bebop-m2-mirage,ok,12.5,1810280.0,14141,5.1,226290.0,4.9
+nodwin-clutch-series-7-2026-mana-vs-bebop-2393181__mana-vs-bebop-m1-mirage,ok,14.5,1353380.0,14141,2.1,169190.0,3.5
+nodwin-clutch-series-7-2026-mana-vs-bebop-2393181__mana-vs-bebop-m2-inferno,ok,4.5,1291400.0,14141,2.3,161420.0,3.5
+nodwin-clutch-series-7-2026-mouz-nxt-vs-cybershoke-2393182__mouz-nxt-vs-cyberstoke-m1-mirage,ok,5.3,1680840.0,14141,2.3,210110.0,4.1
+nodwin-clutch-series-7-2026-mouz-nxt-vs-cybershoke-2393182__mouz-nxt-vs-cyberstoke-m3-nuke,ok,36.5,3782120.0,14141,5.5,472810.0,9.2
+nodwin-clutch-series-7-2026-mouz-nxt-vs-ex-ruby-2393172__mouz-nxt-vs-ex-ruby-m1-nuke,ok,5.2,1344350.0,14141,2.6,168050.0,3.9
+nodwin-clutch-series-7-2026-mouz-nxt-vs-ex-ruby-2393172__mouz-nxt-vs-ex-ruby-m2-mirage,ok,7.2,2361280.0,14141,4.7,295160.0,8.1
 nodwin-clutch-series-7-2026-mouz-nxt-vs-genone-2393158__mouz-nxt-vs-genone-m1-dust2,ok,6.9,1488600.0,14141,2.1,186080.0,3.7
 nodwin-clutch-series-7-2026-mouz-nxt-vs-genone-2393158__mouz-nxt-vs-genone-m2-anubis,ok,5.9,1532780.0,14141,2.5,191600.0,3.6
 nodwin-clutch-series-7-2026-mouz-nxt-vs-genone-2393158__mouz-nxt-vs-genone-m3-nuke,ok,17.4,1699810.0,14141,2.6,212480.0,4.1
+nodwin-clutch-series-7-2026-mouz-nxt-vs-ursa-2393178__mouz-nxt-vs-ursa-m1-dust2,ok,7.1,2301160.0,14141,4.3,287660.0,7.2
+nodwin-clutch-series-7-2026-mouz-nxt-vs-ursa-2393178__mouz-nxt-vs-ursa-m2-mirage,ok,13.9,1335150.0,14141,2.3,166880.0,4.4
 nodwin-clutch-series-7-2026-nuclear-tigeres-vs-acend-2393183__nuclear-tigeres-vs-acend-m1-inferno,ok,12.0,1635400.0,14141,3.2,204440.0,4.5
 nodwin-clutch-series-7-2026-nuclear-tigeres-vs-acend-2393183__nuclear-tigeres-vs-acend-m2-ancient,ok,6.9,1435790.0,14141,2.1,179470.0,4.2
 nodwin-clutch-series-7-2026-nuclear-tigeres-vs-acend-2393183__nuclear-tigeres-vs-acend-m3-dust2,ok,15.9,1495980.0,14141,3.2,187000.0,4.5
+nodwin-clutch-series-7-2026-nuclear-tigeres-vs-esc-2393179__nuclear-tigeres-vs-esc-m1-nuke,ok,29.1,2707040.0,14141,5.2,338400.0,6.6
+nodwin-clutch-series-7-2026-nuclear-tigeres-vs-esc-2393179__nuclear-tigeres-vs-esc-m2-anubis,ok,23.2,2173650.0,14141,4.3,271710.0,7.9
 nodwin-clutch-series-7-2026-nuclear-tigeres-vs-lavked-2393159__nuclear-tigeres-vs-lavked-m1-nuke,ok,15.6,1917804.0,14141,2.5,239736.0,4.1
 nodwin-clutch-series-7-2026-nuclear-tigeres-vs-lavked-2393159__nuclear-tigeres-vs-lavked-m2-anubis,ok,12.1,1209850.0,14141,2.9,151240.0,3.2
+nodwin-clutch-series-7-2026-oxuji-vs-lavked-2393174__oxuji-vs-lavked-m1-mirage,ok,5.0,1144340.0,14141,1.6,143050.0,2.8
+nodwin-clutch-series-7-2026-oxuji-vs-lavked-2393174__oxuji-vs-lavked-m2-ancient,ok,14.2,1386810.0,14141,2.8,173360.0,4.0
+nodwin-clutch-series-7-2026-oxuji-vs-lavked-2393174__oxuji-vs-lavked-m3-nuke,ok,6.5,1363900.0,14141,2.8,170490.0,4.0
+nodwin-clutch-series-7-2026-phantom-vs-genone-2393169__genone-vs-phantom-m1-dust2,ok,6.8,1671950.0,14141,2.4,209000.0,4.1
+nodwin-clutch-series-7-2026-phantom-vs-genone-2393169__genone-vs-phantom-m2-nuke,ok,4.8,1459400.0,14141,2.1,182430.0,3.5
+nodwin-clutch-series-7-2026-tdk-vs-ex-ruby-2393176__tdk-vs-ex-ruby-m1-mirage,ok,18.4,1939540.0,14141,2.9,242450.0,5.0
+nodwin-clutch-series-7-2026-tdk-vs-ex-ruby-2393176__tdk-vs-ex-ruby-m2-overpass,ok,6.6,1198740.0,14141,2.4,149860.0,2.8
+nodwin-clutch-series-7-2026-tdk-vs-mana-2393165__tdk-vs-mana-m1-dust2,ok,4.6,1456970.0,14141,2.4,182130.0,3.9
+nodwin-clutch-series-7-2026-tdk-vs-mana-2393165__tdk-vs-mana-m2-anubis,ok,19.8,1754810.0,14141,2.6,219360.0,4.5
+nodwin-clutch-series-7-2026-tdk-vs-oxuji-2393170__tdk-vs-oxuji-m1-ancient,ok,15.2,1502690.0,14141,2.6,187840.0,3.7
+nodwin-clutch-series-7-2026-tdk-vs-oxuji-2393170__tdk-vs-oxuji-m2-anubis,ok,15.2,1520130.0,14141,2.6,190020.0,4.9
+nodwin-clutch-series-7-2026-tdk-vs-oxuji-2393170__tdk-vs-oxuji-m3-dust2,ok,12.0,1209660.0,14141,2.3,151210.0,3.0
 nodwin-clutch-series-7-closed-qualifier-2026-astral-vs-lavked-2393151__astral-vs-lavked-m1-dust2,ok,29.5,2833880.0,14141,4.1,354240.0,6.9
 nodwin-clutch-series-7-closed-qualifier-2026-astral-vs-lavked-2393151__astral-vs-lavked-m2-mirage,ok,5.1,1862960.0,14141,3.3,232880.0,4.9
 nodwin-clutch-series-7-closed-qualifier-2026-astral-vs-ursa-2393145__astral-vs-ursa-m1-dust2,ok,28.9,1572950.0,14141,2.4,196620.0,3.5
@@ -1352,7 +1425,7 @@ nodwin-clutch-series-7-closed-qualifier-2026-rune-eaters-vs-brute-2393135__rune-
 nodwin-clutch-series-7-closed-qualifier-2026-rune-eaters-vs-elitenergy-2393138__rune-eaters-vs-elitenergy-m1-inferno,ok,15.6,1394390.0,14141,2.7,174340.0,3.7
 nodwin-clutch-series-7-closed-qualifier-2026-rune-eaters-vs-elitenergy-2393138__rune-eaters-vs-elitenergy-m2-dust2,ok,8.0,1681070.0,14141,2.3,210140.0,4.5
 nodwin-clutch-series-7-closed-qualifier-2026-rune-eaters-vs-elitenergy-2393138__rune-eaters-vs-elitenergy-m3-anubis,ok,7.7,1923800.0,14141,3.5,240480.0,4.5
-nodwin-clutch-series-7-closed-qualifier-2026-unity-vs-hashiras-2393147__unity-vs-hashiras-m2-ancient-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/nodwin-clutch-series-7-closed-qualifier-2026-unity-vs-hashiras-2393147/unity-vs-hashiras-m2-ancient-p2/ticks.parquet,24.4,1793630.0,14141,3.1,,
+nodwin-clutch-series-7-closed-qualifier-2026-unity-vs-hashiras-2393147__unity-vs-hashiras-m2-ancient-p2,failed: FileNotFoundError: /home/user/vigilansee/data/full_dataset/ticks/nodwin-clutch-series-7-closed-qualifier-2026-unity-vs-hashiras-2393147/unity-vs-hashiras-m2-ancient-p2/ticks.parquet,10.3,1793630.0,14141,2.6,,
 nodwin-clutch-series-7-closed-qualifier-2026-unity-vs-hashiras-2393152__unity-vs-hashiras-m1-overpass,ok,18.0,1669130.0,14141,4.7,208650.0,4.8
 nodwin-clutch-series-7-closed-qualifier-2026-unity-vs-hashiras-2393152__unity-vs-hashiras-m2-ancient,ok,4.8,1570120.0,14141,3.4,196270.0,6.6
 parken-challenger-championship-season-3-2026-3dmax-vs-wazabi-2392655__3dmax-vs-wazabi-m1-overpass,ok,23.5,2322650.0,14141,5.0,290300.0,7.2
@@ -1429,16 +1502,31 @@ parken-challenger-championship-season-4-2026-saw-vs-wazabi-2393271__saw-vs-wazab
 parken-challenger-championship-season-4-2026-saw-vs-wazabi-2393271__saw-vs-wazabi-m3-ancient,ok,17.2,1588610.0,14141,2.8,198580.0,4.7
 parken-challenger-championship-season-5-2026-immune-vs-phantom-academy-2393399__immune-vs-phantom-academy-m1-anubis,ok,6.8,1747860.0,14141,6.4,218490.0,6.1
 parken-challenger-championship-season-5-2026-immune-vs-phantom-academy-2393399__immune-vs-phantom-academy-m2-dust2,ok,6.5,1340780.0,14141,2.5,167600.0,8.8
+parken-challenger-championship-season-5-2026-infinite-vs-rebels-2393402__infinite-vs-rebels-m1-dust2,ok,4.4,1477110.0,14141,2.8,184640.0,3.6
+parken-challenger-championship-season-5-2026-infinite-vs-rebels-2393402__infinite-vs-rebels-m2-inferno,ok,5.4,2005300.0,14141,3.2,250630.0,5.5
+parken-challenger-championship-season-5-2026-infinite-vs-rebels-2393402__infinite-vs-rebels-m3-ancient,ok,4.8,1742730.0,14141,2.8,217850.0,4.7
 parken-challenger-championship-season-5-2026-infinite-vs-zajezdzacze-2393408__infinite-vs-zajezdzacze-m1-dust2,ok,5.0,1375140.0,14141,3.3,171900.0,4.4
 parken-challenger-championship-season-5-2026-infinite-vs-zajezdzacze-2393408__infinite-vs-zajezdzacze-m2-mirage,ok,11.3,1038120.0,14141,1.6,129770.0,2.4
 parken-challenger-championship-season-5-2026-phantom-academy-vs-rebels-2393403__phantom-academy-vs-rebels-m1-ancient,ok,7.0,2102570.0,14141,4.7,262830.0,10.3
 parken-challenger-championship-season-5-2026-phantom-academy-vs-rebels-2393403__phantom-academy-vs-rebels-m2-dust2,ok,9.1,1983700.0,14141,6.8,247970.0,6.8
 parken-challenger-championship-season-5-2026-phantom-academy-vs-rebels-2393403__phantom-academy-vs-rebels-m3-nuke,ok,5.0,1216810.0,14141,4.1,152110.0,4.6
+parken-challenger-championship-season-5-2026-sashi-academy-vs-infinite-2393398__sashi-academy-vs-infinite-m1-inferno,ok,7.2,1977020.0,14141,3.2,247120.0,5.3
+parken-challenger-championship-season-5-2026-sashi-academy-vs-infinite-2393398__sashi-academy-vs-infinite-m2-dust2,ok,3.8,1178300.0,14141,1.9,147290.0,2.8
 parken-challenger-championship-season-5-2026-sashi-academy-vs-xi-2393400__sashi-academy-vs-xi-m1-ancient,ok,8.5,2380080.0,14141,7.9,297510.0,7.1
 parken-challenger-championship-season-5-2026-sashi-academy-vs-xi-2393400__sashi-academy-vs-xi-m2-anubis,ok,7.9,1519640.0,14141,6.3,189960.0,6.0
 parken-challenger-championship-season-5-2026-sashi-academy-vs-xi-2393400__sashi-academy-vs-xi-m3-nuke,ok,7.7,1493390.0,14141,3.2,186680.0,8.4
+parken-challenger-championship-season-5-2026-tnc-vs-phantom-academy-2393396__tnc-vs-phantom-academy-m1-mirage,ok,8.1,1214490.0,14141,2.0,151800.0,3.0
+parken-challenger-championship-season-5-2026-tnc-vs-phantom-academy-2393396__tnc-vs-phantom-academy-m2-ancient,ok,5.9,2056530.0,14141,3.0,257070.0,5.3
+parken-challenger-championship-season-5-2026-tnc-vs-rebels-2393405__tnc-vs-rebels-m1-dust2,ok,5.0,1480900.0,14141,2.4,185120.0,3.9
+parken-challenger-championship-season-5-2026-tnc-vs-rebels-2393405__tnc-vs-rebels-m2-nuke,ok,19.0,1896990.0,14141,2.5,237130.0,4.2
+parken-challenger-championship-season-5-2026-xi-vs-rebels-2393397__xi-vs-rebels-m1-dust2,ok,10.0,1480940.0,14141,2.1,185120.0,3.9
+parken-challenger-championship-season-5-2026-xi-vs-rebels-2393397__xi-vs-rebels-m2-nuke,ok,12.4,1921010.0,14141,3.2,240130.0,4.9
+parken-challenger-championship-season-5-2026-xi-vs-rebels-2393397__xi-vs-rebels-m3-overpass,ok,13.5,1950180.0,14141,2.9,243780.0,4.8
 parken-challenger-championship-season-5-2026-zajezdzacze-vs-infinite-2393406__zajezdzacze-vs-infinite-m1-dust2,ok,6.3,1309260.0,14141,2.6,163660.0,5.0
 parken-challenger-championship-season-5-2026-zajezdzacze-vs-infinite-2393406__zajezdzacze-vs-infinite-m2-mirage,ok,8.8,1629140.0,14141,4.0,203650.0,4.3
+parken-challenger-championship-season-5-2026-zajezdzacze-vs-tnc-2393401__zajezdzacze-vs-tnc-m1-nuke,ok,11.0,2063400.0,14141,3.8,257930.0,6.4
+parken-challenger-championship-season-5-2026-zajezdzacze-vs-tnc-2393401__zajezdzacze-vs-tnc-m2-mirage,ok,6.4,1203720.0,14141,2.4,150470.0,2.8
+parken-challenger-championship-season-5-2026-zajezdzacze-vs-tnc-2393401__zajezdzacze-vs-tnc-m3-ancient,ok,4.4,1036680.0,14141,2.3,129590.0,3.8
 pgl-astana-2026-asia-closed-qualifier-ground-zero-vs-depo-2392342__ground-zero-vs-depo-m1-anubis,ok,4.6,1424995.0,14141,2.6,178127.0,3.7
 pgl-astana-2026-asia-closed-qualifier-ground-zero-vs-depo-2392342__ground-zero-vs-depo-m2-dust2,ok,6.0,1873696.0,14141,3.9,234213.0,5.5
 pgl-astana-2026-east-asia-closed-qualifier-chinggis-warriors-vs-the-huns-2392334__chinggis-warriors-vs-the-huns-m1-nuke,ok,15.0,1652799.0,14141,2.1,206592.0,3.9
@@ -1710,6 +1798,12 @@ stake-ranked-episode-1-2026-heroic-vs-ninjas-in-pyjamas-2392448__heroic-vs-ninja
 stake-ranked-episode-1-2026-heroic-vs-ninjas-in-pyjamas-2392448__heroic-vs-ninjas-in-pyjamas-m2-mirage,ok,16.7,1672060.0,14141,2.5,209040.0,4.0
 stake-ranked-episode-1-2026-nemesis-vs-heroic-2392444__nemesis-vs-heroic-m1-nuke,ok,14.7,1474010.0,14141,2.4,184270.0,3.5
 stake-ranked-episode-1-2026-nemesis-vs-heroic-2392444__nemesis-vs-heroic-m2-mirage,ok,14.5,1406130.0,14141,2.5,175790.0,4.4
+tipsport-conquest-of-prague-2026-sinners-vs-sashi-2393302__sinners-vs-sashi-m1-nuke,ok,19.6,1976270.0,14141,2.4,247060.0,4.1
+tipsport-conquest-of-prague-2026-sinners-vs-sashi-2393302__sinners-vs-sashi-m2-dust2,ok,4.3,1578590.0,14141,2.0,197370.0,3.7
+tipsport-conquest-of-prague-2026-sinners-vs-sashi-2393302__sinners-vs-sashi-m3-ancient,ok,17.8,1751320.0,14141,2.4,218930.0,4.2
+tipsport-conquest-of-prague-2026-tricked-vs-johnny-speeds-2393304__tricked-vs-johnny-speeds-m1-overpass,ok,19.7,1941460.0,14141,3.7,242680.0,4.5
+tipsport-conquest-of-prague-2026-tricked-vs-johnny-speeds-2393304__tricked-vs-johnny-speeds-m2-mirage,ok,16.5,1782500.0,14141,2.5,222870.0,5.0
+tipsport-conquest-of-prague-2026-tricked-vs-johnny-speeds-2393304__tricked-vs-johnny-speeds-m3-ancient,ok,5.6,1925690.0,14141,3.5,240700.0,5.9
 united21-league-season-46-2026-infinite-vs-big-academy-2392457__infinite-vs-big-academy-m1-ancient,ok,9.5,1692235.0,14141,3.2,211526.0,4.4
 united21-league-season-46-2026-infinite-vs-big-academy-2392457__infinite-vs-big-academy-m2-inferno,ok,5.0,1472120.0,14141,2.8,184000.0,4.9
 united21-league-season-46-2026-state-vs-big-academy-2392456__state-vs-big-academy-m1-ancient,ok,4.8,1348990.0,14141,2.9,168620.0,4.0
@@ -1722,6 +1816,8 @@ united21-league-season-47-2026-brute-vs-young-ninjas-2393329__brute-vs-young-nin
 united21-league-season-47-2026-brute-vs-young-ninjas-2393329__brute-vs-young-ninjas-m3-overpass,ok,7.6,1420930.0,14141,2.2,175930.0,3.3
 united21-league-season-47-2026-misa-vs-fire-flux-2393330__misa-vs-fire-flux-m1-mirage,ok,17.7,1597880.0,14141,2.5,199720.0,4.0
 united21-league-season-47-2026-misa-vs-fire-flux-2393330__misa-vs-fire-flux-m2-inferno,ok,24.5,2176460.0,14141,4.4,271660.0,5.4
+united21-league-season-47-2026-young-ninjas-vs-fire-flux-2393332__young-ninjas-vs-fire-flux-m1-anubis,ok,6.3,1965826.0,14141,2.9,245706.0,4.8
+united21-league-season-47-2026-young-ninjas-vs-fire-flux-2393332__young-ninjas-vs-fire-flux-m2-dust2,ok,5.2,1414195.0,14141,2.1,176772.0,3.5
 urban-riga-open-season-3-2026-aab-vs-3dmax-2392242__aab-vs-3dmax-m1-overpass,ok,10.5,3826090.0,14141,6.5,478279.0,10.6
 urban-riga-open-season-3-2026-astral-vs-phantom-2392240__astral-vs-phantom-m1-anubis,ok,22.4,1993500.0,14141,4.3,249198.0,8.1
 urban-riga-open-season-3-2026-olybet-vs-fokus-2392243__olybet-vs-fokus-m1-ancient,ok,17.8,1384312.0,14141,3.4,173040.0,5.5
