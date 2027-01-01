@@ -163,6 +163,12 @@ The nine button columns and both `usercmd_buttonstate` columns differ on 12.0 to
 full packet without the previous state. Repro: `dp2_direct DEMO compare_modes` on any of the five
 demos. Not reported upstream: that is Thierry's call.
 
+**Dropping `ducked` changes rows, not only columns** (Keyne's check, reproduced here on the 14
+development demos: [p1_ducked.py](p1_ducked.py), [p1_ducked.csv](results/p1_ducked.csv)). Without it,
+the request runs multi-threaded and some rows come back empty. On the 13,304,441 rows of living players
+during live play, 13,388 FIRE values, 13,388 command masks (`usercmd_buttonstate_1`) and 7,012
+`velocity_X` values are missing where the full request has them. We keep the full request.
+
 ### Five at once
 
 [p1_scaling.csv](results/p1_scaling.csv), five different demos started together, 2 runs:
