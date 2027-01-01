@@ -333,3 +333,32 @@ def test_the_parallel_tick_distances_equal_the_loop(tmp_path, monkeypatch):
     fast = r.group_distances(pairs, obs, tick, r.Baseline(features, player), fold)
     pd.testing.assert_frame_equal(loop, fast)
     pd.testing.assert_frame_equal(loop, r.group_distances(pairs, obs, tick, r.Baseline(features, player), fold))
+
+
+def test_the_pair_cache_is_not_reused_when_a_vector_changes(tmp_path, monkeypatch):
+    """Keyne's case on #218: one pair, same map and player keys, the second movement matrix changes. The old
+    cache, keyed on those keys only, still returned the first distance (0)."""
+    monkeypatch.setattr(r, "CACHE", tmp_path)
+    monkeypatch.setattr(r, "WORKERS", 1)
+    obs = pd.DataFrame({"player": ["x", "y"], "demo": ["d0", "d1"], "map": ["m", "m"]})
+    a, b = np.array([0]), np.array([1])
+    base = np.random.default_rng(3).integers(1, 9, size=(27, 27)).astype(float)
+    vectors = {"pitch": [1, 2], "jump": [2, 1], "inspect": [1, 1], "routes": {}}
+    first = [{**vectors, "movement": base}, {**vectors, "movement": base.copy()}]
+    assert r._tick_columns_parallel(obs, first, a, b)["movement"][0] == 0
+    changed = [first[0], {**vectors, "movement": base.T.copy()}]
+    cached = r._tick_columns_parallel(obs, changed, a, b)["movement"][0]
+    monkeypatch.setattr(r, "CACHE", tmp_path / "clean")
+    clean = r._tick_columns_parallel(obs, changed, a, b)["movement"][0]
+    assert clean > 0
+    assert cached == clean
+
+
+def test_the_pair_cache_key_follows_the_map_assignment():
+    obs = pd.DataFrame({"player": ["x", "y"], "demo": ["d0", "d1"], "map": ["m", "m"]})
+    tick = [{"pitch": [1], "jump": [1], "inspect": [1], "movement": np.ones((2, 2)), "routes": {"ct": [1.0]}}] * 2
+    a, b = np.array([0]), np.array([1])
+    key = r.pair_cache_key(obs, tick, a, b)
+    assert key == r.pair_cache_key(obs.copy(), [dict(t) for t in tick], a, b)
+    assert key != r.pair_cache_key(obs.assign(map=["m", "n"]), tick, a, b)
+    assert key != r.pair_cache_key(obs, [tick[0], {**tick[1], "routes": {"ct": [2.0]}}], a, b)

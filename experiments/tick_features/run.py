@@ -483,16 +483,53 @@ def _tick_chunk(bounds: tuple[int, int]) -> dict[str, np.ndarray]:
     return out
 
 
+PAIR_CACHE = "pairs_v2"  # v1 was keyed on map and player only, so changed vectors reused old distances
+
+
+def _canonical(value, digest) -> None:
+    """Feeds one tick vector (arrays, lists, numbers, dicts of them) to digest, the same way every run."""
+    if isinstance(value, dict):
+        digest.update(b"{")
+        for key in sorted(value, key=repr):
+            digest.update(repr(key).encode())
+            _canonical(value[key], digest)
+        digest.update(b"}")
+    elif isinstance(value, (list, tuple)) and any(isinstance(v, (dict, list, tuple, np.ndarray)) for v in value):
+        digest.update(b"[")
+        for v in value:
+            _canonical(v, digest)
+        digest.update(b"]")
+    else:
+        array = np.ascontiguousarray(np.asarray(value, dtype=float))
+        digest.update(repr(array.shape).encode())
+        digest.update(array.tobytes())
+
+
+def _observation_digest(vectors: dict, map_name) -> str:
+    digest = hashlib.sha256(repr(map_name).encode())
+    for group in TICK_GROUPS:
+        digest.update(group.encode())
+        _canonical(vectors[group], digest)
+    return digest.hexdigest()
+
+
+def pair_cache_key(obs: pd.DataFrame, tick: list[dict], a: np.ndarray, b: np.ndarray) -> str:
+    """The pair cache's file name: the cache version, the groups, and for each side of each pair its map,
+    player, map assignment and tick vectors, so a changed input never reuses an old distance."""
+    maps, demos, players = obs["map"].to_numpy(), obs["demo"].to_numpy(), obs["player"].astype(str).to_numpy()
+    used = np.unique(np.r_[a, b]).tolist()
+    side = {i: f"{demos[i]}|{players[i]}|{_observation_digest(tick[i], maps[i])}" for i in used}
+    digest = hashlib.sha256(f"{PAIR_CACHE}\n{TICK_GROUPS!r}\n".encode())
+    for part in (a, b):
+        digest.update("\n".join(side[i] for i in part.tolist()).encode())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
 def _tick_columns_parallel(obs: pd.DataFrame, tick: list[dict], a: np.ndarray, b: np.ndarray) -> dict:
-    """group_distances()'s tick loop over WORKERS forked processes, cached on the exact pairs (the
-    observations' map and player of each side, and the groups)."""
+    """group_distances()'s tick loop over WORKERS forked processes, cached on pair_cache_key()."""
     a, b = np.asarray(a, dtype=int), np.asarray(b, dtype=int)  # an empty test can come as object
-    digest = hashlib.sha256()
-    for part in (obs["demo"].to_numpy()[a], obs["player"].astype(str).to_numpy()[a],
-                 obs["demo"].to_numpy()[b], obs["player"].astype(str).to_numpy()[b]):
-        digest.update("\n".join(part).encode())
-    digest.update(repr(TICK_GROUPS).encode())
-    path = CACHE / "pairs" / f"{digest.hexdigest()}.pkl"
+    path = CACHE / PAIR_CACHE / f"{pair_cache_key(obs, tick, a, b)}.pkl"
     if path.exists():
         return pickle.loads(path.read_bytes())
     _SHARED.update(tick=tick, same_map=obs["map"].to_numpy(), a=a, b=b)
