@@ -53,3 +53,32 @@ def test_the_cached_estimates_follow_the_observation_index(tmp_path, monkeypatch
     found, cover, names = rr.cached_map_estimates("m__g", pd.Series(["2", "1"], index=[7, 9]), None, None)
     assert [(e["obs"], e["player"], e["step_yaw"]) for e in found] == [(7, "2", 0.7), (9, "1", 0.5)]
     assert cover == {"demo_id": "m__g"} and names == {"1": "a", "2": "b"}
+
+
+def test_the_sensitivity_join_covers_every_csv_row_of_the_selected_players(tmp_path):
+    """Keyne's second point on #218: two players share a name, so mouse_sensitivity wrote "Ace-1" and "Ace-2".
+    Only the second is selected. Joined after the selection, his name becomes "Ace" and no row matches."""
+    ps = _load("profile_size", HERE.parent / "full_dataset" / "followups" / "profile_size.py")
+    obs = pd.DataFrame({"player": ["11", "11", "12", "12", "13"], "name": ["Ace", "Ace", "ace", "ace", "Bo"],
+                        "demo": ["d1", "d2", "d1", "d3", "d1"]})
+    path = tmp_path / "estimates.csv"
+    pd.DataFrame({"demo_id": ["d1", "d2", "d1", "d3", "d1"], "player": ["Ace-1", "Ace-1", "ace-2", "ace-2", "Bo"],
+                  "step_yaw": [0.1, 0.2, 0.3, np.nan, 0.5]}).to_csv(path, index=False)
+    keep = obs["player"].isin(["12", "13"]).to_numpy()
+    features = pd.DataFrame({"x": range(5)})
+    chosen, rows, tick = rr.select_profile(obs, features, list(range(5)), keep,
+                                           lambda o: ps.sensitivity_steps(o, path))
+    assert chosen["player"].tolist() == ["12", "12", "13"] and tick == [2, 3, 4] and rows["x"].tolist() == [2, 3, 4]
+    np.testing.assert_array_equal(chosen["step_yaw"], [0.3, np.nan, 0.5])
+    np.testing.assert_array_equal(ps.observation_steps(chosen), [0.3, np.nan, 0.5])
+    coverage = rr.sensitivity_coverage(obs, keep, path)
+    assert coverage == {"csv_rows_selected_players": 3, "csv_rows_joined": 3, "csv_finite_steps": 2,
+                        "joined_finite_steps": 2}
+    after = ps.sensitivity_steps(obs.loc[keep].reset_index(drop=True), path)  # the old order
+    assert np.isnan(after[:2]).all()
+
+
+def test_the_sensitivity_path_has_no_default():
+    ps = _load("profile_size_default", HERE.parent / "full_dataset" / "followups" / "profile_size.py")
+    import inspect
+    assert inspect.signature(ps.sensitivity_steps).parameters["path"].default is inspect.Parameter.empty

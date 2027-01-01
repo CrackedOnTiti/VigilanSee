@@ -32,6 +32,10 @@ of the same name as in the 250-map run. Fixed before any of these steps ran (com
                        games and players each k holds.
               check    distance_check.csv compares this distance with the mouse step's results, which are
                        on every player: on the subsample they are not expected to agree.
+              sens     the sensitivity step of each observation is joined on the whole roster, before the
+                       subsample (select_profile()): public names of players sharing a name carry a suffix
+                       from the whole roster. sensitivity_join.csv counts the rows of the mouse step's
+                       estimates.csv that belong to the chosen players and how many the subsample carries.
             Writes followups/profile_size/.
   cells     experiments/weapon_context/cells.py score(), unchanged, on the stream's cells_v2 records
             (map_records() of that script). Sensitivity from the mouse step. Its check.csv compares its best
@@ -122,6 +126,34 @@ def profile_players(obs: pd.DataFrame, transfers: dict) -> np.ndarray:
     return player.isin(chosen).to_numpy()
 
 
+def select_profile(obs: pd.DataFrame, features: pd.DataFrame, tick: list, keep: np.ndarray, steps) -> tuple:
+    """The profile subsample's rows. steps(obs) gives the sensitivity step of every observation of the whole
+    roster: it is joined there, before the selection, and kept as obs' step_yaw column with the same rows,
+    so the public name suffixes of the whole roster hold (profile_size.observation_steps reads it)."""
+    joined = np.asarray(steps(obs), float)
+    if len(joined) != len(obs):
+        raise ValueError("sensitivity steps do not cover the observations")
+    index = np.flatnonzero(keep)
+    chosen = obs.iloc[index].assign(step_yaw=joined[index]).reset_index(drop=True)
+    return chosen, features.iloc[index].reset_index(drop=True), [tick[i] for i in index]
+
+
+def sensitivity_coverage(obs: pd.DataFrame, keep: np.ndarray, path: Path) -> dict:
+    """Rows of the sensitivity CSV that belong to the selected players (public names of the whole roster),
+    and how many of them the selected observations carry."""
+    public = _load("robustness", EXP / "tick_features" / "robustness.py").public_names(
+        dict(zip(obs["player"].astype(str), obs["name"], strict=True)))
+    selected = obs.loc[keep]
+    names = set(selected["player"].astype(str).map(public))
+    sens = pd.read_csv(path)[["demo_id", "player", "step_yaw"]]
+    rows = sens[sens["player"].isin(names)]
+    carried = set(zip(selected["demo"], selected["player"].astype(str).map(public), strict=True))
+    found = rows[[k in carried for k in zip(rows["demo_id"], rows["player"], strict=True)]]
+    return {"csv_rows_selected_players": len(rows), "csv_rows_joined": len(found),
+            "csv_finite_steps": int(np.isfinite(rows["step_yaw"]).sum()),
+            "joined_finite_steps": int(np.isfinite(found["step_yaw"]).sum())}
+
+
 def profile(resamples: int) -> None:
     ps = _load("followups_profile_size", EXP / "full_dataset" / "followups" / "profile_size.py")
     ps.OUT = OUT / "followups" / "profile_size"
@@ -134,11 +166,12 @@ def profile(resamples: int) -> None:
         obs, features, tick = load(*args, **kwargs)
         refuse_held_out(obs)
         keep = profile_players(obs, tf.TRANSFERS)
-        index = np.flatnonzero(keep)
-        print(f"profile subsample: {obs.loc[keep, 'player'].nunique()} players, {len(index)} observations",
-              flush=True)
-        return (obs.iloc[index].reset_index(drop=True), features.iloc[index].reset_index(drop=True),
-                [tick[i] for i in index])
+        path = MOUSE_OUT / "estimates.csv"
+        coverage = sensitivity_coverage(obs, keep, path)
+        print(f"profile subsample: {obs.loc[keep, 'player'].nunique()} players, {int(keep.sum())} observations,"
+              f" sensitivity {coverage}", flush=True)
+        pd.DataFrame([coverage]).to_csv(OUT / "followups" / "profile_size" / "sensitivity_join.csv", index=False)
+        return select_profile(obs, features, tick, keep, lambda o: ps.sensitivity_steps(o, path))
     tf.load_observations = subsample
     ps.main(resamples)
 
