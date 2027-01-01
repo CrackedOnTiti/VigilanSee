@@ -234,6 +234,9 @@ def transition_divergence(counts_new: np.ndarray, counts_profile: np.ndarray, al
     pi = counts_new.sum(axis=1) / total
     with np.errstate(divide="ignore", invalid="ignore"):
         terms = np.where(p > 0, p * np.log(p / q), 0.0)
+    if alpha == 0:
+        # An unvisited state has zero weight even when its divergence is infinite.
+        terms[pi == 0] = 0.0
     return float((pi * terms.sum(axis=1)).sum())
 
 

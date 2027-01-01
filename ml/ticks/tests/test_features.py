@@ -117,6 +117,14 @@ def test_divergence_is_zero_with_itself_and_grows_with_change(rng):
     assert np.isnan(f.transition_divergence(np.zeros((27, 27)), base))
 
 
+def test_unsmoothed_divergence_ignores_unused_states():
+    sample = np.array([[3, 0], [0, 0]])
+    match = np.array([[3, 0], [0, 1]])
+    unseen = np.array([[0, 3], [0, 1]])
+    assert f.transition_divergence(sample, match, alpha=0) == 0
+    assert f.transition_divergence(sample, unseen, alpha=0) == np.inf
+
+
 def test_divergence_weights_rows_by_state_frequency():
     profile = np.ones((27, 27))
     rare_change = np.ones((27, 27)) * 100
