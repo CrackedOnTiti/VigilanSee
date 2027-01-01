@@ -105,7 +105,8 @@ impl Standardiser {
     }
 
     /// Fits each group's mean and sample standard deviation (n - 1) on the reference pairs,
-    /// skipping pairs where the group is missing.
+    /// skipping pairs where the group is missing. A group whose present values are all equal
+    /// fails with [`ScoreError::ZeroSpread`], whatever their number.
     pub fn fit(reference: &[GroupDistances]) -> Result<Self, ScoreError> {
         let mut scales = [GroupScale {
             mean: 0.0,
@@ -115,6 +116,11 @@ impl Standardiser {
             let values: Vec<f64> = reference.iter().filter_map(|p| p.get(group)).collect();
             if values.len() < 2 {
                 return Err(ScoreError::TooFewValues(group));
+            }
+            // Checked exactly, before any arithmetic: rounding can give a constant group a tiny,
+            // non-zero standard deviation, and then a huge weight.
+            if values.iter().all(|&x| x == values[0]) {
+                return Err(ScoreError::ZeroSpread(group));
             }
             let n = values.len() as f64;
             let mean = values.iter().sum::<f64>() / n;

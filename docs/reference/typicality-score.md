@@ -41,7 +41,7 @@ Every failure is a `ScoreError`. No function returns a default score.
 | `d` equal to reference values | Not counted: strictly smaller only. |
 | Same profile distances in another order | Same `d`, bit for bit, and the same `t`: ties are decided on the order-independent mean. |
 | `d` below or above every value | `t` is 0 or 1. |
-| A group with zero spread | `ZeroSpread`: refused, never divided by zero. |
+| A group with zero spread: all its present reference values are equal | `ZeroSpread`: refused whatever the number of values, checked on the values themselves, so rounding cannot turn a constant group into a tiny spread. Never divided by zero. |
 | A group with fewer than two reference values | `TooFewValues`. |
 | A missing group in a pair | Left out of the mean. No group at all gives `NoGroup`. |
 | NaN or infinity anywhere | `NonFinite`. A missing group is `None`, never NaN. |

@@ -54,6 +54,29 @@ fn zero_spread_is_refused() {
 }
 
 #[test]
+fn a_constant_group_is_refused_whatever_the_number_of_values() {
+    // Reported on #207: at n = 3 the mean of three 0.1 is 0.10000000000000002 and the sample
+    // standard deviation about 1.70e-17, which passed as a spread.
+    let rows = [1., 2., 3.]
+        .map(|v| GroupDistances::new([Some(v), Some(0.1), Some(v + 1.), Some(v / 5.)]).unwrap());
+    for n in [2, 3] {
+        assert!(matches!(
+            Standardiser::fit(&rows[..n]),
+            Err(ScoreError::ZeroSpread(Group::Jump))
+        ));
+    }
+}
+
+#[test]
+fn a_small_real_difference_is_a_spread() {
+    let rows = [(1., 0.1), (2., 0.1), (3., 0.1 + 1e-12)]
+        .map(|(v, j)| GroupDistances::new([Some(v), Some(j), Some(v + 1.), Some(v / 5.)]).unwrap());
+    let fitted = Standardiser::fit(&rows).unwrap();
+    let spread = fitted.scale(Group::Jump).spread.get();
+    assert!(spread > 0.0 && spread < 1e-11, "spread {spread}");
+}
+
+#[test]
 fn a_group_needs_two_reference_values() {
     let a = GroupDistances::new([Some(1.0), Some(0.1), Some(2.0), None]).unwrap();
     let b = GroupDistances::new([Some(2.0), Some(0.2), Some(3.0), Some(0.5)]).unwrap();
