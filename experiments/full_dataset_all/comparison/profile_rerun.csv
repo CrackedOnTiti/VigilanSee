@@ -1,0 +1,9 @@
+run,kmax,profile_size,cut_on_t,false_alarm_cross-match_share,false_alarm_cross-match_share_lo,false_alarm_cross-match_share_hi,false_alarm_cross-match_pairs,false_alarm_transfer_share,false_alarm_transfer_share_lo,false_alarm_transfer_share_hi,false_alarm_transfer_pairs,distance_check_auc_all,distance_check_auc_cross-match,sensitivity_finite_steps,sensitivity_observations
+before,4,2,0.95,0.0526,0.0317,0.0767,2109,0.1178,0.05,0.2063,450,0.9862,0.9855,501,2191
+after,4,2,0.95,0.055,0.0318,0.0825,2109,0.1178,0.0521,0.2,450,0.991,0.9905,2191,2191
+before,6,2,0.95,0.0534,0.0311,0.0788,1986,0.082,0.035,0.1556,317,0.9862,0.9855,501,2191
+after,6,2,0.95,0.0544,0.0311,0.0833,1986,0.082,0.0335,0.1566,317,0.991,0.9905,2191,2191
+before,8,2,0.95,0.0542,0.0312,0.0814,1862,0.0485,0.0148,0.1164,206,0.9862,0.9855,501,2191
+after,8,2,0.95,0.0548,0.03,0.0848,1862,0.0437,0.0135,0.1092,206,0.991,0.9905,2191,2191
+before,10,2,0.95,0.0548,0.0298,0.0852,1623,0.0315,0.0059,0.0834,127,0.9862,0.9855,501,2191
+after,10,3,0.95,0.053,0.0271,0.0863,1623,0.0236,0.0,0.0678,127,0.991,0.9905,2191,2191

@@ -71,14 +71,34 @@ Answers, rules of the 250-map follow-ups unchanged
 | 4 | 2 | 2 | 0.95 | 0.95 |
 | 6 | 3 | 2 | 0.95 | 0.95 |
 | 8 | 4 | 2 | 0.99 | 0.95 |
-| 10 | not run | 2 | not run | 0.95 |
+| 10 | not run | 3 | not run | 0.95 |
 
 Every population up to K_max 10 holds at least 20 genuine games here; on the 250 maps, transfer at K_max 8
 did not ([followups/profile_size/population.csv](followups/profile_size/population.csv)). On every usable map,
 players with at least k = 10 maps: 712 (all), 636 (cross-match), 17 (transfer)
 ([followups/profile_size/eligible.csv](followups/profile_size/eligible.csv)). The answer for K_max 6 and 8
-moves down to 2: the gain of k = 2 over k = 1 is now above zero on every variant, where on the 250 maps
-its interval reached below zero on cross-match ([comparison/profile_curve.csv](comparison/profile_curve.csv)).
+moves down to 2: on cross-match the gain of k = 2 over k = 1 is now above zero for K_max 4 to 8, where on
+the 250 maps its interval reached below zero ([comparison/profile_curve.csv](comparison/profile_curve.csv)).
+For K_max 10 it is +0.0028 (-0.0001 to +0.0054), so the rule gives 3
+([followups/profile_size/profile_curve.csv](followups/profile_size/profile_curve.csv)).
+
+**Rerun after a sensitivity join fix.** The first run of this step read the 250-map sensitivity estimates and
+joined them after the subsample, so 501 of the 2,191 observations had a step. The rerun joins this run's
+estimates on the whole roster: 2,191 of 2,191
+([followups/profile_size/sensitivity_join.csv](followups/profile_size/sensitivity_join.csv)). Before and
+after, per K_max ([comparison/profile_rerun.csv](comparison/profile_rerun.csv), from
+[profile_rerun.py](profile_rerun.py)):
+
+| K_max | Profile size, before / after | Cut on t | Genuine games flagged, cross-match, before / after | Transfer, before / after |
+|---|---|---|---|---|
+| 4 | 2 / 2 | 0.95 / 0.95 | 0.0526 / 0.0550 | 0.1178 / 0.1178 |
+| 6 | 2 / 2 | 0.95 / 0.95 | 0.0534 / 0.0544 | 0.0820 / 0.0820 |
+| 8 | 2 / 2 | 0.95 / 0.95 | 0.0542 / 0.0548 | 0.0485 / 0.0437 |
+| 10 | 2 / 3 | 0.95 / 0.95 | 0.0548 / 0.0530 | 0.0315 / 0.0236 |
+
+The shares are at the answer's profile size and cut. The distance check AUC moves from 0.9862 to 0.9910 on
+all and from 0.9855 to 0.9905 on cross-match, closer to the mouse step's 0.9943 and 0.9944
+([followups/profile_size/distance_check.csv](followups/profile_size/distance_check.csv)).
 
 ## Readings taken
 
@@ -94,4 +114,4 @@ its interval reached below zero on cross-match ([comparison/profile_curve.csv](c
 From the repo root: `uv run experiments/full_dataset/select.py --all`, `uv run
 experiments/full_dataset_all/stream.py`, `uv run experiments/full_dataset_all/checkpoint.py`, then `uv run
 experiments/full_dataset_all/rerun.py STEP` for best, mouse, profile, cells and compare, and `pairs.py`,
-`eligible.py`.
+`eligible.py`, `profile_rerun.py`.
