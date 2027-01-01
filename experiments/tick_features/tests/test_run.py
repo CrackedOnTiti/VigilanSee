@@ -108,6 +108,27 @@ def _map(tmp_path, monkeypatch, name, pitch=0.0):
     return path
 
 
+@pytest.mark.parametrize("case", ["missing", "empty", "header", "unmatched"])
+def test_no_observations_preserves_cache(tmp_path, monkeypatch, case):
+    _map(tmp_path, monkeypatch, "m1")
+    r.load_observations()
+    cache = r.CACHE / "observations_v2.pkl"
+    before = cache.read_bytes()
+    folder = tmp_path / "wrong"
+    if case != "missing":
+        folder.mkdir()
+    if case in ("header", "unmatched"):
+        csv = "match__m1.csv"
+        table = pd.read_csv(r.FINGERPRINTS / csv)
+        table = table.iloc[:0] if case == "header" else table.assign(player="B")
+        table.to_csv(folder / csv, index=False)
+    error = FileNotFoundError if case in ("missing", "empty") else ValueError
+    with pytest.raises(error) as exc:
+        r.main(1, ticks=r.TICKS, fingerprints=folder, cache=r.CACHE, out=tmp_path / "out")
+    assert str(folder) in str(exc.value)
+    assert cache.read_bytes() == before
+
+
 def test_cache_tracks_maps(tmp_path, monkeypatch):
     first = _map(tmp_path, monkeypatch, "m1")
     r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)
