@@ -1,0 +1,3 @@
+variant,kmax,players,scored_games,impostor_trials,scored_games_k1,scored_games_k2,scored_games_k3,scored_games_k4,scored_games_k5
+cross-match,3,10,20,180,51,51,20,2,
+all,4,10,51,459,140,120,87,51,6.0

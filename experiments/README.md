@@ -19,6 +19,7 @@ Tick tables come from `ml/ticks/extract_ticks.py` (see [ml/ticks/README.md](../m
 | `heldout_singapore` | How does the method do on the held-out PGL Major Singapore 2026 matches? | Several commands, see its Reproduce section | [SUMMARY.md](heldout_singapore/SUMMARY.md) |
 | `learned_weights` | Do learned weights and a fold-fitted threshold beat equal weights? | `uv run experiments/learned_weights/run.py`, then `uv run experiments/learned_weights/run.py --prior-correction` | [SUMMARY.md](learned_weights/SUMMARY.md) |
 | `typicality` | Typicality score, and how many maps a profile needs | `uv run experiments/typicality/run.py` | [SUMMARY.md](typicality/SUMMARY.md) |
+| `profile_size_threshold` | How many profile maps the typicality score needs, and where the beta should flag a game | `uv run experiments/profile_size_threshold/run.py` (V1 inputs) | [SUMMARY.md](profile_size_threshold/SUMMARY.md) |
 | `mouse_sensitivity` | Is mouse sensitivity from raw mouse input an identity feature? | `uv run experiments/mouse_sensitivity/extract.py`, then `uv run experiments/mouse_sensitivity/run.py` | [SUMMARY.md](mouse_sensitivity/SUMMARY.md) |
 | `hardware_fingerprint` | Is the client frame rate a hardware fingerprint? | `uv run experiments/hardware_fingerprint/extract.py`, then `uv run experiments/hardware_fingerprint/run.py` | [SUMMARY.md](hardware_fingerprint/SUMMARY.md) |
 
