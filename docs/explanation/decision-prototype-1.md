@@ -16,9 +16,11 @@ Our identity score compares a new game with a player's profile. Two design choic
 
 A logistic model learned how much each feature group counts. It does worse than equal weights: -0.006 AUC on all pairs, -0.022 across matches, and -0.004 on players who changed team, with intervals below zero or touching it ([learned weights results](../../experiments/learned_weights/SUMMARY.md)).
 
-## Comparison 2: one pooled reference or one reference per map
+## Comparison 2: one reference over all maps or one reference per map
 
-A reference per map does worse than one pooled reference: -0.007 AUC on all pairs, -0.009 across matches and -0.021 on players who changed team ([per-map reference results](../../experiments/per_map_norm/SUMMARY.md)).
+A reference per map does worse than the current method, which keeps the current distances and one reference over all maps. For the best set, per map minus current is -0.0066 AUC on all pairs (-0.0203 to +0.0093), -0.0092 across matches (-0.0470 to +0.0472) and -0.0207 on players who changed team (-0.0431 to +0.0000) ([V1 results](../../experiments/per_map_norm/v1/results.csv), column `vs_current_auc`; [per-map reference results](../../experiments/per_map_norm/SUMMARY.md)).
+
+The per-map rows also change the distance. A pooled control keeps that distance fixed and uses one reference over all maps, so it measures the reference alone. Against it, per map is higher for the best set: +0.0118 on all pairs (+0.0031 to +0.0223), +0.0152 across matches (-0.0027 to +0.0344) and +0.0103 on players who changed team (-0.0055 to +0.0210). Only the first interval excludes zero ([V1 results](../../experiments/per_map_norm/v1/results.csv), column `vs_pooled_auc`).
 
 ## Decision
 
