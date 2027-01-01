@@ -83,8 +83,9 @@ its interval reached below zero on cross-match ([comparison/profile_curve.csv](c
 ## Readings taken
 
 - The held-out guard is kept ("singapore", "major", "heldout"). It removed no demo.
-- A map of the 250-map run set aside there stays set aside. Team-name recovery retries new maps at each
-  checkpoint, so the result does not depend on the order.
+- A map of the 250-map run set aside there stays set aside. Team names come only from rosters named by
+  their own demo, and every map without a demo team name is named again at each checkpoint, so the result
+  does not depend on when checkpoints ran ([../full_dataset/manifest.py](../full_dataset/manifest.py)).
 - The intervals are over players. They do not include the variance of the pair subsample.
 - `transfer_ranks.csv` is not committed: with the cap, a query's candidates are a sample.
 
