@@ -4,7 +4,14 @@ One CSV per result table in comparison/, with the key columns, then each value c
 the 250-map file and "_all" from this run, and for every AUC interval its width on both runs and the
 width ratio (all over 250). A row present in only one run keeps NaN on the other side. Nothing is
 recomputed: the numbers are those of the two committed files named in sources.csv.
+
+Each merge must be one to one (pandas validate="one_to_one"): a key that appears twice on one side stops
+the script. cells.py writes no layer column, and inside one class ("<class>, both pass ...") the labels
+"best set" and "best set + sensitivity" appear twice, once after "layer 1 <class> alone" and once after
+"layer 2 <class> alone". with_layer() adds the layer of that block, so the key holds it. Rows outside a
+class block get the layer "none".
 """
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -27,7 +34,7 @@ TABLES = {  # name: (250-map file, this run's file, key columns)
     "profile_population": (EXP / "full_dataset" / "followups" / "profile_size" / "population.csv",
                            HERE / "followups" / "profile_size" / "population.csv", ["kind", "variant", "k", "kmax"]),
     "cells": (EXP / "weapon_context" / "cells" / "results.csv", HERE / "weapon_context" / "cells" / "results.csv",
-              ["test", "pairs", "features"]),
+              ["test", "pairs", "layer", "features"]),
     "cells_paired": (EXP / "weapon_context" / "cells" / "paired.csv",
                      HERE / "weapon_context" / "cells" / "paired.csv", ["test", "pairs", "set", "against"]),
     "cells_team_change": (EXP / "weapon_context" / "cells" / "team_change.csv",
@@ -40,11 +47,31 @@ INTERVALS = [("auc", "auc_lo", "auc_hi"), ("d_auc", "d_auc_lo", "d_auc_hi"),
              ("drop", "drop_lo", "drop_hi")]
 
 
+def with_layer(cells: pd.DataFrame) -> pd.DataFrame:
+    """cells.py's results with the layer of each row's block (module text), as a column after "pairs"."""
+    layers, current = [], None
+    for pairs, label in zip(cells["pairs"], cells["features"], strict=True):
+        if ", both pass" not in pairs:
+            layers.append("none")
+            continue
+        found = re.match(r"layer (\d) \S+ alone$", label)
+        if found:
+            current = found.group(1)
+        if current is None:
+            raise ValueError(f"row {pairs!r} / {label!r} comes before any layer block")
+        layers.append(current)
+    out = cells.copy()
+    out.insert(out.columns.get_loc("pairs") + 1, "layer", layers)
+    return out
+
+
 def side_by_side(old: pd.DataFrame, new: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
+    if "layer" in keys and "layer" not in old:
+        old, new = with_layer(old), with_layer(new)
     for frame in (old, new):
         for k in keys:
             frame[k] = frame[k].astype(str)
-    both = old.merge(new, on=keys, how="outer", suffixes=("_250", "_all"))
+    both = old.merge(new, on=keys, how="outer", suffixes=("_250", "_all"), validate="one_to_one")
     values = [c for c in old.columns if c not in keys and c in new.columns]
     order = list(keys)
     for c in values:
