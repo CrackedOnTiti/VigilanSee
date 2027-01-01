@@ -104,6 +104,9 @@ struct Shared {
     admit_waits_for_score_panic: Mutex<Option<String>>,
     /// Set while a scoring panic unwinds.
     score_panicked: (Mutex<bool>, Condvar),
+    /// File names whose admission blocks until `release_admission` is called.
+    hold_admission: Mutex<HashSet<String>>,
+    admission_released: (Mutex<bool>, Condvar),
 }
 
 /// Sets `Shared::score_panicked` when dropped during a panic.
@@ -144,6 +147,14 @@ impl Admit for Fake {
                 .unwrap();
             // The scoring task is still unwinding: let it end before this admission returns.
             std::thread::sleep(Duration::from_millis(50));
+        }
+        if self.0.hold_admission.lock().unwrap().remove(&file) {
+            let (released, signal) = &self.0.admission_released;
+            let guard = released.lock().unwrap();
+            // Bounded, so a failed test does not leave a thread blocked forever.
+            let _ = signal
+                .wait_timeout_while(guard, TIMEOUT, |released| !*released)
+                .unwrap();
         }
         if self.0.fail_admit_once.lock().unwrap().remove(&file) {
             return Err(Failure("disk busy".into()));
@@ -361,6 +372,16 @@ fn release(shared: &Shared) {
     let (released, signal) = &shared.released;
     *released.lock().unwrap() = true;
     signal.notify_all();
+}
+
+fn release_admission(shared: &Shared) {
+    let (released, signal) = &shared.admission_released;
+    *released.lock().unwrap() = true;
+    signal.notify_all();
+}
+
+fn admit_calls(shared: &Shared) -> Vec<String> {
+    shared.admit_calls.lock().unwrap().clone()
 }
 
 fn stored(shared: &Shared) -> Vec<String> {
@@ -953,4 +974,59 @@ async fn a_scoring_error_only_ends_that_demo() {
     assert_eq!(stored(&shared), ["a", "b"]);
     assert_eq!(finished(&shared), ["a", "b"]);
     assert!(logs().text().contains("scoring failed"));
+}
+
+/// One worker, three demos in `incoming/`. The admission of "a.dem" blocks, and the shutdown
+/// comes while it runs. That admission finishes; nothing is admitted or parsed after it.
+async fn shut_down_during_an_admission(dir: &TempDir) -> Fake {
+    for id in ["a", "b", "c"] {
+        dir.drop_demo(&format!("{id}.dem"), id);
+    }
+    let fake = fake(dir, Duration::ZERO);
+    fake.0.hold_admission.lock().unwrap().insert("a.dem".into());
+    let shared = fake.0.clone();
+
+    let (stop_tx, stop_rx) = oneshot::channel::<()>();
+    let task = tokio::spawn(scheduler(&fake, 1).run(async {
+        let _ = stop_rx.await;
+    }));
+    wait_for(&shared, |s| admit_calls(s) == ["a.dem"]).await;
+    stop_tx.send(()).unwrap();
+    tokio::time::sleep(SCAN * 5).await;
+    release_admission(&shared);
+    let result = tokio::time::timeout(TIMEOUT, task)
+        .await
+        .expect("shutdown did not end")
+        .unwrap();
+
+    assert_eq!(result, Ok(()));
+    assert_eq!(
+        admit_calls(&shared),
+        ["a.dem"],
+        "admitted after the shutdown"
+    );
+    assert!(parse_calls(&shared).is_empty(), "parsed after the shutdown");
+    assert_eq!(dir.list("incoming"), ["b.dem", "c.dem"]);
+    // Admitted during the shutdown: still in quarantine for restart recovery.
+    assert_eq!(pending_ids(&fake), ["a"]);
+    fake
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_shutdown_during_an_admission_admits_and_parses_nothing_more() {
+    let dir = TempDir::new("shutdown-admission");
+    shut_down_during_an_admission(&dir).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_demo_admitted_during_a_shutdown_is_resumed_once_at_the_next_start() {
+    let dir = TempDir::new("shutdown-admission-restart");
+    let fake = shut_down_during_an_admission(&dir).await;
+
+    run_until(scheduler(&fake, 1), &fake.0, |s| scored(s).len() == 3).await;
+
+    assert_eq!(parse_calls(&fake.0), ["a", "b", "c"]);
+    assert_eq!(stored(&fake.0), ["a", "b", "c"]);
+    assert_eq!(finished(&fake.0), ["a", "b", "c"]);
+    assert!(dir.list("incoming").is_empty());
 }
