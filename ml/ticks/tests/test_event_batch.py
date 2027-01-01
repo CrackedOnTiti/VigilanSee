@@ -1,3 +1,4 @@
+import contextlib
 import sys
 from types import SimpleNamespace
 
@@ -37,3 +38,33 @@ def test_parse_demo_batches_events_and_preserves_requested_order(monkeypatch, tm
     assert events[MATCH_START] is start
     assert events["weapon_fire"] == []
     assert header["map_name"] == "de_mirage"
+
+
+def test_parse_demo_reads_the_header_in_the_read_block(monkeypatch, tmp_path):
+    order = []
+
+    class Parser:
+        def __init__(self, _path):
+            order.append("open")
+
+        def parse_header(self):
+            order.append("header")
+            return {}
+
+        def parse_ticks(self, _props):
+            order.append("ticks")
+            return pd.DataFrame(columns=VERIFIED_PROPS)
+
+        def parse_events(self, _events):
+            order.append("events")
+            return []
+
+    @contextlib.contextmanager
+    def step(block):
+        order.append(f"<{block}")
+        yield
+        order.append(f"{block}>")
+
+    monkeypatch.setitem(sys.modules, "demoparser2", SimpleNamespace(DemoParser=Parser))
+    extract_ticks.parse_demo(tmp_path / "map.dem", step)
+    assert order == ["<read", "open", "header", "read>", "<parse", "ticks", "events", "parse>"]

@@ -28,6 +28,7 @@ Organised with the [Diátaxis](https://diataxis.fr) framework. Each page has one
 - [Run the scheduler](how-to/run-the-scheduler.md)
 - [Operate the stack](how-to/operate-the-stack.md)
 - [Fix a failing CI check](how-to/fix-a-failing-ci-check.md)
+- [Measure extraction performance](how-to/measure-performance.md)
 - [Release dev to main](how-to/release-dev-to-main.md)
 
 ## Explanation

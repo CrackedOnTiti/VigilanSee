@@ -14,8 +14,10 @@ parse_demo() is the only function touching demoparser2; everything it returns go
 transform.py, which is tested on fake frames. Checked end to end on 14 real HLTV maps (README.md).
 """
 import argparse
+import contextlib
 import datetime as dt
 import time
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -26,12 +28,31 @@ from transform import GAME_EVENTS, MATCH_START, OPTIONAL_PROPS, VERIFIED_PROPS, 
 
 WORKERS = 2  # a full-tick parse of every prop is heavier than ml/extract.py's (~2 GB per worker there)
 
+# The measured blocks of one extraction, in order (ml/perf/measure.py times each one).
+BLOCKS = ("read", "parse", "transform", "validate", "write")
+Step = Callable[[str], contextlib.AbstractContextManager]
 
-def parse_demo(path: Path) -> tuple[pd.DataFrame, dict[str, pd.DataFrame], dict]:
-    """The thin demoparser2 layer: raw per-tick props, raw game events, header. No transformation."""
+
+def no_timing(_block: str) -> contextlib.AbstractContextManager:
+    return contextlib.nullcontext()
+
+
+def parse_demo(path: Path, step: Step = no_timing) -> tuple[pd.DataFrame, dict[str, pd.DataFrame], dict]:
+    """The thin demoparser2 layer: raw per-tick props, raw game events, header. No transformation.
+
+    Block "read": opening the file and the header pass. demoparser2 takes only a path and reads the
+    file lazily, so the packets' decompression runs inside "parse" and cannot be timed apart."""
     from demoparser2 import DemoParser  # noqa: PLC0415  lazy: the rest of the module runs without it
 
-    parser = DemoParser(str(path))
+    with step("read"):
+        parser = DemoParser(str(path))
+        header = parser.parse_header()
+    with step("parse"):
+        raw_ticks, raw_events = _parse_body(parser, path)
+    return raw_ticks, raw_events, header
+
+
+def _parse_body(parser, path: Path) -> tuple[pd.DataFrame, dict[str, list]]:
     raw_ticks = parser.parse_ticks(VERIFIED_PROPS + OPTIONAL_PROPS)
     # demoparser2 silently drops a prop it doesn't know instead of raising: check what came back.
     absent = [p for p in VERIFIED_PROPS if p not in raw_ticks]
@@ -41,7 +62,7 @@ def parse_demo(path: Path) -> tuple[pd.DataFrame, dict[str, pd.DataFrame], dict]
     parsed_events = dict(parser.parse_events(event_names))
     # Keep the requested order and the single-event API's empty list for absent events.
     raw_events = {name: parsed_events.get(name, []) for name in event_names}
-    return raw_ticks, raw_events, parser.parse_header()
+    return raw_ticks, raw_events
 
 
 def played_on(path: Path) -> str:
@@ -53,23 +74,30 @@ def staging_dir(ident: DemoId, out: Path) -> Path:
     return ident.output_dir(out) / f".writing-{ident.part}"
 
 
-def extract_one(dem: Path, out: Path) -> str:
-    """Parse, transform, validate and write the three tables of one demo (runs in a worker)."""
+def extract_one(dem: Path, out: Path, step: Step = no_timing) -> str:
+    """Parse, transform, validate and write the three tables of one demo (runs in a worker).
+
+    step(block) wraps each of BLOCKS; the default does nothing."""
     start, ident = time.time(), DemoId.of(dem)
-    tables = transform(*parse_demo(dem), ident, played_on(dem))
+    parsed = parse_demo(dem, step)
+    with step("transform"):
+        tables = transform(*parsed, ident, played_on(dem))
+        del parsed
     missing = tables["demo"]["missing_buttons"].iloc[0] if len(tables["demo"]) else None
     # Validate every table before the first write. Reuse the converted buffers.
-    validated = {name: schema.to_arrow(frame, name) for name, frame in tables.items()}
-    del tables
+    with step("validate"):
+        validated = {name: schema.to_arrow(frame, name) for name, frame in tables.items()}
+        del tables
     # The directory marks this part incomplete even if a forced refresh leaves three files.
-    staging = staging_dir(ident, out)
-    staging.mkdir(parents=True, exist_ok=True)
-    paths = {name: ident.output_path(out, name) for name in validated}
-    for name, arrow in validated.items():
-        schema.write_arrow(arrow, name, staging / f"{name}.tmp")
-    for name, path in paths.items():
-        (staging / f"{name}.tmp").replace(path)
-    staging.rmdir()
+    with step("write"):
+        staging = staging_dir(ident, out)
+        staging.mkdir(parents=True, exist_ok=True)
+        paths = {name: ident.output_path(out, name) for name in validated}
+        for name, arrow in validated.items():
+            schema.write_arrow(arrow, name, staging / f"{name}.tmp")
+        for name, path in paths.items():
+            (staging / f"{name}.tmp").replace(path)
+        staging.rmdir()
     note = f", no source for buttons: {missing}" if missing else ""
     return (f"{dem.name}: {len(validated['ticks'])} tick rows, {len(validated['events'])} events, "
             f"{len(validated['demo'])} players{note}, {time.time() - start:.0f}s")

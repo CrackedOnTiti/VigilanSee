@@ -1,4 +1,5 @@
 """Transformation + validation + Parquet round trip, on fake demoparser2-shaped frames."""
+import contextlib
 from pathlib import Path
 
 import numpy as np
@@ -380,7 +381,7 @@ def test_retry_interrupted_part(tmp_path, tables, monkeypatch, step, refresh):
         paths[0].parent.mkdir(parents=True)
         for path in paths:
             path.write_bytes(b"old")
-    monkeypatch.setattr(extractor, "parse_demo", lambda _: (None, None, None))
+    monkeypatch.setattr(extractor, "parse_demo", lambda *_: (None, None, None))
     monkeypatch.setattr(extractor, "transform", lambda *_: tables.copy())
     owner, method = (schema, "write_arrow") if step == "write" else (Path, "replace")
     original = getattr(owner, method)
@@ -410,7 +411,7 @@ def test_extract_validates_once_before_writing(tables, tmp_path, monkeypatch):
         return convert(df, name)
 
     monkeypatch.setattr(schema, "to_arrow", counted)
-    monkeypatch.setattr(extractor, "parse_demo", lambda _: (None, None, None))
+    monkeypatch.setattr(extractor, "parse_demo", lambda *_: (None, None, None))
     monkeypatch.setattr(extractor, "transform", lambda *_: tables.copy())
     source = tmp_path / "map.dem"
     source.touch()
@@ -444,3 +445,32 @@ def test_takeoff_uses_elapsed_ticks_across_missing_samples(tables, times, expect
     ticks["alive"] = ticks["airborne"] = True
     ticks["vz"] = [0] * (len(times) - 1) + [210]
     assert ticks.loc[takeoffs(ticks), "tick"].tolist() == expected
+
+
+def test_timed_blocks_run_in_order_and_write_the_same_tables(tables, tmp_path, monkeypatch):
+    seen = []
+
+    @contextlib.contextmanager
+    def step(block):
+        seen.append((block, "in"))
+        yield
+        seen.append((block, "out"))
+
+    def parse(_dem, step=extractor.no_timing):
+        for block in ("read", "parse"):
+            with step(block):
+                pass
+        return None, None, None
+
+    monkeypatch.setattr(extractor, "parse_demo", parse)
+    monkeypatch.setattr(extractor, "transform", lambda *_: tables.copy())
+    source = tmp_path / "map.dem"
+    source.touch()
+    plain, timed = tmp_path / "plain", tmp_path / "timed"
+    extractor.extract_one(source, plain)
+    extractor.extract_one(source, timed, step)
+    assert seen == [(b, side) for b in extractor.BLOCKS for side in ("in", "out")]
+    ident = DemoId.of(source)
+    for name in tables:
+        assert pq.read_table(ident.output_path(timed, name)).equals(
+            pq.read_table(ident.output_path(plain, name)), check_metadata=True)
