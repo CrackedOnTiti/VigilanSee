@@ -188,8 +188,10 @@ def load_observations(ticks: Path | None = None, fingerprints: Path | None = Non
     fingerprints = FINGERPRINTS if fingerprints is None else fingerprints
     cache_dir = CACHE if cache_dir is None else cache_dir
     cache = cache_dir / "observations_v2.pkl"
-    previous = pd.read_pickle(cache) if cache.exists() else {}
     before = _inputs(ticks, fingerprints)
+    if not before:
+        raise FileNotFoundError(f"No fingerprint CSV files found in {fingerprints}")
+    previous = pd.read_pickle(cache) if cache.exists() else {}
     current = {}
     rows, base, tick = [], [], []
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -212,14 +214,14 @@ def load_observations(ticks: Path | None = None, fingerprints: Path | None = Non
             tick.extend(vectors[player] for player in obs["player"])
     if before != _inputs(ticks, fingerprints):
         raise RuntimeError("Tick inputs changed during loading. Retry on stable files.")
+    if not rows:
+        raise ValueError(f"No players in {fingerprints} matched the tick data in {ticks}")
     if previous.keys() != current.keys() or any(current[k][0] != previous[k][0] for k in current):
         cache_dir.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(dir=cache_dir, delete_on_close=False) as tmp:
             pd.to_pickle(current, tmp)
             tmp.close()
             Path(tmp.name).replace(cache)
-    if not rows:
-        return pd.DataFrame(), pd.DataFrame(), []
     return pd.concat(rows, ignore_index=True), pd.concat(base, ignore_index=True), tick
 
 
