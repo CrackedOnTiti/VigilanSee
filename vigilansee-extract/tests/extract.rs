@@ -188,3 +188,69 @@ fn a_corrupt_demo_is_an_error_and_writes_nothing() {
         "nothing is written before the tables are built"
     );
 }
+
+/// `ammo` (ticks), `damage` and `headshot` (events) keep their nulls through the Parquet round
+/// trip, next to real zeros and `false`. The files carry no pandas metadata, so pandas reads these
+/// columns as float64 and object (see the README).
+#[test]
+fn nulls_in_ammo_damage_and_headshot_survive_the_round_trip() {
+    use arrow::array::{Array, ArrayRef, BooleanArray, Int16Array, RecordBatch, StringArray};
+    use arrow::compute::cast;
+    use arrow::datatypes::SchemaRef;
+    use std::sync::Arc;
+    let tmp = TempDir::new("nulls");
+    let rows = 4;
+    // Every other column holds the text "0" cast to its type: a valid value in each schema.
+    let batch = |schema: SchemaRef, set: &[(&str, ArrayRef)]| -> RecordBatch {
+        let zeros = StringArray::from(vec!["0"; rows]);
+        let columns = schema
+            .fields()
+            .iter()
+            .map(|f| match set.iter().find(|(name, _)| name == f.name()) {
+                Some((_, array)) => array.clone(),
+                None => cast(&zeros, f.data_type()).unwrap(),
+            })
+            .collect();
+        RecordBatch::try_new(schema, columns).unwrap()
+    };
+    let ammo: ArrayRef = Arc::new(Int16Array::from(vec![Some(30), None, Some(0), None]));
+    let damage: ArrayRef = Arc::new(Int16Array::from(vec![None, Some(0), Some(27), None]));
+    let headshot: ArrayRef = Arc::new(BooleanArray::from(vec![
+        None,
+        Some(false),
+        None,
+        Some(true),
+    ]));
+    let cases = [
+        (
+            "ticks",
+            batch(ticks_schema(), &[("ammo", ammo.clone())]),
+            vec![("ammo", ammo)],
+        ),
+        (
+            "events",
+            batch(
+                events_schema(),
+                &[("damage", damage.clone()), ("headshot", headshot.clone())],
+            ),
+            vec![("damage", damage), ("headshot", headshot)],
+        ),
+    ];
+    for (table, written, expected) in cases {
+        let path = tmp.0.join(format!("{table}.parquet"));
+        write_parquet(&written, table, &path).unwrap();
+        let builder = ParquetRecordBatchReaderBuilder::try_new(File::open(&path).unwrap()).unwrap();
+        assert!(
+            !builder.schema().metadata().contains_key("pandas"),
+            "{table}: pandas metadata"
+        );
+        let back: Vec<RecordBatch> = builder.build().unwrap().map(Result::unwrap).collect();
+        assert_eq!(back.len(), 1);
+        for (name, array) in expected {
+            let column = back[0].column_by_name(name).unwrap();
+            assert_eq!(column.data_type(), array.data_type(), "{table}.{name}");
+            assert_eq!(column.null_count(), 2, "{table}.{name}");
+            assert_eq!(column.as_ref(), array.as_ref(), "{table}.{name}");
+        }
+    }
+}
