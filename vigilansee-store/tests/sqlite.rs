@@ -207,6 +207,55 @@ fn purge_removes_the_demo_its_vectors_its_scores_and_scores_that_used_it() {
 }
 
 #[test]
+fn purge_puts_later_no_history_rows_of_its_players_back_in_the_rescore_list() {
+    let dir = TempDir::new("purge-no-history");
+    let store = SqliteStore::open(&dir.0).unwrap_or_else(|e| panic!("{e}"));
+    let a = key().player("1");
+    let b = key().player("2");
+    put(&store, 1, &[player(&a, 1.0)]);
+    put(&store, 2, &[player(&a, 2.0), player(&b, 2.0)]);
+    put(&store, 3, &[player(&b, 3.0)]);
+    let no_history = |d: &DemoHash, p: &PlayerId, earlier_maps| ScoreRecord {
+        demo: d.clone(),
+        player: p.clone(),
+        reference: "test".into(),
+        outcome: Outcome::NoHistory { earlier_maps },
+    };
+    store
+        .put_scores(&demo(1), &[no_history(&demo(1), &a, 0)])
+        .unwrap_or_else(|e| panic!("{e}"));
+    store
+        .put_scores(
+            &demo(2),
+            &[no_history(&demo(2), &a, 1), no_history(&demo(2), &b, 0)],
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+    // Player b is not on map 1: its rows do not depend on it.
+    store
+        .put_scores(&demo(3), &[no_history(&demo(3), &b, 1)])
+        .unwrap_or_else(|e| panic!("{e}"));
+
+    let report = store.purge(&demo(1)).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(report.scores, 1);
+    assert_eq!(report.dependent_scores, 1);
+    assert_eq!(report.to_rescore, vec![demo(2)]);
+    assert_eq!(
+        store.scores(&demo(2)).unwrap_or_else(|e| panic!("{e}")),
+        vec![no_history(&demo(2), &b, 0)]
+    );
+    assert_eq!(
+        store.scores(&demo(3)).unwrap_or_else(|e| panic!("{e}")),
+        vec![no_history(&demo(3), &b, 1)]
+    );
+    assert_eq!(
+        store
+            .earlier_count(&a, &demo(2))
+            .unwrap_or_else(|e| panic!("{e}")),
+        0
+    );
+}
+
+#[test]
 fn the_file_is_reopened_and_read_only_mode_reads_it() {
     let dir = TempDir::new("reopen");
     let a = key().player("1");

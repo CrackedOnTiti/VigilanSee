@@ -34,7 +34,12 @@ The store is one SQLite file. It is temporary: the intended database is Postgres
 
 ## Purge
 
-`Storage::purge(demo)` removes, in one transaction: the demo's row, its players' vectors, its scores, and every score of another demo whose profile used this demo. It returns the demos whose scores were removed that way, so they can be scored again. Nothing calls it yet.
+`Storage::purge(demo)` removes, in one transaction: the demo's row, its players' vectors, its scores, and every row of another demo that was computed with this demo in its history. That is:
+
+- a score whose profile used this demo;
+- a `no_history` row of one of this demo's players on a later demo. Its `earlier_maps` counted this demo, so it would be out of date.
+
+It returns the demos whose rows were removed that way, so they can be scored again. Scoring them again computes `earlier_maps` from the history that is left, so the count always reflects retained history. Nothing calls it yet.
 
 ## Scoring
 
