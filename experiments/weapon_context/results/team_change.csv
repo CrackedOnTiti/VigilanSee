@@ -1,0 +1,34 @@
+players,n_players,features,pos_transfer,pos_same_players,auc_transfer,auc_cross,drop,drop_lo,drop_hi
+all transfer players,46,habits (ticks),671,356,0.8191,0.8742,-0.0551,-0.097,-0.0158
+all transfer players,46,movement,671,356,0.8308,0.8757,-0.0449,-0.0757,-0.0204
+all transfer players,46,inspect,671,356,0.7492,0.812,-0.0628,-0.1265,-0.0047
+all transfer players,46,conditioned habits,671,356,0.8403,0.8597,-0.0194,-0.0551,0.0115
+all transfer players,46,conditioned movement,671,356,0.7664,0.7819,-0.0155,-0.0378,0.0085
+all transfer players,46,conditioned inspect,671,356,0.8067,0.8474,-0.0407,-0.0847,0.0003
+all transfer players,46,"behaviour, unconditioned",671,356,0.8982,0.9424,-0.0443,-0.0869,-0.006
+all transfer players,46,"behaviour, conditioned",671,356,0.876,0.896,-0.02,-0.0458,0.0046
+all transfer players,46,role,671,356,0.6995,0.7198,-0.0203,-0.0559,0.0139
+all transfer players,46,U (unconditioned),671,356,0.9637,0.9843,-0.0206,-0.0434,-0.002
+all transfer players,46,C (conditioned),671,356,0.9546,0.9598,-0.0053,-0.0202,0.0084
+main class changed,7,habits (ticks),90,53,0.8386,0.8854,-0.0467,-0.2039,0.0334
+main class changed,7,movement,90,53,0.8722,0.9242,-0.0519,-0.1563,-0.0009
+main class changed,7,inspect,90,53,0.7856,0.903,-0.1174,-0.3799,0.0017
+main class changed,7,conditioned habits,90,53,0.8602,0.8865,-0.0263,-0.1258,0.0343
+main class changed,7,conditioned movement,90,53,0.7241,0.7863,-0.0622,-0.1319,0.0225
+main class changed,7,conditioned inspect,90,53,0.8347,0.9129,-0.0781,-0.2199,-0.0109
+main class changed,7,"behaviour, unconditioned",90,53,0.9244,0.9796,-0.0552,-0.1172,-0.0201
+main class changed,7,"behaviour, conditioned",90,53,0.8857,0.9352,-0.0495,-0.1531,-0.0035
+main class changed,7,role,90,53,0.7467,0.8188,-0.0721,-0.227,0.0425
+main class changed,7,U (unconditioned),90,53,0.9623,0.9879,-0.0256,-0.0577,-0.0075
+main class changed,7,C (conditioned),90,53,0.9415,0.9659,-0.0245,-0.0737,0.0001
+main class unchanged,39,habits (ticks),581,303,0.8157,0.8724,-0.0567,-0.1061,-0.0153
+main class unchanged,39,movement,581,303,0.8245,0.868,-0.0435,-0.0765,-0.0158
+main class unchanged,39,inspect,581,303,0.7453,0.7991,-0.0538,-0.1198,0.0094
+main class unchanged,39,conditioned habits,581,303,0.8388,0.8584,-0.0196,-0.0625,0.0157
+main class unchanged,39,conditioned movement,581,303,0.7781,0.7948,-0.0166,-0.0422,0.009
+main class unchanged,39,conditioned inspect,581,303,0.8001,0.835,-0.0349,-0.0838,0.0118
+main class unchanged,39,"behaviour, unconditioned",581,303,0.8941,0.9365,-0.0424,-0.0909,0.0002
+main class unchanged,39,"behaviour, conditioned",581,303,0.8759,0.8911,-0.0152,-0.0462,0.0132
+main class unchanged,39,role,581,303,0.6964,0.7142,-0.0178,-0.0595,0.0194
+main class unchanged,39,U (unconditioned),581,303,0.964,0.9837,-0.0197,-0.0454,0.0014
+main class unchanged,39,C (conditioned),581,303,0.9594,0.9609,-0.0016,-0.0202,0.0145
