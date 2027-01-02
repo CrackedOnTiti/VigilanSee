@@ -181,7 +181,7 @@ def movement_states(vx: np.ndarray, vy: np.ndarray, yaw: np.ndarray, valid: np.n
     < slight / < sharp / above. direction: velocity heading vs view yaw, within 45 deg = forward,
     beyond 135 = back, else strafe; a still player is 'forward' by convention.
     A tick is undefined if it or the previous tick is not `valid` or has non-finite values, so
-    callers mark the tick after a gap (death, missing rows) as invalid."""
+    callers mask the output at each gap between observed rows."""
     vx, vy, yaw = (np.asarray(a, dtype=float) for a in (vx, vy, yaw))
     ok = np.isfinite(vx) & np.isfinite(vy) & np.isfinite(yaw)
     if valid is not None:
@@ -201,8 +201,10 @@ def player_states(ticks: pd.DataFrame, steamid: str, **thresholds: float) -> np.
     """movement_states() on one player's live, alive ticks; the tick after any gap is undefined."""
     rows = player_rows(ticks, steamid)
     contiguous = np.r_[False, np.diff(rows["tick"].to_numpy()) == 1]
-    valid = rows["alive"].to_numpy(bool) & (rows["phase"].astype(str).to_numpy() == "live") & contiguous
-    return movement_states(rows["vx"], rows["vy"], rows["yaw"], valid, **thresholds)
+    valid = rows["alive"].to_numpy(bool) & (rows["phase"].astype(str).to_numpy() == "live")
+    states = movement_states(rows["vx"], rows["vy"], rows["yaw"], valid, **thresholds)
+    states[~contiguous[:len(states)]] = -1
+    return states
 
 
 def transition_counts(states: np.ndarray, n_states: int = N_STATES) -> np.ndarray:
