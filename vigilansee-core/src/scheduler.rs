@@ -18,7 +18,9 @@ use std::fmt;
 use std::future::Future;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::Poll;
 use std::time::{Duration, Instant};
 
 use tokio::sync::{Mutex, mpsc, watch};
@@ -324,6 +326,10 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
     /// returns. Demos still queued stay in quarantine: `Admit::pending` returns them at the
     /// next start.
     ///
+    /// Shutdown is also watched during a scan. Once it is seen, the workers are told to stop
+    /// at once, the admission in flight finishes and its demo stays in quarantine, and the
+    /// files after it stay in `incoming/`.
+    ///
     /// A parse that panics only ends its own demo: it runs on a blocking task, and the worker
     /// goes on. A worker dies if something else in its loop panics (a store, for instance) or
     /// if scoring is gone. Each death is logged. When the last worker is gone, `run` stops
@@ -398,7 +404,12 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
                         Ok(()) => debug!("scoring finished, no parse worker can send"),
                     }
                 }
-                _ = ticker.tick() => self.scan(&mut seen, &parse_tx, &scoring).await,
+                _ = ticker.tick() => {
+                    let shutdown = shutdown.as_mut();
+                    if self.scan(&mut seen, &parse_tx, &scoring, shutdown, &stop_tx).await {
+                        break Ok(());
+                    }
+                }
             }
         };
 
@@ -456,17 +467,23 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
     /// Lists `incoming/` once and queues every demo not seen before in this session. Stops
     /// before the next admission once scoring is gone: the admission in flight may finish,
     /// the files after it stay in `incoming/`.
-    async fn scan(
+    ///
+    /// Also stops once `shutdown` completes, before or during an admission. It then tells the
+    /// workers to stop at once, lets the admission in flight finish, and returns `true`.
+    /// `shutdown` is not polled again after that.
+    async fn scan<F: Future<Output = ()>>(
         &self,
         seen: &mut HashSet<DemoId>,
         parse_tx: &mpsc::UnboundedSender<Admitted>,
         scoring: &mpsc::WeakUnboundedSender<DemoId>,
-    ) {
+        mut shutdown: Pin<&mut F>,
+        stop_tx: &watch::Sender<bool>,
+    ) -> bool {
         let names = match list_files(&self.config.incoming) {
             Ok(names) => names,
             Err(err) => {
                 warn!(%err, dir = %self.config.incoming.display(), "cannot list incoming");
-                return;
+                return false;
             }
         };
         if !names.is_empty() {
@@ -476,16 +493,41 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
         for name in names {
             if scoring_gone(scoring) {
                 warn!("scoring is gone, scan stopped");
-                return;
+                return false;
+            }
+            if has_completed(shutdown.as_mut()).await {
+                let _ = stop_tx.send(true);
+                return true;
             }
             let admit = self.admit.clone();
-            match spawn_blocking(move || admit.admit(&name)).await {
+            let mut admission = spawn_blocking(move || admit.admit(&name));
+            let mut stopping = false;
+            let result = tokio::select! {
+                biased;
+                _ = shutdown.as_mut() => {
+                    // No new parse from now on; the admission itself is not cut in half.
+                    let _ = stop_tx.send(true);
+                    stopping = true;
+                    admission.await
+                }
+                result = &mut admission => result,
+            };
+            match result {
                 Ok(Ok(demo)) => enqueue(seen, parse_tx, demo, "admitted"),
                 Ok(Err(_)) => warn!("admission failed"),
                 Err(_) => error!("admission task failed"),
             }
+            if stopping {
+                return true;
+            }
         }
+        false
     }
+}
+
+/// True if `future` has completed, without waiting for it.
+async fn has_completed<F: Future<Output = ()>>(mut future: Pin<&mut F>) -> bool {
+    std::future::poll_fn(|cx| Poll::Ready(future.as_mut().poll(cx).is_ready())).await
 }
 
 /// True once the scoring queue is closed (the scoring task ended) or has no sender left
@@ -503,7 +545,8 @@ fn enqueue(
 ) {
     if seen.insert(demo.id.clone()) {
         info!(demo = %demo.id, "{how}");
-        // Workers only stop after `parse_tx` is dropped, so this cannot fail.
+        // The queue stays open until `run` returns, so this cannot fail. A demo queued after
+        // the workers were told to stop is not parsed: it stays in quarantine.
         let _ = parse_tx.send(demo);
     } else {
         debug!(demo = %demo.id, "already processed");
