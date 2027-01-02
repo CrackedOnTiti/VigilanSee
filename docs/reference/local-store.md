@@ -34,7 +34,7 @@ The store is one SQLite file. It is temporary: the intended database is Postgres
 
 ## Purge
 
-`Storage::purge(demo)` removes, in one transaction: the demo's row, its players' vectors, its scores, and every score of another demo whose profile used this demo. It returns the demos whose scores were removed that way, so they can be scored again. Nothing calls it yet.
+`Storage::purge(demo)` removes, in one transaction: the demo's row, its players' vectors, its scores, and every score of another demo whose profile used this demo. It returns the demos whose scores were removed that way, so they can be scored again. Nothing calls it during the testing phase: nothing is cleared, and the demos stay in quarantine.
 
 ## Scoring
 

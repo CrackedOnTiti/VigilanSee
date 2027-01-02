@@ -52,10 +52,12 @@ Use `cargo run --release -p vigilansee-core`: a debug build parses much more slo
 What each stage does:
 - **Admit** (`LocalAdmit`, a temporary stand-in for the intake): hashes the file (SHA-256), refuses a file over 1 GiB, without the CS2 header or whose name is one of the held-out set, and moves it to `<data>/quarantine/<hash>.dem`. A refused file goes to `<data>/rejected/<hash>.dem` with `<hash>.reason`. `<data>/pending.json` lists the admitted demos whose job has not ended.
 - **Parse:** the extractor, inside this process. There is no sandbox. The scheduler stops waiting after `VIGILANSEE_PARSE_TIMEOUT_SECS`, but the parse keeps running on its thread until it ends.
-- **Store:** each player's vectors, under the player's keyed hash, in `<data>/vigilansee.sqlite3`. The tables are then removed, because they hold raw SteamIDs.
+- **Store:** each player's vectors, under the player's keyed hash, in `<data>/vigilansee.sqlite3`. The tables are then removed, because they hold raw SteamIDs. The demo stays in `<data>/quarantine/`.
 - **Score:** each player against their 2 most recent earlier maps, or no score ([local store](../reference/local-store.md#scoring)).
 
 A player's first two maps give no score. Drop three maps of the same players, one after the other, to see a score on the third. The log gives counts only (`players`, `scored`), never names.
+
+Nothing is cleared during the testing phase. Every admitted demo stays in `<data>/quarantine/` after it is stored and scored, so that folder grows with each demo, by the size of the demo. The store has a purge (`Storage::purge`), but nothing calls it. To start again from nothing, stop the scheduler and delete the data folder.
 
 What the local stages do not do: no sandbox, no virus scan, no limit per sender. A demo that crashes the parser crashes the service; after 2 restarts with the same demo still pending, it is refused.
 
