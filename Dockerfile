@@ -1,5 +1,5 @@
 # Builder and runtime must share the same Debian release (glibc compatibility)
-FROM docker.io/library/rust:1-bookworm AS builder
+FROM docker.io/library/rust:1.99.1-bookworm AS builder
 
 # Retry crate downloads instead of failing on a transient network/DNS error
 ENV CARGO_NET_RETRY=10
