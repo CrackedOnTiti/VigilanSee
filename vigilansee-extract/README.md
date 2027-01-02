@@ -6,6 +6,12 @@ Rust, on the same parser: the `parser` crate of [LaihoE/demoparser](https://gith
 which is also the core of the `demoparser2` Python package. The Python extractor stays. The tables are the
 same, so `ml/` reads either.
 
+From the same parse it also writes a fourth file, `fingerprint[-pN].parquet`: each player's habits and buy
+values, as [`experiments/tick_features/fingerprints.py`](../experiments/tick_features/fingerprints.py)
+computes them with `--command-buttons`. These values need inputs the tables do not keep (the `ducking`
+transition, the `item_pickup` event, the freeze flag outside the match), so they are a separate file. The
+tables, `SCHEMA.md` and `extract_ticks.py` do not change.
+
 How to build and run it: [docs/how-to/run-the-extractor.md](../docs/how-to/run-the-extractor.md). The
 library and the options of the binary: [docs/reference/crates.md](../docs/reference/crates.md#vigilansee-extract).
 
@@ -23,6 +29,7 @@ tag yet: `v0.42.2` is 17 commits behind the default branch. The pin moves when a
 | [`src/frame.rs`](src/frame.rs) | Columns as demoparser returns them, and the pandas conversions that change values |
 | [`src/transform.rs`](src/transform.rs) | [`ml/ticks/transform.py`](../ml/ticks/transform.py), rule by rule |
 | [`src/write.rs`](src/write.rs) | The Arrow schemas of [`ml/ticks/schema.py`](../ml/ticks/schema.py), Parquet encoding |
+| [`src/fingerprint.rs`](src/fingerprint.rs) | The habits and buy values: [`ml/vectors/habits.py`](../ml/vectors/habits.py), [`ml/vectors/buy.py`](../ml/vectors/buy.py), the roster of `fingerprints.py` |
 | [`src/ident.rs`](src/ident.rs) | Demo ids, output paths, match date, the held-out refusal |
 | [`src/lib.rs`](src/lib.rs) | `extract(demo, out)`: parse, transform, check, write to a staging folder, rename |
 
@@ -36,7 +43,7 @@ Both extractors ran on the same demos, the Python one with `--workers 1`. Then
 [`check/compare.py`](check/compare.py) compared every column of every table: row count, Arrow type and
 nullability, null count, and every value (floats bit for bit, dictionaries decoded). It also checks the row
 keys and order, the column order and the schema, and writes a sha256 per table over a canonical form
-(columns in schema order, rows sorted by key, floats as their bits).
+(columns in schema order, rows sorted by key, floats as their bits). It reads the three tables only.
 
 | Demo set | Demos | Tables | Columns compared | Not equal | Result |
 |---|---|---|---|---|---|
@@ -48,6 +55,24 @@ index in the schema, the Rust files do not. The comparison ignores it. Two detai
 an integer column with a null goes through pandas as float64, and the Rust code does the same (for
 example the `buttons` masks, and the text of event details). And both parses run single-threaded: the
 Python binding parses events on several threads, and the results were the same on all 19 demos.
+
+## Same fingerprint as fingerprints.py
+
+`fingerprints.py --command-buttons` and the Rust extractor ran on the same demos. Then
+[`check/compare_fingerprint.py`](check/compare_fingerprint.py) compared the rosters (same players, same
+order), the names and teams, and every habits and buy value bit for bit. A missing value only equals a
+missing value.
+
+| Demo set | Demos | Rows compared | Not equal | Result |
+|---|---|---|---|---|
+| Benchmark | 5 | 115 | 0 | [check/fingerprint_comparison.csv](check/fingerprint_comparison.csv) |
+| Development demos in `data/demos/` | 14 | 322 | 0 | [check/fingerprint_comparison_dev.csv](check/fingerprint_comparison_dev.csv) |
+
+No value needs a tolerance. The pandas rules that change values are reproduced: a command mask read through
+float64 when its column holds a null, means summed with compensation as pandas does, and players in the
+order of their SteamID as text. After the change, the tables are still equal to the Python ones (the two
+comparison files above were regenerated on the benchmark demos with 0 differences), and the 15 table files
+are byte-identical to those of the previous build.
 
 ## Before and after
 
@@ -75,6 +100,28 @@ parse and the rest is not measured. Peak memory is measured differently: the Pyt
 high-water mark per block, the Rust run takes the process maximum from the kernel at exit. Both are the
 highest resident size of the process.
 
+## Cost of the fingerprint
+
+Same protocol, same machine, same day, one run after the other: the binary of the previous build (tables
+only), then this one (tables and fingerprint). Sources:
+[before](check/results/2027-01-02_cloud-container_rust-before-fingerprint.csv),
+[after](check/results/2027-01-02_cloud-container_rust-with-fingerprint.csv).
+
+| Per extraction, median over demos and repetitions | Before | After |
+|---|---|---|
+| Alone: wall | 11.37 s | 12.05 s |
+| Alone: CPU | 11.37 s | 12.04 s |
+| Alone: peak memory | 1,006 MB | 1,008 MB |
+| 5 at once: wall | 14.03 s | 14.58 s |
+| 5 at once: CPU | 11.85 s | 12.46 s |
+| 5 at once: peak memory | 1,006 MB | 1,008 MB |
+| 5 at once: whole batch, per repetition | 17.9, 18.2, 20.3 s | 19.2, 19.4, 19.6 s |
+| 5 at once: sum of resident memory, peak per repetition | 4,465, 4,477, 4,469 MB | 4,462, 4,543, 4,545 MB |
+
+The fingerprint costs about 0.7 s of CPU per demo alone, and almost no memory: the extra prop and event are
+small next to the per-tick columns. Both runs meet the protocol's target with no failed extraction. The
+`git_commit` column shows the checkout, not the binary: both runs were made from the same checkout.
+
 ## Build needs
 
 - `protoc`: demoparser's `csgoproto` build script generates its message code with `prost-build`.
@@ -94,6 +141,8 @@ holds real SteamIDs. So the tests use synthetic data.
 - [`tests/transform.rs`](tests/transform.rs): the transformation on a synthetic demo (row filter and
   order, rounds and phases, match start, buttons and their fallback, derived events, world damage,
   duplicate rows, overflow, missing props, an empty demo).
+- [`tests/fingerprint.rs`](tests/fingerprint.rs): the habits and buy values on a synthetic demo (roster,
+  rates on playing ticks, the command mask, purchases in freeze time, a missing prop).
 - [`tests/extract.rs`](tests/extract.rs): the schemas against `schema.py`, a Parquet round trip, and the
   error paths (missing file, held-out path, empty, junk and header-only demos, with nothing written).
 

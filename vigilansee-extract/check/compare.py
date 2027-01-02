@@ -43,8 +43,10 @@ KEYS = {"ticks": ["tick", "steamid"], "demo": ["steamid"], "events": None}
 
 
 def files(root: Path) -> dict[tuple[str, str], Path]:
-    """(demo folder relative to root, file name) -> path."""
-    return {(str(p.parent.relative_to(root)), p.name): p for p in sorted(root.glob("*/*/*.parquet"))}
+    """(demo folder relative to root, file name) -> path, for the three tables only (the Rust
+    extractor also writes fingerprint[-pN].parquet, compared by compare_fingerprint.py)."""
+    return {(str(p.parent.relative_to(root)), p.name): p for p in sorted(root.glob("*/*/*.parquet"))
+            if p.name.split("-p")[0].removesuffix(".parquet") in TABLES}
 
 
 def plain(column: pa.ChunkedArray) -> pa.ChunkedArray:

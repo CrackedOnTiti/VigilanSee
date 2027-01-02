@@ -1,8 +1,12 @@
 //! The thin demoparser layer: the same request as `ml/ticks/extract_ticks.py::parse_demo`, made on
 //! demoparser's parser crate. Three calls, as in Python: the per-tick props, the game events, the
 //! header. Both full parses run single-threaded. Nothing is transformed here.
+//!
+//! The same two parses also carry what the fingerprint needs (`fingerprint::EXTRA_PROPS` and the
+//! `item_pickup` event). The tables never read them.
 
 use crate::error::ExtractError;
+use crate::fingerprint;
 use crate::frame::{Col, Strs};
 use ahash::AHashMap;
 use parser::first_pass::parser_settings::{FirstPassParser, ParserInputs, rm_user_friendly_names};
@@ -86,6 +90,9 @@ pub struct Parsed {
     /// Game events by name, in demoparser's order, for the names that occurred.
     pub events: HashMap<String, Vec<GameEvent>>,
     pub header: HashMap<String, String>,
+    /// `item_pickup` events, for the fingerprint only. They are kept out of `events` so the tables
+    /// see exactly the request of `extract_ticks.py`.
+    pub pickups: Vec<GameEvent>,
 }
 
 fn settings<'a>(
@@ -150,24 +157,31 @@ pub fn parse(bytes: &[u8]) -> Result<Parsed, ExtractError> {
         let props: Vec<String> = VERIFIED_PROPS
             .iter()
             .chain(&OPTIONAL_PROPS)
+            .chain(&fingerprint::EXTRA_PROPS)
             .map(|s| s.to_string())
             .collect();
         let ticks = ticks_from(run(bytes, settings(&huf, &props, &[])?)?)?;
         // demoparser silently drops a prop it doesn't know instead of raising: check what came back.
         let absent: Vec<String> = VERIFIED_PROPS
             .iter()
+            .chain(&fingerprint::EXTRA_PROPS)
             .filter(|p| !ticks.cols.contains_key(**p))
             .map(|p| p.to_string())
             .collect();
         if !absent.is_empty() {
             return Err(ExtractError::MissingProps(absent));
         }
-        let names: Vec<String> = EVENTS.iter().map(|s| s.to_string()).collect();
+        let names: Vec<String> = EVENTS
+            .iter()
+            .chain(&[fingerprint::PICKUP])
+            .map(|s| s.to_string())
+            .collect();
         let out = run(bytes, settings(&huf, &[], &names)?)?;
         let mut events: HashMap<String, Vec<GameEvent>> = HashMap::new();
         for event in out.game_events {
             events.entry(event.name.clone()).or_default().push(event);
         }
+        let pickups = events.remove(fingerprint::PICKUP).unwrap_or_default();
         let header_settings = settings(&huf, &[], &[])?;
         let header = FirstPassParser::new(&header_settings)
             .parse_header_only(bytes)
@@ -176,6 +190,7 @@ pub fn parse(bytes: &[u8]) -> Result<Parsed, ExtractError> {
             ticks,
             events,
             header: header.into_iter().collect(),
+            pickups,
         })
     })
 }

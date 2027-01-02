@@ -2,11 +2,12 @@
 //! zstd Parquet with the same column options as `schema.write_arrow`.
 
 use crate::error::{ExtractError, io};
+use crate::fingerprint::{BUY, Fingerprint, HABITS};
 use crate::frame::Strs;
 use crate::transform::{BUTTONS, Demo, Event, TICKRATE, Tables, Ticks};
 use arrow::array::{
-    ArrayRef, BooleanArray, DictionaryArray, Float32Array, Int8Array, Int16Array, Int32Array,
-    RecordBatch, StringArray,
+    ArrayRef, BooleanArray, DictionaryArray, Float32Array, Float64Array, Int8Array, Int16Array,
+    Int32Array, RecordBatch, StringArray,
 };
 use arrow::datatypes::{DataType, Field, Int32Type, Schema, SchemaRef};
 use parquet::arrow::ArrowWriter;
@@ -216,6 +217,44 @@ pub fn batches(tables: &Tables) -> Result<Vec<(&'static str, RecordBatch)>, Extr
         ("events", events_batch(&tables.events, id)?),
         ("demo", demo_batch(&tables.demo)?),
     ])
+}
+
+/// The fingerprint file: one row per roster player, `player` (SteamID text), `name`, `team`, then
+/// `habits.<column>` and `buy.<column>` as nullable float64, as the CSVs of `fingerprints.py` name
+/// them. It is not one of the three tables and has no schema in `ml/ticks/`.
+pub fn fingerprint_batch(fp: &Fingerprint) -> Result<RecordBatch, ExtractError> {
+    let mut fields = vec![
+        field("player", DataType::Utf8, false),
+        field("name", DataType::Utf8, true),
+        field("team", DataType::Utf8, true),
+    ];
+    let mut columns: Vec<ArrayRef> = vec![
+        Arc::new(StringArray::from_iter_values(
+            fp.players.iter().map(|p| p.steamid.as_str()),
+        )),
+        Arc::new(StringArray::from_iter(
+            fp.players.iter().map(|p| p.name.as_deref()),
+        )),
+        Arc::new(StringArray::from_iter(
+            fp.players.iter().map(|p| p.team.as_deref()),
+        )),
+    ];
+    for (k, name) in HABITS.iter().enumerate() {
+        fields.push(field(&format!("habits.{name}"), DataType::Float64, true));
+        columns.push(Arc::new(Float64Array::from_iter(
+            fp.players.iter().map(|p| p.habits[k]),
+        )));
+    }
+    for (k, name) in BUY.iter().enumerate() {
+        fields.push(field(&format!("buy.{name}"), DataType::Float64, true));
+        columns.push(Arc::new(Float64Array::from_iter(
+            fp.players.iter().map(|p| p.buy[k]),
+        )));
+    }
+    Ok(RecordBatch::try_new(
+        Arc::new(Schema::new(fields)),
+        columns,
+    )?)
 }
 
 /// `schema.write_arrow`: zstd; for `ticks`, dictionary pages only for the dictionary columns,

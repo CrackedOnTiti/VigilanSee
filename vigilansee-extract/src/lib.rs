@@ -1,12 +1,14 @@
 //! Demo -> tick-level Parquet tables (`ticks`, `events`, `demo`), following `ml/ticks/SCHEMA.md`.
 //!
 //! A Rust port of `ml/ticks/extract_ticks.py` on demoparser's parser crate. Same request, same
-//! transformation, same tables. [`extract`] is the whole job for one demo: a path in, three files
-//! out, or an [`ExtractError`]. It never panics on a bad demo: demoparser's errors and panics become
+//! transformation, same tables. From the same parse it also writes each player's habits and buy
+//! values ([`fingerprint`]). [`extract`] is the whole job for one demo: a path in, four files out, or
+//! an [`ExtractError`]. It never panics on a bad demo: demoparser's errors and panics become
 //! errors. A stack overflow inside demoparser still aborts the process, so run one extraction per
 //! process when the input is untrusted.
 
 pub mod error;
+pub mod fingerprint;
 pub mod frame;
 pub mod ident;
 pub mod parse;
@@ -23,6 +25,8 @@ use std::path::Path;
 
 /// The three tables, in write order (`schema.TABLES`).
 pub const TABLES: [&str; 3] = ["ticks", "events", "demo"];
+/// The habits and buy vectors, written next to the tables (`fingerprint`).
+pub const FINGERPRINT: &str = "fingerprint";
 
 /// What one extraction produced.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,7 +40,8 @@ pub struct Summary {
 }
 
 /// Parse, transform, validate and write the three tables of one demo under `out`
-/// (`<out>/<match>/<map_game>/{ticks,events,demo}[-pN].parquet`).
+/// (`<out>/<match>/<map_game>/{ticks,events,demo}[-pN].parquet`), and its habits and buy
+/// vectors next to them (`fingerprint[-pN].parquet`), from the same parse.
 ///
 /// The files are written in a staging folder first and moved in place at the end, so a folder
 /// `.writing-<part>` left behind marks an interrupted extraction, as in the Python version.
@@ -51,6 +56,7 @@ pub fn extract(demo: &Path, out: &Path) -> Result<Summary, ExtractError> {
     let parsed = parse::parse(&bytes)?;
     drop(bytes);
     let tables = transform::transform(&parsed, id.clone(), Some(played_on))?;
+    let fingerprint = fingerprint::fingerprint(&parsed.ticks, &parsed.pickups)?;
     drop(parsed);
     let summary = Summary {
         ident: id.clone(),
@@ -60,8 +66,9 @@ pub fn extract(demo: &Path, out: &Path) -> Result<Summary, ExtractError> {
         missing_buttons: tables.demo.missing_buttons.clone(),
     };
     // Validate every table before the first write.
-    let batches = write::batches(&tables)?;
+    let mut batches = write::batches(&tables)?;
     drop(tables);
+    batches.push((FINGERPRINT, write::fingerprint_batch(&fingerprint)?));
     let staging = id.staging_dir(out);
     std::fs::create_dir_all(&staging).map_err(io(&staging))?;
     for (name, batch) in &batches {
@@ -78,7 +85,12 @@ pub fn extract(demo: &Path, out: &Path) -> Result<Summary, ExtractError> {
     Ok(summary)
 }
 
-/// True when all three tables of this demo exist and no staging folder marks them incomplete.
+/// True when the three tables and the fingerprint of this demo exist and no staging folder marks
+/// them incomplete.
 pub fn is_complete(id: &DemoId, out: &Path) -> bool {
-    !id.staging_dir(out).exists() && TABLES.iter().all(|t| id.output_path(out, t).is_file())
+    !id.staging_dir(out).exists()
+        && TABLES
+            .iter()
+            .chain(&[FINGERPRINT])
+            .all(|t| id.output_path(out, t).is_file())
 }

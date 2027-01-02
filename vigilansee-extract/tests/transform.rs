@@ -129,6 +129,7 @@ fn parsed(ticks: RawTicks, events: Vec<GameEvent>) -> Parsed {
         ticks,
         events: by_name,
         header,
+        pickups: vec![],
     }
 }
 
