@@ -40,7 +40,8 @@ is the one failure that still ends the process.
 ## Same output as extract_ticks.py
 
 Both extractors ran on the same demos, the Python one with `--workers 1`. Then
-[`check/compare.py`](check/compare.py) compared every column of every table: row count, Arrow type and
+[`check/compare.py`](check/compare.py) checked that both sides hold the same complete set of tables, then
+compared every column of every table: row count, Arrow type and
 nullability, null count, and every value (floats bit for bit, dictionaries decoded). It also checks the row
 keys and order, the column order and the schema, and writes a sha256 per table over a canonical form
 (columns in schema order, rows sorted by key, floats as their bits). It reads the three tables only.
@@ -73,6 +74,29 @@ float64 when its column holds a null, means summed with compensation as pandas d
 order of their SteamID as text. After the change, the tables are still equal to the Python ones (the two
 comparison files above were regenerated on the benchmark demos with 0 differences), and the 15 table files
 are byte-identical to those of the previous build.
+
+## Reading the tables with pandas
+
+The Arrow types and values are the same, but pandas reads some columns with other types. pyarrow's
+`to_pandas()` follows the pandas metadata that `extract_ticks.py` writes, even with
+`preserve_index=False`. The Rust files have no pandas metadata, so pandas picks its default type for a
+column with nulls. With pandas 3.1.1 and PyArrow 26.0.1, the versions pinned in
+[`experiments/tick_features/run.py`](../experiments/tick_features/run.py):
+
+| Column | Table | Arrow type | pandas, Python file | pandas, Rust file | A null reads as |
+|---|---|---|---|---|---|
+| `ammo` | ticks | int16 | Int16 | float64 | NaN |
+| `damage` | events | int16 | Int16 | float64 | NaN |
+| `headshot` | events | bool | boolean | object | None |
+
+The nulls stay at the same rows and the other values are equal. Code that reads these columns must
+accept both types: `fillna` before comparing, no `astype(bool)` on `headshot`. The only reader today,
+`player_timeline` in [`ml/ticks/features.py`](../ml/ticks/features.py), uses `ammo.fillna(-1)`.
+Tests: `nulls_in_ammo_damage_and_headshot_survive_the_round_trip` in
+[`tests/extract.rs`](tests/extract.rs) (nulls stay nulls, no pandas metadata), and
+`test_tables_without_pandas_metadata_keep_nulls_and_the_timeline` in
+[`ml/ticks/tests/test_features.py`](../ml/ticks/tests/test_features.py) (pandas types, nulls and the
+same timeline from both kinds of file).
 
 ## Before and after
 
@@ -143,8 +167,13 @@ holds real SteamIDs. So the tests use synthetic data.
   duplicate rows, overflow, missing props, an empty demo).
 - [`tests/fingerprint.rs`](tests/fingerprint.rs): the habits and buy values on a synthetic demo (roster,
   rates on playing ticks, the command mask, purchases in freeze time, a missing prop).
-- [`tests/extract.rs`](tests/extract.rs): the schemas against `schema.py`, a Parquet round trip, and the
-  error paths (missing file, held-out path, empty, junk and header-only demos, with nothing written).
+- [`tests/extract.rs`](tests/extract.rs): the schemas against `schema.py`, a Parquet round trip, nulls in
+  `ammo`, `damage` and `headshot`, and the error paths (missing file, held-out path, empty, junk and
+  header-only demos, with nothing written).
+- [`check/tests/test_compare.py`](check/tests/test_compare.py): the inventory check of `compare.py` (empty
+  or missing root, a table on one side only or missing on both, a part checked on its own, a leftover
+  `.writing` marker) and a clean pass. Run it with
+  `uv run --with pytest --with pyarrow==26.0.1 --with numpy==2.5.5 python -m pytest vigilansee-extract/check/tests`.
 
 The comparison with `extract_ticks.py` on real demos is the acceptance check: it needs the demos, so it
 runs by hand ([how to](../docs/how-to/run-the-extractor.md#check-the-output-against-the-python-extractor)).
