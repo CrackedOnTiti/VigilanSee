@@ -25,6 +25,9 @@ jobs:
           - name: portal
             context: ./portal
             file: ./portal/Dockerfile
+          - name: core
+            context: .
+            file: ./vigilansee-core/Dockerfile
     steps:
       - uses: actions/checkout@v7
 
