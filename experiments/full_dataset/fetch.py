@@ -32,6 +32,7 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from urllib.parse import quote
 
 import pandas as pd
 
@@ -73,7 +74,8 @@ def local_names(row: pd.Series) -> tuple[str, str]:
 
 
 def url_of(file_name: str) -> str:
-    return f"https://huggingface.co/datasets/{DATASET}/resolve/{REVISION}/{file_name}"
+    """The file's URL. The path is percent-encoded: a few file names hold a space."""
+    return f"https://huggingface.co/datasets/{DATASET}/resolve/{REVISION}/{quote(file_name, safe='/')}"
 
 
 def download(file_name: str, dest: Path) -> tuple[int, str]:

@@ -299,9 +299,12 @@ def answers(curve: pd.DataFrame, cuts: pd.DataFrame) -> pd.DataFrame:
 
 # ---- sensitivity ----
 
-def sensitivity_steps(obs: pd.DataFrame, path: Path = SENSITIVITY) -> np.ndarray:
+def sensitivity_steps(obs: pd.DataFrame, path: Path) -> np.ndarray:
     """Unscoped yaw step of every observation, joined on map and public name (mouse_sensitivity writes
-    the public name, never the SteamID; on the full dataset that is the HLTV name of the observations)."""
+    the public name, never the SteamID; on the full dataset that is the HLTV name of the observations).
+    obs must be the whole roster mouse_sensitivity ran on: public names of players sharing a name get a
+    suffix from that roster, so a subset of it would rebuild other names. path has no default, so a
+    caller that changes SENSITIVITY after loading the module cannot read the old file."""
     public = rb.public_names(dict(zip(obs["player"].astype(str), obs["name"], strict=True)))
     sens = pd.read_csv(path)[["demo_id", "player", "step_yaw"]].rename(columns={"player": "public"})
     keys = pd.DataFrame({"demo_id": obs["demo"].to_numpy(),
@@ -310,6 +313,14 @@ def sensitivity_steps(obs: pd.DataFrame, path: Path = SENSITIVITY) -> np.ndarray
     if len(joined) != len(obs):
         raise ValueError("sensitivity join changed the number of observations")
     return joined["step_yaw"].to_numpy(float)
+
+
+def observation_steps(obs: pd.DataFrame) -> np.ndarray:
+    """The step_yaw column if the loader already joined it on the whole roster (full_dataset_all rerun.py
+    runs on a subsample), else sensitivity_steps() on obs and the current SENSITIVITY."""
+    if "step_yaw" in obs:
+        return obs["step_yaw"].to_numpy(float)
+    return sensitivity_steps(obs, SENSITIVITY)
 
 
 def with_sensitivity(dist: pd.DataFrame, pairs: pd.DataFrame, log_step: np.ndarray) -> pd.DataFrame:
@@ -349,7 +360,7 @@ def main(resamples: int) -> None:
     obs, player, fold, draws = (run[k] for k in ("obs", "player", "fold", "draws"))
     print(f"{len(obs)} observations, {len(np.unique(player))} players, {obs['demo'].nunique()} maps",
           flush=True)
-    log_step = np.log(sensitivity_steps(obs))
+    log_step = np.log(observation_steps(obs))
     raw = {name: with_sensitivity(run["raw"][name], run["tests"][name], log_step)
            for name in ("all", "cross-match")}
     check = distance_check(run, raw)

@@ -22,6 +22,10 @@ players carry on the other maps of the set: the name of the named group sharing 
 (the roster rule above), the one most often seen. Players in neither HLTV roster (a spectator or a
 caster slot) are dropped. The map then counts as ok, with status "ok, team names from rosters". If one of
 its two rosters finds no name, the map stays failed and is left out.
+Only rosters named by their own demo (status "ok") supply names; a roster named this way never does. Each
+run names again every map without a demo team name, including those named by an earlier run, which go back
+to their earlier status if no name is found now. So the result depends only on the set of maps, not on how
+many runs came before (experiments/full_dataset_all/ runs this at every checkpoint).
 
 Player names. A demo carries each player's in-game name, which can change between matches (sponsor
 tags), and run.py finds transfer players by name. So every fingerprint row takes the player's HLTV name
@@ -129,16 +133,32 @@ def read_meta(files: list[str]) -> dict[str, list]:
     return {f: list(meta[f]) for f in files}
 
 
+ROSTER_NAMED = "ok, team names from rosters"
+BEFORE = "status_before_roster_names"  # the status a map had before its rosters were named
+
+
+def roster_names(groups: list[frozenset], named: list[tuple[frozenset, str]]) -> list[str] | None:
+    """The team name of each of the two rosters, or None if one has none or both get the same name."""
+    names = []
+    for g in groups:
+        seen = collections.Counter(team for roster, team in named if len(roster & g) >= 3)
+        names.append(seen.most_common(1)[0][0] if seen else None)
+    if None in names or names[0] == names[1]:
+        return None
+    return names
+
+
 def fill_team_names() -> int:
     """Names the rosters of the maps whose demo has no team name (see the module text). Returns how many
-    maps it fixed. Rewrites only their fingerprint CSVs and done records, in data/."""
+    maps are named this way after the run. Rewrites only their fingerprint CSVs and done records, in data/."""
     records = {p: json.loads(p.read_text()) for p in sorted(DONE.glob("*.json"))}
-    unnamed = {p: r for p, r in records.items() if re.search(r"teams [01]$", r["status"])}
+    unnamed = {p: r for p, r in records.items()
+               if re.search(r"teams [01]$", r["status"]) or r["status"] == ROSTER_NAMED}
     if not unnamed:
         return 0
     named = []
     for p, r in records.items():
-        if r["status"].startswith("ok"):
+        if r["status"] == "ok":  # named by its own demo
             fp = pd.read_csv(FINGERPRINTS / f"{p.stem}.csv", dtype={"player": str},
                              usecols=["player", "team"])
             named += [(frozenset(g["player"]), team) for team, g in fp.dropna().groupby("team")]
@@ -148,20 +168,20 @@ def fill_team_names() -> int:
         csv = FINGERPRINTS / f"{p.stem}.csv"
         if not csv.exists():  # set aside by an earlier run
             continue
-        fp = pd.read_csv(csv, dtype={"player": str})
         groups = [frozenset(str(int(x["steamid"])) for x in g["players"]) for g in meta[r["file_path"]]]
-        names = []
-        for g in groups:
-            seen = collections.Counter(team for roster, team in named if len(roster & g) >= 3)
-            names.append(seen.most_common(1)[0][0] if seen else None)
-        if None in names or names[0] == names[1]:
+        names = roster_names(groups, named)
+        if names is None:
+            if r["status"] == ROSTER_NAMED:  # named by an earlier run, not any more
+                before = r.get(BEFORE, "failed: no team name found from rosters, teams 0")
+                p.write_text(json.dumps({**r, "status": before}, indent=1) + "\n")
             continue
+        fp = pd.read_csv(csv, dtype={"player": str})
         team_of = {player: name for g, name in zip(groups, names, strict=True) for player in g}
         fp = fp[fp["player"].isin(team_of)]
         fp = fp.assign(team=fp["player"].map(team_of))
         fp.to_csv(csv, index=False)
-        fixed_record = r | {"status": "ok, team names from rosters", "player_rows": len(fp),
-                            "fingerprint_teams": names}
+        fixed_record = r | {"status": ROSTER_NAMED, "player_rows": len(fp), "fingerprint_teams": names,
+                            BEFORE: r.get(BEFORE, r["status"])}
         p.write_text(json.dumps(fixed_record, indent=1) + "\n")
         fixed += 1
     return fixed

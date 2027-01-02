@@ -24,7 +24,11 @@ All maps share one patch (14141), so "recent" can only mean the match date.
 Writes data/full_dataset/selection.csv (with SteamIDs, never committed) and
 experiments/full_dataset/selection_counts.csv (counts only).
 
-Usage (repo root): uv run experiments/full_dataset/select.py
+--all (experiments/full_dataset_all/): rules 1 to 3 only, rules 4 and 5 dropped. Every demo with two
+rosters of 5 or 6 players is chosen, except the held-out events of rule 2 (checked again on the output).
+Writes data/full_dataset/selection_all.csv and experiments/full_dataset_all/selection_counts.csv.
+
+Usage (repo root): uv run experiments/full_dataset/select.py [--all]
 """
 import collections
 import itertools
@@ -36,6 +40,8 @@ import pandas as pd
 META = Path("data/full_dataset/meta")
 OUT = Path("data/full_dataset/selection.csv")
 COUNTS = Path("experiments/full_dataset/selection_counts.csv")  # committed: counts only, no ID
+ALL_OUT = Path("data/full_dataset/selection_all.csv")
+ALL_COUNTS = Path("experiments/full_dataset_all/selection_counts.csv")  # committed: counts only, no ID
 MATCHES_PER_TEAM = 2  # a transfer player's matches wanted with each of his teams
 MIN_MATCHES = 3  # matches wanted for every chosen player (the profile rows need other matches)
 TARGET_MAPS = 200
@@ -141,12 +147,23 @@ def transfer_players(d: pd.DataFrame) -> tuple[int, int]:
     return len(transfers), len(both)
 
 
-def main() -> None:
+def select_all(d: pd.DataFrame) -> pd.DataFrame:
+    """--all: every map load() kept (two rosters of 5 or 6), held-out events refused, in date order."""
+    out = d[~d["event"].str.contains(HELD_OUT)]
+    if out["event"].str.contains(HELD_OUT).any() or out["file_name"].str.contains(HELD_OUT).any():
+        raise SystemExit("held-out map chosen")
+    return out.assign(order=range(len(out)))
+
+
+def main(everything: bool = False) -> None:
+    global OUT, COUNTS
+    if everything:
+        OUT, COUNTS = ALL_OUT, ALL_COUNTS
     meta = pd.concat([pd.read_parquet(f, columns=COLUMNS) for f in sorted(META.glob("*.parquet"))])
     d = load()
     if d["event"].str.contains(HELD_OUT).any():
         d = d[~d["event"].str.contains(HELD_OUT)]
-    out = select(d)
+    out = select_all(d) if everything else select(d)
     transfers, both = transfer_players(out)
     print(f"{len(out)} maps, {out['match_id'].nunique()} matches, {out['event'].nunique()} events, "
           f"{transfers} transfer players ({both} with >= {MATCHES_PER_TEAM} matches on two teams)")
@@ -160,4 +177,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    cli = argparse.ArgumentParser(description="Choose the maps to download.")
+    cli.add_argument("--all", action="store_true", help="every usable map (experiments/full_dataset_all/)")
+    main(cli.parse_args().all)

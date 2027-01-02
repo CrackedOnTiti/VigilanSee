@@ -1,0 +1,10 @@
+test,features,auc,auc_lo,auc_hi,detect,detect_lo,detect_hi,pos,neg,pos_players,players,vs_best_auc,vs_best_auc_lo,vs_best_auc_hi,vs_best_detect,vs_best_detect_lo,vs_best_detect_hi
+all,sensitivity,0.9613,0.9517,0.9692,0.8286,0.7426,0.8957,50000,449949,1323,1463,,,,,,
+all,"habits,buy + jump + movement + inspect",0.988,0.9864,0.9896,0.9418,0.9325,0.9503,50000,450000,1323,1464,,,,,,
+all,"habits,buy + jump + movement + inspect + sensitivity",0.9943,0.9931,0.9953,0.9789,0.9745,0.9828,50000,450000,1323,1464,0.0063,0.0052,0.0073,0.0371,0.0313,0.0435
+cross-match,sensitivity,0.9599,0.9501,0.9681,0.8178,0.7376,0.8857,50000,449950,1235,1463,,,,,,
+cross-match,"habits,buy + jump + movement + inspect",0.9881,0.9866,0.9897,0.9412,0.9316,0.9504,50000,450000,1235,1464,,,,,,
+cross-match,"habits,buy + jump + movement + inspect + sensitivity",0.9944,0.9933,0.9953,0.9779,0.9728,0.9822,50000,450000,1235,1464,0.0062,0.0051,0.0073,0.0366,0.0298,0.0428
+transfer,sensitivity,0.972,0.947,0.9875,0.8626,0.7635,0.9833,2432,497548,46,1463,,,,,,
+transfer,"habits,buy + jump + movement + inspect",0.9823,0.9717,0.9893,0.9012,0.8301,0.9496,2432,497568,46,1464,,,,,,
+transfer,"habits,buy + jump + movement + inspect + sensitivity",0.9895,0.9819,0.995,0.9555,0.9029,0.9799,2432,497568,46,1464,0.0073,-0.0001,0.0146,0.0543,0.0165,0.0922

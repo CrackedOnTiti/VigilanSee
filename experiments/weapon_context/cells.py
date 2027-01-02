@@ -524,9 +524,10 @@ def class_pairs(pairs: pd.DataFrame, records: list, l1_used: list, l2_used: list
     a side where both cells of class c pass)."""
     a, b = pairs["a"].to_numpy(), pairs["b"].to_numpy()
     l1 = np.array([l1_used[i][c] == "class" and l1_used[j][c] == "class" and held(records[i], c)
-                   and held(records[j], c) for i, j in zip(a, b, strict=True)])
+                   and held(records[j], c) for i, j in zip(a, b, strict=True)], dtype=bool)
     l2 = np.array([bool(sm) and any(l2_used[i][(s, c)] == "cell" and l2_used[j][(s, c)] == "cell"
-                                    for s in ("T", "CT")) for i, j, sm in zip(a, b, same_map, strict=True)])
+                                    for s in ("T", "CT")) for i, j, sm in zip(a, b, same_map, strict=True)],
+                  dtype=bool)  # an empty test stays a boolean mask
     return {"layer1": l1, "layer2": l2}
 
 

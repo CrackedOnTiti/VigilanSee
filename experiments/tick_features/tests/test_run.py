@@ -265,6 +265,105 @@ def test_every_feature_group_is_labelled_config_or_behaviour():
     assert r.kinds(["jump"]) == {"config"}
 
 
+# ---------- all-maps mode (experiments/full_dataset_all/) ----------
+
+
+def _transfer_obs():
+    names = ["a", "a", "a", "a", "b", "b", "c", "c", "c"]
+    match = ["old-1", "old-2", "new-1", "new-2", "old-1", "new-1", "old-2", "new-2", "x-3"]
+    return pd.DataFrame({"name": names, "player": names, "match": match, "demo": range(9), "map": "m"})
+
+
+def test_the_numpy_transfer_rows_equal_the_loop():
+    obs = _transfer_obs()
+    moves = {"a": ("old", "new"), "c": (["old-2"], ["new-2", "x-3"])}
+    loop = r.transfer_pairs(obs, moves)
+    fast = r._transfer_rows_numpy(obs, moves)
+    pd.testing.assert_frame_equal(loop.astype({"a": int, "b": int}), fast.astype({"a": int, "b": int}))
+
+
+def test_no_pair_cap_and_no_vectors_outside_the_all_maps_mode():
+    assert r.MAX_PAIRS is None and r.VECTORS is None
+    pairs = pd.DataFrame({"a": range(10), "b": range(1, 11), "same": [True] + [False] * 9})
+    assert r.cap_pairs(pairs, 0) is pairs
+
+
+def test_the_cap_keeps_the_share_of_positives_and_the_order(monkeypatch):
+    monkeypatch.setattr(r, "MAX_PAIRS", 100)
+    same = np.r_[np.ones(100, bool), np.zeros(900, bool)]
+    pairs = pd.DataFrame({"a": np.arange(1000), "b": np.arange(1000) + 1, "same": same})
+    kept = r.cap_pairs(pairs, 0)
+    assert len(kept) == 100 and kept["same"].sum() == 10
+    assert kept["a"].is_monotonic_increasing
+    pd.testing.assert_frame_equal(kept, r.cap_pairs(pairs, 0))  # seeded: the same draw every time
+    assert not kept.equals(r.cap_pairs(pairs, 1))  # cross-match draws with its own generator
+
+
+def test_the_transfer_cap_keeps_every_positive(monkeypatch):
+    monkeypatch.setattr(r, "MAX_PAIRS", 50)
+    same = np.r_[np.ones(20, bool), np.zeros(500, bool)]
+    pairs = pd.DataFrame({"a": np.arange(520), "b": np.arange(520), "same": same, "transfer": "x"})
+    kept = r.cap_pairs(pairs, 2)
+    assert len(kept) == 50 and kept["same"].sum() == 20
+
+
+def test_vectors_are_read_from_the_stream_files_in_the_all_maps_mode(tmp_path, monkeypatch):
+    ticks, fingerprints, vectors = tmp_path / "ticks", tmp_path / "fp", tmp_path / "vectors"
+    folder = ticks / "m1" / "g1"
+    folder.mkdir(parents=True)
+    fingerprints.mkdir()
+    vectors.mkdir()
+    pd.DataFrame({"type": ["x"]}).to_parquet(folder / "events.parquet")
+    pd.DataFrame({"map": ["de_x"], "steamid": ["1"], "name": ["p"]}).to_parquet(folder / "demo.parquet")
+    pd.DataFrame({"player": ["1"], "name": ["p"], "team": ["t"], "match": ["m1"], "habits.a": [1.0]}).to_csv(
+        fingerprints / "m1__g1.csv", index=False)
+    (vectors / "m1__g1.pkl").write_bytes(__import__("pickle").dumps({"1": {"jump": np.ones(17)}}))
+    monkeypatch.setattr(r, "VECTORS", vectors)
+    obs, features, tick = r.load_observations(ticks, fingerprints, tmp_path / "cache")
+    assert list(obs["player"]) == ["1"] and tick[0]["jump"].sum() == 17
+
+
+def test_the_parallel_tick_distances_equal_the_loop(tmp_path, monkeypatch):
+    obs, fold, pairs, features, tick, player = _toy_experiment()
+    obs = obs.assign(demo=obs["demo"].astype(str), map=np.where(obs["demo"] == "0", "m", "n"))
+    loop = r.group_distances(pairs, obs, tick, r.Baseline(features, player), fold)
+    monkeypatch.setattr(r, "MAX_PAIRS", 10**9)
+    monkeypatch.setattr(r, "CACHE", tmp_path)
+    monkeypatch.setattr(r, "WORKERS", 2)
+    fast = r.group_distances(pairs, obs, tick, r.Baseline(features, player), fold)
+    pd.testing.assert_frame_equal(loop, fast)
+    pd.testing.assert_frame_equal(loop, r.group_distances(pairs, obs, tick, r.Baseline(features, player), fold))
+
+
+def test_the_pair_cache_is_not_reused_when_a_vector_changes(tmp_path, monkeypatch):
+    """Keyne's case on #218: one pair, same map and player keys, the second movement matrix changes. The old
+    cache, keyed on those keys only, still returned the first distance (0)."""
+    monkeypatch.setattr(r, "CACHE", tmp_path)
+    monkeypatch.setattr(r, "WORKERS", 1)
+    obs = pd.DataFrame({"player": ["x", "y"], "demo": ["d0", "d1"], "map": ["m", "m"]})
+    a, b = np.array([0]), np.array([1])
+    base = np.random.default_rng(3).integers(1, 9, size=(27, 27)).astype(float)
+    vectors = {"pitch": [1, 2], "jump": [2, 1], "inspect": [1, 1], "routes": {}}
+    first = [{**vectors, "movement": base}, {**vectors, "movement": base.copy()}]
+    assert r._tick_columns_parallel(obs, first, a, b)["movement"][0] == 0
+    changed = [first[0], {**vectors, "movement": base.T.copy()}]
+    cached = r._tick_columns_parallel(obs, changed, a, b)["movement"][0]
+    monkeypatch.setattr(r, "CACHE", tmp_path / "clean")
+    clean = r._tick_columns_parallel(obs, changed, a, b)["movement"][0]
+    assert clean > 0
+    assert cached == clean
+
+
+def test_the_pair_cache_key_follows_the_map_assignment():
+    obs = pd.DataFrame({"player": ["x", "y"], "demo": ["d0", "d1"], "map": ["m", "m"]})
+    tick = [{"pitch": [1], "jump": [1], "inspect": [1], "movement": np.ones((2, 2)), "routes": {"ct": [1.0]}}] * 2
+    a, b = np.array([0]), np.array([1])
+    key = r.pair_cache_key(obs, tick, a, b)
+    assert key == r.pair_cache_key(obs.copy(), [dict(t) for t in tick], a, b)
+    assert key != r.pair_cache_key(obs.assign(map=["m", "n"]), tick, a, b)
+    assert key != r.pair_cache_key(obs, [tick[0], {**tick[1], "routes": {"ct": [2.0]}}], a, b)
+
+
 def test_a_tie_for_first_is_rank_1_with_tied_counted():
     """Keyne's point on #215: rank counts only strictly closer candidates, so a shared first place is rank 1
     too. tied tells the two apart."""

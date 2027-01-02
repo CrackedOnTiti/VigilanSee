@@ -1,0 +1,5 @@
+kmax,profile_size_250,profile_size_all,threshold_at_k_250,threshold_at_k_all,cut_on_t_250,cut_on_t_all
+10,,3,,3,,0.95
+4,2.0,2,2.0,2,0.95,0.95
+6,3.0,2,3.0,2,0.95,0.95
+8,4.0,2,4.0,2,0.99,0.95

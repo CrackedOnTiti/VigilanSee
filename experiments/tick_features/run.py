@@ -44,13 +44,35 @@ Writes <out>/{results,transfer_ranks}.csv (default experiments/tick_features/); 
 and the scored pairs in <cache> (default data/tick_features/). The defaults are the 14-map run.
 --transfers: a JSON file {name: [before prefix, after prefix]} replacing TRANSFERS, for another set of
 matches. With no transfer pair in the data, the transfer test is skipped.
+
+All-maps mode (experiments/full_dataset_all/), only when the environment variable FULL_DATASET is "all"
+and a script calls use_full_dataset(); without it nothing below applies:
+  inputs      outputs under experiments/full_dataset_all/, transfers from its transfers.json, cache in
+              data/full_dataset/tick_features_all/. Each map's tick vectors are read from
+              data/full_dataset/tick_vectors/<match>__<map_game>.pkl, written by experiments/full_dataset_all/
+              stream.py with tick_vectors() on the full tick table (deleted after, for disk).
+  pair cap    sample_pairs() and transfer_pairs() first build their pairs as above. Then, when a test
+              holds more than MAX_PAIRS = 500,000 pairs, cap_pairs() keeps a random subset, drawn with its
+              own generator numpy default_rng([SEED, 2, kind]) (kind 0 all, 1 cross-match, 2 transfer), so
+              the protocol's shared generator draws as before. all and cross-match: positives and
+              negatives each keep the same share, MAX_PAIRS / pairs, rounded down, so the 1:9 ratio holds.
+              transfer: every positive is kept and the negatives are drawn down to MAX_PAIRS minus the
+              positives. The kept pairs stay in their original order. transfer_pairs() builds its rows with
+              numpy (same rows, same order: tests/test_run.py checks it against the loop).
+  computing   group_distances() computes the tick groups' distances in WORKERS processes and caches them
+              per exact pair list (data/full_dataset/tick_features_all/pairs/). Same function per pair:
+              no number changes.
 """
 import argparse
 import hashlib
 import itertools
 import json
+import multiprocessing
+import os
+import pickle
 import sys
-from concurrent.futures import ThreadPoolExecutor
+import types
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -70,6 +92,14 @@ V1_CACHE = Path("data/v1/tick_features")
 FULL_TICKS, FULL_FINGERPRINTS = Path("data/full_dataset/ticks"), Path("data/full_dataset/fingerprints")
 FULL_CACHE, FULL_OUT = Path("data/full_dataset/tick_features"), Path("experiments/full_dataset")
 FULL_TRANSFERS = FULL_OUT / "transfers.json"  # written by experiments/full_dataset/manifest.py
+ALL_MAPS = os.environ.get("FULL_DATASET") == "all"  # all-maps mode, see the module text
+if ALL_MAPS:
+    FULL_CACHE, FULL_OUT = Path("data/full_dataset/tick_features_all"), Path("experiments/full_dataset_all")
+    FULL_TRANSFERS = FULL_OUT / "transfers.json"  # written by experiments/full_dataset_all/checkpoint.py
+FULL_VECTORS = Path("data/full_dataset/tick_vectors")
+VECTORS: Path | None = None  # set by use_full_dataset() in all-maps mode
+MAX_PAIRS: int | None = None  # set by use_full_dataset() in all-maps mode
+ALL_MAX_PAIRS, WORKERS = 500_000, 4
 SEED, FOLDS, RESAMPLES = 0, 5, 1000
 NEGATIVES_PER_POSITIVE, SAME_DEMO_SHARE = 9, 0.25
 GAP_CAP = 9.0  # ml/evaluate.py: one feature counts at most 3 pooled standard deviations
@@ -151,7 +181,8 @@ def _inputs(ticks, fingerprints):
     inventory = {}
     for csv in sorted(fingerprints.glob("*.csv")):
         folder = ticks.joinpath(*csv.stem.split("__", 1))
-        files = (folder / "ticks.parquet", folder / "events.parquet", folder / "demo.parquet", csv)
+        vectors = folder / "ticks.parquet" if VECTORS is None else VECTORS / f"{csv.stem}.pkl"
+        files = (vectors, folder / "events.parquet", folder / "demo.parquet", csv)
         inventory[files] = tuple((s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
                                  for s in map(Path.stat, files))
     return inventory
@@ -187,8 +218,10 @@ def use_full_dataset(folder: Path) -> Path:
     """Make the full-dataset inputs (experiments/full_dataset/) the defaults of this module, transfers
     included, and return the folder's output folder under experiments/full_dataset/. Scripts call it only
     with --full-dataset; without it nothing changes."""
-    global TICKS, FINGERPRINTS, CACHE
+    global TICKS, FINGERPRINTS, CACHE, VECTORS, MAX_PAIRS
     TICKS, FINGERPRINTS, CACHE = FULL_TICKS, FULL_FINGERPRINTS, FULL_CACHE
+    if ALL_MAPS:
+        VECTORS, MAX_PAIRS = FULL_VECTORS, ALL_MAX_PAIRS
     TRANSFERS.clear()
     TRANSFERS.update({name: tuple(sides) for name, sides in json.loads(FULL_TRANSFERS.read_text()).items()})
     return FULL_OUT / folder.name
@@ -216,7 +249,12 @@ def load_observations(ticks: Path | None = None, fingerprints: Path | None = Non
             else:
                 # Only ticks and events affect the expensive per-player vectors.
                 reuse = old is not None and old[0][:2] == hashes[:2]
-                vectors = old[1] if reuse else tick_vectors(tick_path.parent)
+                if reuse:
+                    vectors = old[1]
+                elif tick_path.suffix == ".pkl":  # all-maps mode: tick_vectors() written by the stream
+                    vectors = pickle.loads(tick_path.read_bytes())
+                else:
+                    vectors = tick_vectors(tick_path.parent)
                 obs, features = _map_rows(csv, demo, vectors)
             current[key] = (hashes, vectors, obs, features)
             if obs.empty:
@@ -323,7 +361,23 @@ def sample_pairs(obs: pd.DataFrame, rng: np.random.Generator, cross_match: bool)
     demo_taken = rng.permutation(np.flatnonzero(same_demo))[:quota]
     other_taken = rng.permutation(np.flatnonzero(other))[:wanted - len(demo_taken)]
     picked = np.r_[np.flatnonzero(same & ok), demo_taken, other_taken].astype(int)
-    return pd.DataFrame({"a": i[picked], "b": j[picked], "same": same[picked]})
+    return cap_pairs(pd.DataFrame({"a": i[picked], "b": j[picked], "same": same[picked]}), int(cross_match))
+
+
+def cap_pairs(pairs: pd.DataFrame, kind: int) -> pd.DataFrame:
+    """All-maps mode only (MAX_PAIRS set): the pair cap of the module text. Otherwise the pairs unchanged."""
+    if MAX_PAIRS is None or len(pairs) <= MAX_PAIRS:
+        return pairs
+    rng = np.random.default_rng([SEED, 2, kind])
+    same = pairs["same"].to_numpy(bool)
+    pos, neg = np.flatnonzero(same), np.flatnonzero(~same)
+    if kind == 2:
+        keep_pos, n_neg = pos, MAX_PAIRS - len(pos)
+    else:
+        share = MAX_PAIRS / len(pairs)
+        keep_pos, n_neg = rng.choice(pos, int(len(pos) * share), replace=False), int(len(neg) * share)
+    keep = np.sort(np.r_[keep_pos, rng.choice(neg, n_neg, replace=False)])
+    return pairs.iloc[keep].reset_index(drop=True)
 
 
 def _starts(match: pd.Series, prefixes: str | list[str]) -> pd.Series:
@@ -345,6 +399,8 @@ def transfer_pairs(obs: pd.DataFrame, transfers: dict | None = None) -> pd.DataF
         common = sorted(set(matches[_starts(matches, before)]) & set(matches[_starts(matches, after)]))
         if common:
             raise ValueError(f"transfer {name!r}: before {before!r} and after {after!r} both match {common}")
+    if MAX_PAIRS is not None:
+        return cap_pairs(_transfer_rows_numpy(obs, transfers), 2)
     rows = []
     for name, (before, after) in transfers.items():
         mine = obs["name"].str.lower() == name.lower()
@@ -355,6 +411,26 @@ def transfer_pairs(obs: pd.DataFrame, transfers: dict | None = None) -> pd.DataF
             rows += [{"a": q, "b": b, "same": True, "transfer": name} for b in own]
             rows += [{"a": q, "b": b, "same": False, "transfer": name} for b in others]
     return pd.DataFrame(rows)
+
+
+def _transfer_rows_numpy(obs: pd.DataFrame, transfers: dict) -> pd.DataFrame:
+    """transfer_pairs()'s rows built with numpy: same rows, same order, same columns."""
+    match = obs["match"].to_numpy()
+    parts = []
+    for name, (before, after) in transfers.items():
+        mine = (obs["name"].str.lower() == name.lower()).to_numpy()
+        queries = np.flatnonzero(mine & _starts(obs["match"], after).to_numpy())
+        own = np.flatnonzero(mine & _starts(obs["match"], before).to_numpy())
+        for q in queries:
+            others = np.flatnonzero(~mine & (match != match[q]))
+            b = np.r_[own, others].astype(int)
+            parts.append(pd.DataFrame({"a": np.full(len(b), q, dtype=int), "b": b,
+                                       "same": np.r_[np.ones(len(own), bool), np.zeros(len(others), bool)],
+                                       "transfer": name}))
+    if not parts:
+        return pd.DataFrame({"a": np.zeros(0, int), "b": np.zeros(0, int), "same": np.zeros(0, bool),
+                             "transfer": np.zeros(0, str)})
+    return pd.concat(parts, ignore_index=True)
 
 
 # ---------- scoring ----------
@@ -371,10 +447,13 @@ def group_distances(pairs: pd.DataFrame, obs: pd.DataFrame, tick: list[dict], ba
     standardisation reference of a pair from those folds."""
     same_map = obs["map"].to_numpy()
     a, b = pairs["a"].to_numpy(), pairs["b"].to_numpy()
-    out = {g: np.full(len(pairs), np.nan) for g in TICK_GROUPS}
-    for k, (i, j) in enumerate(zip(a, b, strict=True)):
-        for g in TICK_GROUPS:
-            out[g][k] = tick_distance(g, tick[i], tick[j], same_map[i] == same_map[j])
+    if MAX_PAIRS is not None:  # all-maps mode: the same loop, in processes, cached
+        out = _tick_columns_parallel(obs, tick, a, b)
+    else:
+        out = {g: np.full(len(pairs), np.nan) for g in TICK_GROUPS}
+        for k, (i, j) in enumerate(zip(a, b, strict=True)):
+            for g in TICK_GROUPS:
+                out[g][k] = tick_distance(g, tick[i], tick[j], same_map[i] == same_map[j])
     own = [frozenset(x) for x in np.c_[fold[a], fold[b]].tolist()]
     baseline = {BASELINE: np.full(len(pairs), np.nan)}
     folds = np.unique(fold).tolist()
@@ -389,6 +468,93 @@ def group_distances(pairs: pd.DataFrame, obs: pd.DataFrame, tick: list[dict], ba
                 column = baseline[held_out(excluded)] = np.full(len(pairs), np.nan)
                 column[wider] = base.distances(a[wider], b[wider], train)
     return pd.DataFrame({BASELINE: baseline.pop(BASELINE), **out, **baseline}, index=pairs.index)
+
+
+_SHARED: dict = {}
+
+
+def _tick_chunk(bounds: tuple[int, int]) -> dict[str, np.ndarray]:
+    tick, same_map, a, b = (_SHARED[k] for k in ("tick", "same_map", "a", "b"))
+    lo, hi = bounds
+    out = {g: np.full(hi - lo, np.nan) for g in TICK_GROUPS}
+    for k, (i, j) in enumerate(zip(a[lo:hi], b[lo:hi], strict=True)):
+        for g in TICK_GROUPS:
+            out[g][k] = tick_distance(g, tick[i], tick[j], same_map[i] == same_map[j])
+    return out
+
+
+PAIR_CACHE = "pairs_v2"  # v1 was keyed on map and player only, so changed vectors reused old distances
+
+
+def _canonical(value, digest) -> None:
+    """Feeds one tick vector (arrays, lists, numbers, dicts of them) to digest, the same way every run."""
+    if isinstance(value, dict):
+        digest.update(b"{")
+        for key in sorted(value, key=repr):
+            digest.update(repr(key).encode())
+            _canonical(value[key], digest)
+        digest.update(b"}")
+    elif isinstance(value, (list, tuple)) and any(isinstance(v, (dict, list, tuple, np.ndarray)) for v in value):
+        digest.update(b"[")
+        for v in value:
+            _canonical(v, digest)
+        digest.update(b"]")
+    else:
+        array = np.ascontiguousarray(np.asarray(value, dtype=float))
+        digest.update(repr(array.shape).encode())
+        digest.update(array.tobytes())
+
+
+def _observation_digest(vectors: dict, map_name) -> str:
+    digest = hashlib.sha256(repr(map_name).encode())
+    for group in TICK_GROUPS:
+        digest.update(group.encode())
+        _canonical(vectors[group], digest)
+    return digest.hexdigest()
+
+
+def pair_cache_key(obs: pd.DataFrame, tick: list[dict], a: np.ndarray, b: np.ndarray) -> str:
+    """The pair cache's file name: the cache version, the groups, and for each side of each pair its map,
+    player, map assignment and tick vectors, so a changed input never reuses an old distance."""
+    maps, demos, players = obs["map"].to_numpy(), obs["demo"].to_numpy(), obs["player"].astype(str).to_numpy()
+    used = np.unique(np.r_[a, b]).tolist()
+    side = {i: f"{demos[i]}|{players[i]}|{_observation_digest(tick[i], maps[i])}" for i in used}
+    digest = hashlib.sha256(f"{PAIR_CACHE}\n{TICK_GROUPS!r}\n".encode())
+    for part in (a, b):
+        digest.update("\n".join(side[i] for i in part.tolist()).encode())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def _tick_columns_parallel(obs: pd.DataFrame, tick: list[dict], a: np.ndarray, b: np.ndarray) -> dict:
+    """group_distances()'s tick loop over WORKERS forked processes, cached on pair_cache_key()."""
+    a, b = np.asarray(a, dtype=int), np.asarray(b, dtype=int)  # an empty test can come as object
+    path = CACHE / PAIR_CACHE / f"{pair_cache_key(obs, tick, a, b)}.pkl"
+    if path.exists():
+        return pickle.loads(path.read_bytes())
+    _SHARED.update(tick=tick, same_map=obs["map"].to_numpy(), a=a, b=b)
+    edges = np.linspace(0, len(a), WORKERS * 8 + 1).astype(int)
+    # the scripts load this file with spec_from_file_location, so its module may not be importable by name:
+    # the workers find _tick_chunk through a stand-in module under that name, only while the pool runs
+    previous = sys.modules.get(__name__)
+    stand_in = types.ModuleType(__name__)
+    stand_in._tick_chunk = _tick_chunk
+    sys.modules[__name__] = stand_in
+    try:
+        with ProcessPoolExecutor(WORKERS, mp_context=multiprocessing.get_context("fork")) as pool:
+            parts = list(pool.map(_tick_chunk, zip(edges[:-1], edges[1:], strict=True)))
+    finally:
+        if previous is None:
+            del sys.modules[__name__]
+        else:
+            sys.modules[__name__] = previous
+        _SHARED.clear()
+    out = {g: np.concatenate([p[g] for p in parts]) if parts else np.full(0, np.nan) for g in TICK_GROUPS}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".part")
+    tmp.write_bytes(pickle.dumps(out))
+    tmp.replace(path)
+    return out
 
 
 def reference_distances(ref_dist: pd.DataFrame, ref_folds: np.ndarray, fa: int, fb: int) -> pd.DataFrame:
