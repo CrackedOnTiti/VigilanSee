@@ -3383,11 +3383,14 @@ dependencies = [
 name = "vigilansee-core"
 version = "0.1.0"
 dependencies = [
+ "arrow",
+ "parquet",
  "serde",
  "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "vigilansee-extract",
  "vigilansee-features",
  "vigilansee-store",
 ]

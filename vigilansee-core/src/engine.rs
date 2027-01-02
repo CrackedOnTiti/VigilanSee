@@ -235,3 +235,19 @@ pub fn score_and_store(
     store.put_scores(demo, &scores)?;
     Ok(scores)
 }
+
+/// Score every stored demo that has no score yet, in storage order: a demo stored just before the
+/// service stopped was not scored. Returns how many were scored.
+pub fn score_unscored(
+    store: &dyn Storage,
+    reference: &ScoringReference,
+) -> Result<usize, EngineError> {
+    let mut count = 0;
+    for map in store.demos()? {
+        if store.scores(&map.demo)?.is_empty() {
+            score_and_store(store, &map.demo, reference)?;
+            count += 1;
+        }
+    }
+    Ok(count)
+}

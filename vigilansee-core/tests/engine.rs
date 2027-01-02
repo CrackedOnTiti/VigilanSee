@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
-use vigilansee_core::engine::{ScoringReference, score_and_store, score_demo};
+use vigilansee_core::engine::{ScoringReference, score_and_store, score_demo, score_unscored};
 use vigilansee_features::Vectors;
 use vigilansee_store::{DemoHash, IdKey, MapRecord, Outcome, SqliteStore, Storage, StoredPlayer};
 
@@ -256,4 +256,22 @@ fn an_unknown_demo_is_an_error_not_an_empty_score() {
     let dir = TempDir::new("unknown");
     let store = SqliteStore::open(&dir.0).unwrap_or_else(|e| panic!("{e}"));
     assert!(score_demo(&store, &DemoHash::of_bytes(b"x"), &reference()).is_err());
+}
+
+#[test]
+fn demos_stored_without_scores_are_scored_once() {
+    let golden = golden();
+    let dir = TempDir::new("unscored");
+    let store = SqliteStore::open(&dir.0).unwrap_or_else(|e| panic!("{e}"));
+    fill(&store, &golden);
+    let reference = reference();
+    let demos = store.demos().unwrap_or_else(|e| panic!("{e}")).len();
+    assert_eq!(
+        score_unscored(&store, &reference).unwrap_or_else(|e| panic!("{e}")),
+        demos
+    );
+    assert_eq!(
+        score_unscored(&store, &reference).unwrap_or_else(|e| panic!("{e}")),
+        0
+    );
 }
