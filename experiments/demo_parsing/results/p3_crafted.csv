@@ -1,0 +1,37 @@
+case,bytes,tool,condition,status,wall_s,cpu_s,maxrss_mb,outcome
+baseline,182815,demoparser2,none,ok,0.46,0.8,151.1,header: ok; events: ok; ticks: ok
+baseline,182815,vsdem,none,ok,0.05,0.01,17.4,ok
+baseline,182815,demoparser2,limits,ok,0.46,0.78,150.6,header: ok; events: ok; ticks: ok
+baseline,182815,vsdem,limits,ok,0.05,0.01,12.4,ok
+frame_snappy_4gb,182840,demoparser2,none,ok,2.98,2.95,3842.2,"header: ok; events: Exception DecompressionFailure(""snappy: corrupt input (header mismatch; expected 4000000000 decompre; ticks: Exception DecompressionFailure(""snappy: corrupt input (header mismatch; expected 4000000000 decompre"
+frame_snappy_4gb,182840,vsdem,none,exit 1,0.05,0.01,17.8,error: decompressed block too large: 4000000000 > 67108864
+frame_snappy_4gb,182840,demoparser2,limits,ok,2.98,2.97,3841.5,"header: ok; events: Exception DecompressionFailure(""snappy: corrupt input (header mismatch; expected 4000000000 decompre; ticks: Exception DecompressionFailure(""snappy: corrupt input (header mismatch; expected 4000000000 decompre"
+frame_snappy_4gb,182840,vsdem,limits,exit 1,0.05,0.01,12.4,error: decompressed block too large: 4000000000 > 67108864
+stringtable_snappy_4gb,182866,demoparser2,none,ok,0.1,0.06,28.0,header: ok; events: Exception MalformedMessage; ticks: Exception MalformedMessage
+stringtable_snappy_4gb,182866,vsdem,none,exit 1,0.05,0.0,17.9,error: decompressed block too large: 4000000000 > 67108864
+stringtable_snappy_4gb,182866,demoparser2,limits,ok,0.1,0.06,28.1,header: ok; events: Exception MalformedMessage; ticks: Exception MalformedMessage
+stringtable_snappy_4gb,182866,vsdem,limits,exit 1,0.05,0.01,12.4,error: decompressed block too large: 4000000000 > 67108864
+nested_type_20000,480583,demoparser2,none,signal SIGSEGV,84.53,84.45,29.7,
+nested_type_20000,480583,vsdem,none,exit 1,0.0,0.0,18.4,error: malformed: field type nested too deep
+nested_type_20000,480583,demoparser2,limits,signal SIGKILL,60.05,60.0,27.3,
+nested_type_20000,480583,vsdem,limits,exit 1,0.01,0.01,12.9,error: malformed: field type nested too deep
+qfloat_wide_range,240597,demoparser2,none,timeout 120s,120.06,119.89,19.2,
+qfloat_wide_range,240597,vsdem,none,exit 1,0.06,0.0,18.4,error: malformed: quantized float range needs 32 bits or more
+qfloat_wide_range,240597,demoparser2,limits,signal SIGKILL,60.04,60.0,19.1,
+qfloat_wide_range,240597,vsdem,limits,exit 1,0.05,0.01,12.7,error: malformed: quantized float range needs 32 bits or more
+many_empty_frames,50182813,demoparser2,none,ok,0.93,1.05,198.0,header: ok; events: ok; ticks: ok
+many_empty_frames,50182813,vsdem,none,ok,0.23,0.2,66.0,ok
+many_empty_frames,50182813,demoparser2,limits,ok,0.98,1.05,198.2,header: ok; events: ok; ticks: ok
+many_empty_frames,50182813,vsdem,limits,ok,0.24,0.21,60.5,ok
+truncated,944344,demoparser2,none,ok,0.56,0.61,152.1,header: ok; events: ok; ticks: ok
+truncated,944344,vsdem,none,exit 1,0.05,0.0,66.9,error: malformed: file info offset past the end
+truncated,944344,demoparser2,limits,ok,0.51,0.59,155.8,header: ok; events: ok; ticks: ok
+truncated,944344,vsdem,limits,exit 1,0.05,0.0,13.6,error: malformed: file info offset past the end
+min_qfloat_wide_range,94,demoparser2,none,timeout 120s,120.08,119.77,66.9,
+min_qfloat_wide_range,94,vsdem,none,exit 1,0.0,0.0,66.9,error: malformed: quantized float range needs 32 bits or more
+min_qfloat_wide_range,94,demoparser2,limits,timeout 60s,60.1,59.81,17.7,
+min_qfloat_wide_range,94,vsdem,limits,exit 1,0.05,0.0,12.7,error: malformed: quantized float range needs 32 bits or more
+min_nested_type_20000,240086,demoparser2,none,signal SIGSEGV,71.97,71.86,66.9,
+min_nested_type_20000,240086,vsdem,none,exit 1,0.01,0.0,66.9,error: malformed: field type nested too deep
+min_nested_type_20000,240086,demoparser2,limits,timeout 60s,60.06,59.81,25.4,
+min_nested_type_20000,240086,vsdem,limits,exit 1,0.05,0.0,13.1,error: malformed: field type nested too deep

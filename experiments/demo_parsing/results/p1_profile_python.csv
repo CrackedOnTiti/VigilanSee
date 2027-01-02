@@ -1,0 +1,14 @@
+view,name,share_pct
+stage,parse_ticks,61.47
+stage,transform,26.21
+stage,parse_events,4.63
+stage,import,2.95
+stage,other,2.84
+stage,to_arrow,1.89
+leaf category,demoparser2 native code (wheel has no symbols),53.68
+leaf category,pandas and numpy,12.95
+leaf category,arrow,12.74
+leaf category,allocation and copying,12.21
+leaf category,python interpreter,7.37
+leaf category,polars,1.05
+samples,total,950

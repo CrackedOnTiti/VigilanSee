@@ -1,0 +1,20 @@
+[package]
+name = "dp2_direct"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "demoparser's Rust core called directly, for the demo_parsing experiment"
+
+# Its own workspace: the root workspace and CI do not build it.
+[workspace]
+
+[dependencies]
+parser = { path = "../../../data/demo_parsing/ext/demoparser/src/parser" }
+memmap2 = "0.9.4"
+ahash = "0.8.3"
+serde_json = "1"
+libc = "0.2"
+
+[profile.release]
+# Same optimisation as a default maturin release build, plus line tables so perf can name functions.
+debug = "line-tables-only"

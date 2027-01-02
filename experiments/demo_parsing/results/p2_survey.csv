@@ -1,0 +1,10 @@
+name,url,commit,commit_date,license,language,games,decodes,source_lines,notes
+demoparser,https://github.com/LaihoE/demoparser,857808f,2026-12-21,MIT,Rust core; Python and JS bindings,CS2,"header, events, entities, string tables, user commands; Polars / pandas output",31199,what ml/ticks uses today (0.42.2)
+demoinfocs-golang,https://github.com/markus-wa/demoinfocs-golang,e1fd827,2026-12-21,MIT,Go,CS:GO and CS2,"events, entities, string tables, user commands",18999,"event-driven API, no table output"
+demofile-net,https://github.com/saul/demofile-net,1145274,2026-11-16,MIT,C#,CS2 and Deadlock,"events, entities, string tables, user commands",127624,large share of generated code
+source2-demo,https://github.com/Rupas1k/source2-demo,5fad683,2026-12-24,Apache-2.0 or MIT,Rust,"Dota 2, Deadlock, CS2 (features)","events, entities, string tables",46519,callback API
+pbdems2,https://github.com/pnxenopoulos/pbdems2,c00961d,2026-12-06,MIT,Rust,any Source 2 game,"container, entities, string tables",19249,game-neutral core used by awpy
+awpy,https://github.com/pnxenopoulos/awpy,65e4b84,2026-12-10,MIT,"Rust core (pbdems2), Python API",CS2,"events, ticks, Polars output",34281,analytics layer on pbdems2
+haste,https://github.com/blukai/haste,9247535,2026-12-06,BSD-3-Clause,Rust,"Dota 2, Deadlock","entities, string tables",5975,no CS2 support at this commit
+clarity,https://github.com/skadistats/clarity,169ffb5,2026-12-23,BSD-3-Clause,Java,"Dota 2, CS2, Deadlock and Source 1 games","events, entities, string tables",23490,JVM
+manta,https://github.com/dotabuff/manta,d4e4647,2026-10-23,MIT,Go,Dota 2,"events, entities, string tables",11091,reference for field path ops; no CS2

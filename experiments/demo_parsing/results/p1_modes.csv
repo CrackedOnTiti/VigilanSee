@@ -1,0 +1,168 @@
+demo,column,rows,differing_rows,differing_share,differing_ticks,first_ticks
+fokus-vs-aurora-m3-dust2,BACK,1609650,202220,0.1256,56428,3841 3842 3843 3844 3845 3846 3847 3848
+fokus-vs-aurora-m3-dust2,FIRE,1609650,202220,0.1256,56428,3841 3842 3843 3844 3845 3846 3847 3848
+fokus-vs-aurora-m3-dust2,FORWARD,1609650,202220,0.1256,56428,3841 3842 3843 3844 3845 3846 3847 3848
+fokus-vs-aurora-m3-dust2,INSPECT,1609650,202220,0.1256,56428,3841 3842 3843 3844 3845 3846 3847 3848
+fokus-vs-aurora-m3-dust2,LEFT,1609650,202220,0.1256,56428,3841 3842 3843 3844 3845 3846 3847 3848
+fokus-vs-aurora-m3-dust2,RELOAD,1609650,202220,0.1256,56428,3841 3842 3843 3844 3845 3846 3847 3848
+fokus-vs-aurora-m3-dust2,RIGHT,1609650,202220,0.1256,56428,3841 3842 3843 3844 3845 3846 3847 3848
+fokus-vs-aurora-m3-dust2,RIGHTCLICK,1609650,202220,0.1256,56428,3841 3842 3843 3844 3845 3846 3847 3848
+fokus-vs-aurora-m3-dust2,USE,1609650,202220,0.1256,56428,3841 3842 3843 3844 3845 3846 3847 3848
+fokus-vs-aurora-m3-dust2,X,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,Y,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,Z,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,active_weapon_ammo,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,active_weapon_name,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,ducked,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,is_airborne,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,is_alive,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,is_freeze_period,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,is_walking,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,is_warmup_period,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,name,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,pitch,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,steamid,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,team_clan_name,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,team_num,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,tick,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,total_rounds_played,1609650,0,0.0,0,
+fokus-vs-aurora-m3-dust2,usercmd_buttonstate_1,1609650,202220,0.1256,56428,3841 3842 3843 3844 3845 3846 3847 3848
+fokus-vs-aurora-m3-dust2,usercmd_buttonstate_3,1609650,202220,0.1256,56428,3841 3842 3843 3844 3845 3846 3847 3848
+fokus-vs-aurora-m3-dust2,velocity_X,1609650,810,0.0005,83,2 3841 3842 7681 7682 11521 11522 15361
+fokus-vs-aurora-m3-dust2,velocity_Y,1609650,810,0.0005,83,2 3841 3842 7681 7682 11521 11522 15361
+fokus-vs-aurora-m3-dust2,velocity_Z,1609650,810,0.0005,83,2 3841 3842 7681 7682 11521 11522 15361
+fokus-vs-aurora-m3-dust2,yaw,1609650,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,BACK,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,FIRE,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,FORWARD,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,INSPECT,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,LEFT,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,RELOAD,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,RIGHT,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,RIGHTCLICK,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,USE,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,X,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,Y,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,Z,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,active_weapon_ammo,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,active_weapon_name,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,buttons,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,ducked,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,is_airborne,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,is_alive,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,is_freeze_period,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,is_walking,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,is_warmup_period,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,name,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,pitch,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,steamid,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,team_clan_name,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,team_num,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,tick,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,total_rounds_played,1455550,0,0.0,0,
+heroic-vs-gentle-mates-m2-mirage,usercmd_buttonstate_1,1455550,96594,0.0664,31031,7682 7683 7684 7685 7686 7687 7688 7689
+heroic-vs-gentle-mates-m2-mirage,usercmd_buttonstate_3,1455550,96594,0.0664,31031,7682 7683 7684 7685 7686 7687 7688 7689
+heroic-vs-gentle-mates-m2-mirage,velocity_X,1455550,750,0.0005,75,3 3842 3843 7682 7683 11522 11523 15362
+heroic-vs-gentle-mates-m2-mirage,velocity_Y,1455550,750,0.0005,75,3 3842 3843 7682 7683 11522 11523 15362
+heroic-vs-gentle-mates-m2-mirage,velocity_Z,1455550,750,0.0005,75,3 3842 3843 7682 7683 11522 11523 15362
+heroic-vs-gentle-mates-m2-mirage,yaw,1455550,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,BACK,2098236,262933,0.1253,59849,3842 3843 3844 3845 3846 3847 3848 3849
+3dmax-vs-heroic-m2-inferno,FIRE,2098236,262933,0.1253,59849,3842 3843 3844 3845 3846 3847 3848 3849
+3dmax-vs-heroic-m2-inferno,FORWARD,2098236,262933,0.1253,59849,3842 3843 3844 3845 3846 3847 3848 3849
+3dmax-vs-heroic-m2-inferno,INSPECT,2098236,262933,0.1253,59849,3842 3843 3844 3845 3846 3847 3848 3849
+3dmax-vs-heroic-m2-inferno,LEFT,2098236,262933,0.1253,59849,3842 3843 3844 3845 3846 3847 3848 3849
+3dmax-vs-heroic-m2-inferno,RELOAD,2098236,262933,0.1253,59849,3842 3843 3844 3845 3846 3847 3848 3849
+3dmax-vs-heroic-m2-inferno,RIGHT,2098236,262933,0.1253,59849,3842 3843 3844 3845 3846 3847 3848 3849
+3dmax-vs-heroic-m2-inferno,RIGHTCLICK,2098236,262933,0.1253,59849,3842 3843 3844 3845 3846 3847 3848 3849
+3dmax-vs-heroic-m2-inferno,USE,2098236,262933,0.1253,59849,3842 3843 3844 3845 3846 3847 3848 3849
+3dmax-vs-heroic-m2-inferno,X,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,Y,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,Z,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,active_weapon_ammo,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,active_weapon_name,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,ducked,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,is_airborne,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,is_alive,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,is_freeze_period,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,is_walking,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,is_warmup_period,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,name,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,pitch,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,steamid,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,team_clan_name,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,team_num,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,tick,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,total_rounds_played,2098236,0,0.0,0,
+3dmax-vs-heroic-m2-inferno,usercmd_buttonstate_1,2098236,262933,0.1253,59849,3842 3843 3844 3845 3846 3847 3848 3849
+3dmax-vs-heroic-m2-inferno,usercmd_buttonstate_3,2098236,262933,0.1253,59849,3842 3843 3844 3845 3846 3847 3848 3849
+3dmax-vs-heroic-m2-inferno,velocity_X,2098236,1092,0.0005,91,3 3842 3843 7682 7683 11522 11523 15362
+3dmax-vs-heroic-m2-inferno,velocity_Y,2098236,1092,0.0005,91,3 3842 3843 7682 7683 11522 11523 15362
+3dmax-vs-heroic-m2-inferno,velocity_Z,2098236,1092,0.0005,91,3 3842 3843 7682 7683 11522 11523 15362
+3dmax-vs-heroic-m2-inferno,yaw,2098236,0,0.0,0,
+mouz-vs-aurora-m2-mirage,BACK,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,FIRE,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,FORWARD,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,INSPECT,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,LEFT,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,RELOAD,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,RIGHT,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,RIGHTCLICK,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,USE,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,X,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,Y,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,Z,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,active_weapon_ammo,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,active_weapon_name,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,buttons,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,ducked,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,is_airborne,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,is_alive,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,is_freeze_period,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,is_walking,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,is_warmup_period,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,name,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,pitch,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,steamid,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,team_clan_name,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,team_num,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,tick,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,total_rounds_played,1811980,0,0.0,0,
+mouz-vs-aurora-m2-mirage,usercmd_buttonstate_1,1811980,144858,0.0799,40230,3842 3843 3844 3845 3846 3847 3848 3849
+mouz-vs-aurora-m2-mirage,usercmd_buttonstate_3,1811980,144858,0.0799,40230,3842 3843 3844 3845 3846 3847 3848 3849
+mouz-vs-aurora-m2-mirage,velocity_X,1811980,950,0.0005,95,3 3842 3843 7682 7683 11522 11523 15362
+mouz-vs-aurora-m2-mirage,velocity_Y,1811980,950,0.0005,95,3 3842 3843 7682 7683 11522 11523 15362
+mouz-vs-aurora-m2-mirage,velocity_Z,1811980,950,0.0005,95,3 3842 3843 7682 7683 11522 11523 15362
+mouz-vs-aurora-m2-mirage,yaw,1811980,0,0.0,0,
+fut-vs-spirit-m3-ancient,BACK,2478060,296061,0.1195,81934,3842 3843 3844 3845 3846 3847 3848 3849
+fut-vs-spirit-m3-ancient,FIRE,2478060,296061,0.1195,81934,3842 3843 3844 3845 3846 3847 3848 3849
+fut-vs-spirit-m3-ancient,FORWARD,2478060,296061,0.1195,81934,3842 3843 3844 3845 3846 3847 3848 3849
+fut-vs-spirit-m3-ancient,INSPECT,2478060,296061,0.1195,81934,3842 3843 3844 3845 3846 3847 3848 3849
+fut-vs-spirit-m3-ancient,LEFT,2478060,296061,0.1195,81934,3842 3843 3844 3845 3846 3847 3848 3849
+fut-vs-spirit-m3-ancient,RELOAD,2478060,296061,0.1195,81934,3842 3843 3844 3845 3846 3847 3848 3849
+fut-vs-spirit-m3-ancient,RIGHT,2478060,296061,0.1195,81934,3842 3843 3844 3845 3846 3847 3848 3849
+fut-vs-spirit-m3-ancient,RIGHTCLICK,2478060,296061,0.1195,81934,3842 3843 3844 3845 3846 3847 3848 3849
+fut-vs-spirit-m3-ancient,USE,2478060,296061,0.1195,81934,3842 3843 3844 3845 3846 3847 3848 3849
+fut-vs-spirit-m3-ancient,X,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,Y,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,Z,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,active_weapon_ammo,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,active_weapon_name,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,ducked,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,is_airborne,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,is_alive,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,is_freeze_period,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,is_walking,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,is_warmup_period,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,name,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,pitch,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,steamid,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,team_clan_name,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,team_num,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,tick,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,total_rounds_played,2478060,0,0.0,0,
+fut-vs-spirit-m3-ancient,usercmd_buttonstate_1,2478060,296061,0.1195,81934,3842 3843 3844 3845 3846 3847 3848 3849
+fut-vs-spirit-m3-ancient,usercmd_buttonstate_3,2478060,296061,0.1195,81934,3842 3843 3844 3845 3846 3847 3848 3849
+fut-vs-spirit-m3-ancient,velocity_X,2478060,1290,0.0005,129,3 3842 3843 7682 7683 11522 11523 15362
+fut-vs-spirit-m3-ancient,velocity_Y,2478060,1290,0.0005,129,3 3842 3843 7682 7683 11522 11523 15362
+fut-vs-spirit-m3-ancient,velocity_Z,2478060,1290,0.0005,129,3 3842 3843 7682 7683 11522 11523 15362
+fut-vs-spirit-m3-ancient,yaw,2478060,0,0.0,0,

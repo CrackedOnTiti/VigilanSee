@@ -22,6 +22,7 @@ Tick tables come from `ml/ticks/extract_ticks.py` (see [ml/ticks/README.md](../m
 | `profile_size_threshold` | How many profile maps the typicality score needs, and where the beta should flag a game | `uv run experiments/profile_size_threshold/run.py` (V1 inputs) | [SUMMARY.md](profile_size_threshold/SUMMARY.md) |
 | `mouse_sensitivity` | Is mouse sensitivity from raw mouse input an identity feature? | `uv run experiments/mouse_sensitivity/extract.py`, then `uv run experiments/mouse_sensitivity/run.py` | [SUMMARY.md](mouse_sensitivity/SUMMARY.md) |
 | `hardware_fingerprint` | Is the client frame rate a hardware fingerprint? | `uv run experiments/hardware_fingerprint/extract.py`, then `uv run experiments/hardware_fingerprint/run.py` | [SUMMARY.md](hardware_fingerprint/SUMMARY.md) |
+| `demo_parsing` | Where does demo parsing cost go, would our own parser help, and how safe are untrusted demos? | Several commands, see its Reproduce section | [SUMMARY.md](demo_parsing/SUMMARY.md) |
 
 Tests: each folder with a `tests/` directory runs with pytest and the versions pinned in its scripts, for example
 `uv run --with pytest --with numpy==2.5.5 --with pandas==3.1.1 --with pyarrow==26.0.1 pytest -q experiments/tick_features/tests`.

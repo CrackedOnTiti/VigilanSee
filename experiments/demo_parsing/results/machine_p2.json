@@ -1,0 +1,10 @@
+{
+ "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+ "logical_cpus": 4,
+ "ram_gib": 15.7,
+ "os": "Linux 6.18.44-fc-v5796",
+ "python": "3.13.18",
+ "vsdem_version": "0.1.0",
+ "repeats": 3,
+ "build": "cargo build --release (stable), debug = line-tables-only"
+}
