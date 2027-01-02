@@ -21,6 +21,10 @@ The table row also checks the row keys: (tick, steamid) for ticks and steamid fo
 sorted in both files, and equal row by row. events has no unique key; its rows are compared in file
 order, so its order is checked too.
 
+Before any value, an inventory check fails (exit code 1, nothing written) on: a root that is not a
+folder or holds no table, a leftover .writing-<part> marker (an interrupted extraction), and a table
+of a demo part that is present on one side only or missing on both sides.
+
 --checksums writes one sha256 per demo and table, over the canonical form of each table: every
 column in schema order, rows sorted by the row key (ticks: tick, steamid; events: every column in
 order; demo: steamid), values as text (floats as the hex of their bits, null as \\N), one line per
@@ -45,6 +49,34 @@ KEYS = {"ticks": ["tick", "steamid"], "demo": ["steamid"], "events": None}
 def files(root: Path) -> dict[tuple[str, str], Path]:
     """(demo folder relative to root, file name) -> path."""
     return {(str(p.parent.relative_to(root)), p.name): p for p in sorted(root.glob("*/*/*.parquet"))}
+
+
+def inventory(roots: dict[str, Path]) -> list[str]:
+    """Problems that make a comparison meaningless, found before reading any value."""
+    problems = []
+    found: dict[str, dict[tuple[str, str], set[str]]] = {}
+    for side, root in roots.items():
+        tables = found[side] = {}
+        if not root.is_dir():
+            problems.append(f"{side}: {root} is not a folder")
+            continue
+        for marker in sorted(root.glob("*/*/.writing*")):
+            problems.append(f"{side}: interrupted extraction, {marker.relative_to(root)} left")
+        for path in root.glob("*/*/*.parquet"):
+            table, _, part = path.stem.partition("-p")
+            if table in TABLES:
+                tables.setdefault((str(path.parent.relative_to(root)), part), set()).add(table)
+        if not tables:
+            problems.append(f"{side}: no table under {root}")
+    for folder, part in sorted(set().union(*found.values())):
+        where = f"{folder}" + (f" part {part}" if part else "")
+        for table in TABLES:
+            sides = [side for side in roots if table in found[side].get((folder, part), set())]
+            if not sides:
+                problems.append(f"{where}: {table} missing on both sides")
+            elif len(sides) < len(roots):
+                problems.append(f"{where}: {table} only in {sides[0]}")
+    return problems
 
 
 def plain(column: pa.ChunkedArray) -> pa.ChunkedArray:
@@ -141,6 +173,12 @@ def compare_table(demo: str, fname: str, a: pa.Table, b: pa.Table) -> list[dict]
 
 
 def main(python: Path, rust: Path, out: Path, checksums: Path | None) -> int:
+    problems = inventory({"python": python, "rust": rust})
+    if problems:
+        print(f"inventory: {len(problems)} problems, no value compared")
+        for problem in problems:
+            print("  ", problem)
+        return 1
     fa, fb = files(python), files(rust)
     rows, sums = [], []
     for key in sorted(set(fa) | set(fb)):
