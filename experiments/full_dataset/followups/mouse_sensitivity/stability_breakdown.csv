@@ -1,0 +1,4 @@
+flagged_removed,comparison,pairs,median,p95,max,share_same_setting,players_with_a_change
+6,"same player, same match",1661,0.0,0.0,2.39792,0.99037,12
+6,"same player, different matches",3724,0.0,0.1431,2.3979,0.86251,56
+6,different players,3103386,0.42227,1.25276,2.8622,0.02763,628

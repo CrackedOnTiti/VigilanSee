@@ -41,6 +41,7 @@ import pandas as pd
 BASE = Path("data/full_dataset")
 DONE, FINGERPRINTS, META = BASE / "done", BASE / "fingerprints", BASE / "meta"
 TICKS, EXCLUDED = BASE / "ticks", BASE / "excluded"
+TREE = BASE / "tree.json"
 HERE = Path("experiments/full_dataset")
 MANIFEST, TRANSFERS, COUNTS = HERE / "manifest.csv", HERE / "transfers.json", HERE / "transfer_counts.csv"
 DATASET_COUNTS = HERE / "dataset_counts.csv"
@@ -52,6 +53,13 @@ COLUMNS = ["dataset", "revision", "license", "file_path", "size", "sha256", "map
 def manifest() -> pd.DataFrame:
     rows = [json.loads(p.read_text()) for p in sorted(DONE.glob("*.json"))]
     table = pd.DataFrame(rows).reindex(columns=COLUMNS)
+    # A map whose first check failed has no size or sha256 in its record (fetch.py stored them only on
+    # success). The Hub's tree gives both: size and LFS sha256, the hash fetch.py checks on download.
+    tree = {f["path"]: f["lfs"] for f in json.loads(TREE.read_text()) if f.get("lfs")}
+    missing = table["sha256"].isna()
+    table.loc[missing, "size"] = table.loc[missing, "file_path"].map(lambda f: tree[f]["size"])
+    table.loc[missing, "sha256"] = table.loc[missing, "file_path"].map(lambda f: tree[f]["oid"])
+    table["size"] = table["size"].astype("int64")
     table["players"] = table["players"].str.replace(";", ", ")
     return table.sort_values(["match_date", "match", "map_game"])
 

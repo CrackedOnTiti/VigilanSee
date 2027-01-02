@@ -1,0 +1,6 @@
+group,pairs,median,p95,share_same_value
+"same player, same match",1111,0.0335,0.1752,0.3438
+"same player, different matches",2550,0.0497,0.2457,0.2467
+"teammates, same map",3379,0.0899,0.3392,0.1367
+"opponents, same map",4080,0.0903,0.3289,0.1282
+"different players, different matches",1962024,0.0998,0.356,0.1131

@@ -66,6 +66,7 @@ rb, tf = sc.rb, sc.tf
 
 CACHE = tf.ROOT / "data" / "hardware_fingerprint"
 HEADERS = tf.ROOT / "data" / "mouse_sensitivity" / "headers.csv"
+NAMES_FROM_OBS = False  # set by --full-dataset
 SENSITIVITY = HERE.parent / "mouse_sensitivity" / "estimates.csv"
 EVERY = 8
 SAME_VALUE = 0.02
@@ -189,6 +190,17 @@ def identity(run: dict, fps: np.ndarray, step: np.ndarray) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def full_dataset_out() -> Path:
+    """--full-dataset: the inputs of experiments/full_dataset/ (data/full_dataset/), outputs in
+    experiments/full_dataset/followups/<this folder>/. Names come from the observations, which carry the
+    public HLTV name there (manifest.py); demo.parquet holds the in-game name."""
+    global CACHE, HEADERS, NAMES_FROM_OBS  # noqa: PLW0603
+    tf.use_full_dataset(HERE)
+    CACHE, NAMES_FROM_OBS = tf.ROOT / "data" / "full_dataset" / HERE.name, True
+    HEADERS = tf.ROOT / "data" / "full_dataset" / "mouse_sensitivity" / "headers.csv"
+    return tf.FULL_OUT / "followups" / HERE.name
+
+
 def main(out: Path = HERE, sensitivity: Path = SENSITIVITY) -> None:
     run = rb.setup()
     obs = run["obs"]
@@ -202,6 +214,8 @@ def main(out: Path = HERE, sensitivity: Path = SENSITIVITY) -> None:
             g = by_player[sid]
             rows.append({"obs": i, "demo_id": demo, "player": sid, "team": team_of[sid],
                          **fr.estimates(g["fps"].to_numpy(), g["scene"].to_numpy())})
+    if NAMES_FROM_OBS:
+        names = dict(zip(obs["player"].astype(str), obs["name"], strict=True))
     e = pd.DataFrame(rows).set_index("obs").loc[obs.index]
     e.insert(1, "match", e["demo_id"].str.split("__").str[0])
     public = rb.public_names(names)  # the committed files carry the public name, never the SteamID
@@ -237,7 +251,15 @@ if __name__ == "__main__":
     import argparse
     cli = argparse.ArgumentParser(description="Client frame rate as a hardware fingerprint, 14 dev maps.")
     cli.add_argument("--v1", action="store_true", help="V1 rerun, see experiments/V1_RERUN.md")
-    if cli.parse_args().v1:  # also reads the V1 mouse sensitivity estimates
+    cli.add_argument("--full-dataset", action="store_true",
+                     help="the full dataset, see experiments/full_dataset/followups/SUMMARY.md")
+    args = cli.parse_args()
+    if args.v1 and args.full_dataset:
+        cli.error("--v1 and --full-dataset are two data sets: choose one")
+    if args.v1:  # also reads the V1 mouse sensitivity estimates
         main(tf.use_v1(HERE), SENSITIVITY.parent / "v1" / SENSITIVITY.name)
+    elif args.full_dataset:  # also reads the full-dataset mouse sensitivity estimates
+        out = full_dataset_out()
+        main(out, out.parent / "mouse_sensitivity" / SENSITIVITY.name)
     else:
         main()

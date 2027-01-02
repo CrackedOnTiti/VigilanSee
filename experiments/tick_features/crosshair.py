@@ -11,12 +11,22 @@ from crosshair_inputs import CLASSES, EVENT_COLUMNS, extract, tick_columns
 from crosshair_score import score
 
 KEY = ["mapid", "id"]
+HELD_OUT = r"(?i)singapore|major|heldout"  # experiments/full_dataset/fetch.py
 # Hash of the sorted development fingerprint stems, one per line. Fail before reading a demo.
 DEVELOPMENT = "92da8726952bbcd7565d467da9209113ea2d639cc73c5d5d5ee5a4be9c546f56"
 
 
-def inventory(fingerprints):
+def inventory(fingerprints, full_dataset=False):
     names = sorted(p.stem for p in fingerprints.glob("*.csv"))
+    if full_dataset:  # the usable maps of experiments/full_dataset/manifest.csv, exactly
+        table = pd.read_csv(run.FULL_OUT / "manifest.csv")
+        ok = table[table.status.str.startswith("ok")]
+        if names != sorted(ok.match + "__" + ok.map_game):
+            raise ValueError("Expected the usable maps of experiments/full_dataset/manifest.csv")
+        held = ok[["event", "match", "file_path"]].apply(lambda c: c.str.contains(HELD_OUT)).any(axis=1)
+        if held.any():  # same rule as experiments/full_dataset/fetch.py
+            raise ValueError("A held-out map is in the full-dataset manifest")
+        return names
     if hashlib.sha256(("\n".join(names) + "\n").encode()).hexdigest() != DEVELOPMENT:
         raise ValueError("Expected the 14 development fingerprints")
     return names
@@ -77,9 +87,9 @@ def profile(keys, h, moving, classes, *, low=600, high=1200):
     return v, support.fillna(0).astype(int).reset_index()
 
 
-def main(ticks, fingerprints, demos, out):
+def main(ticks, fingerprints, demos, out, full_dataset=False, cache=None):
 
-    names = inventory(fingerprints)
+    names = inventory(fingerprints, full_dataset)
     columns = tick_columns(ticks.joinpath(*name.split("__", 1), "ticks.parquet") for name in names)
     frames = []
     for i, name in enumerate(names):
@@ -97,7 +107,7 @@ def main(ticks, fingerprints, demos, out):
     shots, command, stored, deaths, moving, original = [
         pd.concat(parts, ignore_index=True) for parts in zip(*frames, strict=True)
     ]
-    obs, features, tick = run.load_observations(ticks, fingerprints, out / "cache")
+    obs, features, tick = run.load_observations(ticks, fingerprints, cache or out / "cache")
     keys = [(names.index(r.demo), str(r.player)) for r in obs.itertuples()]
     variants, counts = {}, []
     for label, options in [
@@ -122,6 +132,7 @@ def main(ticks, fingerprints, demos, out):
         print(label, len(h), flush=True)
 
     result = score(obs, features, tick, variants)
+    out.mkdir(parents=True, exist_ok=True)
     pd.concat(counts).to_csv(out / "support.csv", index=False)
     result.to_csv(out / "scores.csv", index=False)
 
@@ -132,4 +143,12 @@ if __name__ == "__main__":
     cli.add_argument("--fingerprints", type=Path, default=run.FINGERPRINTS)
     cli.add_argument("--demos", type=Path, default=Path("data/demos"))
     cli.add_argument("--out", type=Path, default=Path("data/crosshair"))
-    main(**vars(cli.parse_args()))
+    cli.add_argument("--full-dataset", action="store_true",
+                     help="the 250 usable maps of experiments/full_dataset/ (needs no demo: the tick "
+                     "tables have legacy_btn_attack); writes data/full_dataset/crosshair/")
+    args = cli.parse_args()
+    if args.full_dataset:
+        run.use_full_dataset(Path("experiments/tick_features"))  # inputs and transfers
+        main(run.TICKS, run.FINGERPRINTS, args.demos, Path("data/full_dataset/crosshair"), True, run.CACHE)
+    else:
+        main(args.ticks, args.fingerprints, args.demos, args.out)

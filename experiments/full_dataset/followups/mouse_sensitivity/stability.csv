@@ -1,0 +1,5 @@
+step,comparison,pairs,median,p05,p95,max,share_same_setting,share_above_same_player_max
+unscoped,same player,5417,0.0,0.0,0.10536,2.39794,0.89902,
+unscoped,different players,3118333,0.42226,0.03922,1.25277,2.8622,0.02766,0.00016
+scoped,same player,1166,1e-05,0.0,0.1431,2.09521,0.84305,
+scoped,different players,244885,0.46999,0.04081,1.38628,3.816,0.02005,0.00505

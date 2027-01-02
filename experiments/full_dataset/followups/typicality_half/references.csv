@@ -1,0 +1,136 @@
+test,fa,fb,reference,genuine_pairs,evaluated
+all,0,0,pooled,2626,
+all,0,0,same map,299,231.0
+all,0,0,different maps,2327,887.0
+all,0,1,pooled,2060,
+all,0,1,same map,231,437.0
+all,0,1,different maps,1829,1332.0
+all,0,2,pooled,1828,
+all,0,2,same map,204,506.0
+all,0,2,different maps,1624,1514.0
+all,0,3,pooled,1943,
+all,0,3,same map,225,463.0
+all,0,3,different maps,1718,1407.0
+all,0,4,pooled,2047,
+all,0,4,same map,237,431.0
+all,0,4,different maps,1810,1364.0
+all,1,1,pooled,2424,
+all,1,1,same map,274,340.0
+all,1,1,different maps,2150,1267.0
+all,1,2,pooled,1626,
+all,1,2,same map,179,630.0
+all,1,2,different maps,1447,1787.0
+all,1,3,pooled,1741,
+all,1,3,same map,200,577.0
+all,1,3,different maps,1541,1655.0
+all,1,4,pooled,1845,
+all,1,4,same map,212,532.0
+all,1,4,different maps,1633,1599.0
+all,2,2,pooled,2192,
+all,2,2,same map,247,413.0
+all,2,2,different maps,1945,1665.0
+all,2,3,pooled,1509,
+all,2,3,same map,173,623.0
+all,2,3,different maps,1336,1891.0
+all,2,4,pooled,1613,
+all,2,4,same map,185,610.0
+all,2,4,different maps,1428,1791.0
+all,3,3,pooled,2307,
+all,3,3,same map,268,408.0
+all,3,3,different maps,2039,1505.0
+all,3,4,pooled,1728,
+all,3,4,same map,206,586.0
+all,3,4,different maps,1522,1750.0
+all,4,4,pooled,2411,
+all,4,4,same map,280,356.0
+all,4,4,different maps,2131,1343.0
+cross-match,0,0,pooled,1909,
+cross-match,0,0,same map,299,121.0
+cross-match,0,0,different maps,1610,613.0
+cross-match,0,1,pooled,1514,
+cross-match,0,1,same map,231,201.0
+cross-match,0,1,different maps,1283,1074.0
+cross-match,0,2,pooled,1297,
+cross-match,0,2,same map,204,239.0
+cross-match,0,2,different maps,1093,1265.0
+cross-match,0,3,pooled,1414,
+cross-match,0,3,same map,225,220.0
+cross-match,0,3,different maps,1189,1164.0
+cross-match,0,4,pooled,1502,
+cross-match,0,4,same map,237,184.0
+cross-match,0,4,different maps,1265,1122.0
+cross-match,1,1,pooled,1745,
+cross-match,1,1,same map,274,174.0
+cross-match,1,1,different maps,1471,918.0
+cross-match,1,2,pooled,1133,
+cross-match,1,2,same map,179,288.0
+cross-match,1,2,different maps,954,1370.0
+cross-match,1,3,pooled,1250,
+cross-match,1,3,same map,200,244.0
+cross-match,1,3,different maps,1050,1395.0
+cross-match,1,4,pooled,1338,
+cross-match,1,4,same map,212,253.0
+cross-match,1,4,different maps,1126,1288.0
+cross-match,2,2,pooled,1528,
+cross-match,2,2,same map,247,255.0
+cross-match,2,2,different maps,1281,1310.0
+cross-match,2,3,pooled,1033,
+cross-match,2,3,same map,173,285.0
+cross-match,2,3,different maps,860,1536.0
+cross-match,2,4,pooled,1121,
+cross-match,2,4,same map,185,264.0
+cross-match,2,4,different maps,936,1432.0
+cross-match,3,3,pooled,1645,
+cross-match,3,3,same map,268,209.0
+cross-match,3,3,different maps,1377,1132.0
+cross-match,3,4,pooled,1238,
+cross-match,3,4,same map,206,255.0
+cross-match,3,4,different maps,1032,1475.0
+cross-match,4,4,pooled,1733,
+cross-match,4,4,same map,280,187.0
+cross-match,4,4,different maps,1453,927.0
+transfer,0,0,pooled,2626,
+transfer,0,0,same map,299,393.0
+transfer,0,0,different maps,2327,2127.0
+transfer,0,1,pooled,2060,
+transfer,0,1,same map,231,1171.0
+transfer,0,1,different maps,1829,5514.0
+transfer,0,2,pooled,1828,
+transfer,0,2,same map,204,1615.0
+transfer,0,2,different maps,1624,8706.0
+transfer,0,3,pooled,1943,
+transfer,0,3,same map,225,949.0
+transfer,0,3,different maps,1718,4690.0
+transfer,0,4,pooled,2047,
+transfer,0,4,same map,237,1417.0
+transfer,0,4,different maps,1810,8105.0
+transfer,1,1,pooled,2424,
+transfer,1,1,same map,274,802.0
+transfer,1,1,different maps,2150,3469.0
+transfer,1,2,pooled,1626,
+transfer,1,2,same map,179,2160.0
+transfer,1,2,different maps,1447,10812.0
+transfer,1,3,pooled,1741,
+transfer,1,3,same map,200,1369.0
+transfer,1,3,different maps,1541,6083.0
+transfer,1,4,pooled,1845,
+transfer,1,4,same map,212,1971.0
+transfer,1,4,different maps,1633,10034.0
+transfer,2,2,pooled,2192,
+transfer,2,2,same map,247,1402.0
+transfer,2,2,different maps,1945,7699.0
+transfer,2,3,pooled,1509,
+transfer,2,3,same map,173,1953.0
+transfer,2,3,different maps,1336,9965.0
+transfer,2,4,pooled,1613,
+transfer,2,4,same map,185,2645.0
+transfer,2,4,different maps,1428,14267.0
+transfer,3,3,pooled,2307,
+transfer,3,3,same map,268,551.0
+transfer,3,3,different maps,2039,2450.0
+transfer,3,4,pooled,1728,
+transfer,3,4,same map,206,1769.0
+transfer,3,4,different maps,1522,9261.0
+transfer,4,4,pooled,2411,
+transfer,4,4,same map,280,1171.0
+transfer,4,4,different maps,2131,6431.0

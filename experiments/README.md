@@ -22,6 +22,7 @@ Tick tables come from `ml/ticks/extract_ticks.py` (see [ml/ticks/README.md](../m
 | `mouse_sensitivity` | Is mouse sensitivity from raw mouse input an identity feature? | `uv run experiments/mouse_sensitivity/extract.py`, then `uv run experiments/mouse_sensitivity/run.py` | [SUMMARY.md](mouse_sensitivity/SUMMARY.md) |
 | `hardware_fingerprint` | Is the client frame rate a hardware fingerprint? | `uv run experiments/hardware_fingerprint/extract.py`, then `uv run experiments/hardware_fingerprint/run.py` | [SUMMARY.md](hardware_fingerprint/SUMMARY.md) |
 | `full_dataset` | Do the comparisons hold on 250 public pro maps, and how much do the intervals narrow? | Several commands, see its Reproduce section | [SUMMARY.md](full_dataset/SUMMARY.md) |
+| `full_dataset/followups` | On the 250 maps: how many maps a profile needs, which flag cut-off, the removals, what drops after a team change, and the raw-demo experiments | Several commands, see its Reproduce section | [SUMMARY.md](full_dataset/followups/SUMMARY.md) |
 
 Tests: each folder with a `tests/` directory runs with pytest and the versions pinned in its scripts, for example
 `uv run --with pytest --with numpy==2.5.5 --with pandas==3.1.1 --with pyarrow==26.0.1 pytest -q experiments/tick_features/tests`.
