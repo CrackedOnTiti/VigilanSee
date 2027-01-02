@@ -6,10 +6,14 @@ const HtmlWebpackPlugin = require("html-webpack-plugin");
  * @param {{ mode?: string }} argv
  */
 module.exports = (_env, argv) => ({
-  entry: "./src/index.js",
+  entry: {
+    main: "./src/index.js",
+    // The page for testing a demo, without styles: public/test.html.
+    test: "./src/test.js",
+  },
   output: {
     path: path.resolve(__dirname, "dist"),
-    filename: "bundle.[contenthash].js",
+    filename: "[name].[contenthash].js",
     clean: true,
   },
   module: {
@@ -28,6 +32,13 @@ module.exports = (_env, argv) => ({
     new HtmlWebpackPlugin({
       template: "./public/index.html",
       title: "VigilanSee Portal",
+      chunks: ["main"],
+    }),
+    new HtmlWebpackPlugin({
+      template: "./public/test.html",
+      filename: "test.html",
+      title: "VigilanSee: test a demo",
+      chunks: ["test"],
     }),
   ],
   devServer: {
