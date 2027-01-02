@@ -100,7 +100,8 @@ flowchart LR
 ```
 
 - **Works today:** it finds new files, queues them, and processes several at once. It sets the number of workers from the free memory and processor cores, stops waiting for a parse that takes too long, and shuts down cleanly.
-- **Stand-ins:** parse, store and score only write a line in the log. The files are not read or moved.
+- **Stand-ins:** with the dry-run stages, parse, store and score only write a line in the log. The files are not read or moved.
+- **Local stages:** with the local stages, the scheduler admits, parses, stores and scores real demos on one machine, without a sandbox. Admission there is a temporary stand-in for the intake. Details: [run the scheduler](https://github.com/CrackedOnTiti/VigilanSee/blob/dev/docs/how-to/run-the-scheduler.md#local-stages).
 
 This lets us test the scheduler before the other blocks are ready. To run it: [Run the scheduler](https://github.com/CrackedOnTiti/VigilanSee/blob/dev/docs/how-to/run-the-scheduler.md).
 
@@ -142,5 +143,5 @@ Every pull request into `dev` is checked before it can be merged: code format, c
 
 Three pieces sit between the research and the service: the real parser in the intake, the storage of its results, and the scoring engine that applies what the research found.
 
-- **Storage and scoring engine:** built as libraries, not called by the scheduler yet. The store is one SQLite file with hashed player identities, a temporary stand-in for Postgres. The engine scores each player's map against their two most recent earlier maps, and gives no score without them. Details: [local store and scoring reference](https://github.com/CrackedOnTiti/VigilanSee/blob/dev/docs/reference/local-store.md).
-- **Parser:** the Rust extractor reads real demos, as a library and a command. It is not called by the scheduler yet, and the intake is not merged.
+- **Storage and scoring engine:** built, and run by the scheduler's local stages. The store is one SQLite file with hashed player identities, a temporary stand-in for Postgres. The engine scores each player's map against their two most recent earlier maps, and gives no score without them. Details: [local store and scoring reference](https://github.com/CrackedOnTiti/VigilanSee/blob/dev/docs/reference/local-store.md).
+- **Parser:** the Rust extractor reads real demos. The local stages call it inside the scheduler's process, without a sandbox. The intake is not merged.

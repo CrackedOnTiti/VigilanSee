@@ -44,11 +44,12 @@ All crates use Rust edition 2024.
 - `scheduler`: the `Scheduler`, its `Config` and the four stage traits (`Admit`, `Parse`, `Store`, `Score`). It scans the incoming directory, runs a parse pool sized at startup from free memory and cores, gives up on a parse after `parse_timeout`, queues the demos left pending at startup, scores stored demos alongside, and logs each job by hash. `run` returns an error when no parse worker is left.
 - `settings`: reads the `VIGILANSEE_*` variables ([environment variables](environment-variables.md#scheduler-vigilansee-core-binary)).
 - `dry_run`: the stand-in stages. Admission lists the files and leaves them; parse, store and score log a line and succeed.
+- `local`: the local stages. `LocalAdmit` (temporary stand-in for the intake: SHA-256 id, size, header and held-out checks, quarantine, pending record), `LocalParse` (the extractor, in process, no sandbox), `LocalStore` (vectors through `vigilansee-store`, then the tables are removed), `LocalScore` (the engine).
 - `shutdown`: waits for Ctrl-C (SIGINT) or SIGTERM.
 - `score`: the typicality score: group scales, set distance, profile distance, typicality against a sorted reference.
-- `engine`: `ScoringReference::load` reads the reference file and refuses an invalid one; `score_demo` scores every player of a stored demo against their 2 most recent earlier maps, or gives `no_history`; `score_and_store` also writes the scores ([local store](local-store.md#scoring)). The binary does not call it yet.
+- `engine`: `ScoringReference::load` reads the reference file and refuses an invalid one; `score_demo` scores every player of a stored demo against their 2 most recent earlier maps, or gives `no_history`; `score_and_store` also writes the scores ([local store](local-store.md#scoring)). `score_unscored` scores the stored demos that have no score.
 - The binary (`src/main.rs`) wires these together: [run the scheduler](../how-to/run-the-scheduler.md).
-- Tests: unit tests in `scheduler`, `settings` and `dry_run`, `tests/scheduler.rs`, which runs the scheduler on fake stages and temporary folders, `tests/typicality_golden.rs` and `tests/engine.rs` (against the research code), and `tests/score_properties.rs` (seeded property tests).
+- Tests: unit tests in `scheduler`, `settings` and `dry_run`, `tests/scheduler.rs`, which runs the scheduler on fake stages and temporary folders, `tests/typicality_golden.rs` and `tests/engine.rs` (against the research code), and `tests/score_properties.rs` (seeded property tests), and `tests/local_pipeline.rs` (the scheduler with the local stages on synthetic demos).
 
 ## `vigilansee-extract`
 - `extract(demo, out)` parses one demo, builds the tables and writes

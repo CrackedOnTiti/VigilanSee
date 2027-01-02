@@ -20,17 +20,20 @@ The listening address `0.0.0.0:8080` is not a variable: it is fixed in [`vigilan
 
 ## Scheduler (`vigilansee-core` binary)
 
-Read by [`vigilansee-core/src/settings.rs`](../../vigilansee-core/src/settings.rs). Every one is required and none has a default: the binary stops at startup with exit code 1 if one is missing or invalid. The binary does not load a `.env` file: export them ([run the scheduler](../how-to/run-the-scheduler.md)).
+Read by [`vigilansee-core/src/settings.rs`](../../vigilansee-core/src/settings.rs). Every one is required (the last three only with `VIGILANSEE_STAGES=local`) and none has a default: the binary stops at startup with exit code 1 if one is missing or invalid. The binary does not load a `.env` file: export them ([run the scheduler](../how-to/run-the-scheduler.md)).
 
 | Variable | Type | Purpose |
 |---|---|---|
-| `VIGILANSEE_STAGES` | text, only `dry-run` | stages to run with. `dry-run` is the only one: stand-in stages that read, move and store nothing. |
+| `VIGILANSEE_STAGES` | text, `dry-run` or `local` | stages to run with. `dry-run`: stand-in stages that read, move and store nothing. `local`: the local stages, which admit, parse, store and score on this machine, without a sandbox ([run the scheduler](../how-to/run-the-scheduler.md#local-stages)). |
 | `VIGILANSEE_INCOMING` | directory path, not empty | where demos are dropped |
 | `VIGILANSEE_SCAN_INTERVAL_SECS` | whole number of seconds | time between two listings of the incoming directory |
 | `VIGILANSEE_MEMORY_PER_JOB_MIB` | whole number of MiB, above 0 | memory one parse needs; divides the free memory to size the parse pool |
 | `VIGILANSEE_CPUS_PER_JOB` | whole number, above 0 | cores one parse needs; divides the cores to size the parse pool |
 | `VIGILANSEE_PARSE_TIMEOUT_SECS` | whole number of seconds, above `VIGILANSEE_SANDBOX_TIMEOUT_SECS` | how long the scheduler waits for one parse before rejecting the demo as timed out |
-| `VIGILANSEE_SANDBOX_TIMEOUT_SECS` | whole number of seconds | the sandbox time limit for one parse; only used to check `VIGILANSEE_PARSE_TIMEOUT_SECS` |
+| `VIGILANSEE_SANDBOX_TIMEOUT_SECS` | whole number of seconds | the sandbox time limit for one parse; only used to check `VIGILANSEE_PARSE_TIMEOUT_SECS`. The local stages have no sandbox. |
+| `VIGILANSEE_DATA_DIR` | directory path, not empty | local stages: quarantine, rejected demos, pending record and the store ([local store](local-store.md)) |
+| `VIGILANSEE_REFERENCE` | file path, not empty | local stages: the scoring reference file, `vigilansee-core/reference/reference-v1.json`. The binary stops at startup if it is missing or invalid. |
+| `VIGILANSEE_ID_KEY` | text, at least 32 bytes | local stages: the key of the player hash. Read by [`vigilansee-store/src/id.rs`](../../vigilansee-store/src/id.rs). Keep it out of the repo and out of the data folder. Changing it gives every player a new id. |
 
 ## R2 client (`vigilansee-parser`)
 
