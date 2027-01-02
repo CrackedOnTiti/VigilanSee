@@ -43,7 +43,7 @@ Set `VIGILANSEE_STAGES=local` and three more variables:
 ```bash
 export VIGILANSEE_STAGES=local
 export VIGILANSEE_DATA_DIR=<path to the data folder>
-export VIGILANSEE_REFERENCE=vigilansee-core/reference/reference-v1.json
+export VIGILANSEE_REFERENCE=vigilansee-core/reference/reference-v2.json
 export VIGILANSEE_ID_KEY=<a secret of at least 32 bytes, for example: head -c 32 /dev/urandom | base64>
 ```
 

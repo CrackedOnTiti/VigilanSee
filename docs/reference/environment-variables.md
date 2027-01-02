@@ -32,7 +32,7 @@ Read by [`vigilansee-core/src/settings.rs`](../../vigilansee-core/src/settings.r
 | `VIGILANSEE_PARSE_TIMEOUT_SECS` | whole number of seconds, above `VIGILANSEE_SANDBOX_TIMEOUT_SECS` | how long the scheduler waits for one parse before rejecting the demo as timed out |
 | `VIGILANSEE_SANDBOX_TIMEOUT_SECS` | whole number of seconds | the sandbox time limit for one parse; only used to check `VIGILANSEE_PARSE_TIMEOUT_SECS`. The local stages have no sandbox. |
 | `VIGILANSEE_DATA_DIR` | directory path, not empty | local stages: quarantine, rejected demos, pending record and the store ([local store](local-store.md)) |
-| `VIGILANSEE_REFERENCE` | file path, not empty | local stages: the scoring reference file, `vigilansee-core/reference/reference-v1.json`. The binary stops at startup if it is missing or invalid. |
+| `VIGILANSEE_REFERENCE` | file path, not empty | local stages: the scoring reference file, `vigilansee-core/reference/reference-v2.json`. The binary stops at startup if it is missing or invalid. |
 | `VIGILANSEE_ID_KEY` | text, at least 32 bytes | local stages: the key of the player hash. Read by [`vigilansee-store/src/id.rs`](../../vigilansee-store/src/id.rs). Keep it out of the repo and out of the data folder. Changing it gives every player a new id. |
 
 ## R2 client (`vigilansee-parser`)
