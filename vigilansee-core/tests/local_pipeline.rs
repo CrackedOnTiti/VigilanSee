@@ -127,7 +127,7 @@ impl Parse for SyntheticParse {
 }
 
 fn reference_path() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("reference/reference-v1.json")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("reference/reference-v2.json")
 }
 
 /// Means and spreads of the reference's habits,buy columns, in `FINGERPRINT_COLUMNS` order.

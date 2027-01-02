@@ -14,8 +14,9 @@ The raw distances come from the research code (run.Baseline.distances fitted as 
 run.tick_distance). The fixture has the per-map vectors under anonymous labels: no SteamID, no name,
 no map or match name.
 
-Usage (repo root):
-  uv run vigilansee-core/reference/golden.py [--corpus data/full_dataset]
+Usage (repo root; --tick-vectors as given to build.py):
+  uv run vigilansee-core/reference/golden.py [--corpus data/full_dataset] \
+      [--tick-vectors data/full_dataset/tick_vectors_v3]
 """
 import argparse
 import importlib.util
@@ -31,13 +32,15 @@ _spec.loader.exec_module(build)
 tf = build.tf
 
 PLAYERS, MAPS, SEED = 4, 4, 7
-REFERENCE = HERE / "reference-v1.json"
+REFERENCE = HERE / "reference-v2.json"
 OUT = HERE.parent / "tests/fixtures/engine/golden.json"
 
 
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     cli.add_argument("--corpus", type=Path, default=Path("data/full_dataset"))
+    cli.add_argument("--tick-vectors", type=Path, default=None,
+                     help="folder of run.tick_vectors pickles (default: <corpus>/tick_vectors)")
     cli.add_argument("--out", type=Path, default=OUT)
     args = cli.parse_args()
     ref = json.loads(REFERENCE.read_text())
@@ -45,7 +48,7 @@ def main() -> None:
     genuine = np.array(ref["profile"]["genuine"])
     scale = {g: ref["scales"][g.replace(",", "_")] for g in build.BEST}
 
-    obs, features, tick = build.observations(args.corpus)
+    obs, features, tick = build.observations(args.corpus, args.tick_vectors or args.corpus / "tick_vectors")
     _, player = np.unique(obs["player"], return_inverse=True)
     train = np.ones(len(obs), bool)
     base = tf.Baseline(features, player)

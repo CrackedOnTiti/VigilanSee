@@ -6,7 +6,7 @@ use vigilansee_core::engine::{ScoringReference, score_and_store, score_demo, sco
 use vigilansee_features::Vectors;
 use vigilansee_store::{DemoHash, IdKey, MapRecord, Outcome, SqliteStore, Storage, StoredPlayer};
 
-const REFERENCE: &str = "reference/reference-v1.json";
+const REFERENCE: &str = "reference/reference-v2.json";
 const GOLDEN: &str = "tests/fixtures/engine/golden.json";
 /// Relative tolerance on the profile distance. The sums run in the same order as numpy for these
 /// sizes; the tick distances can differ in the last bit (vigilansee-features/README.md).

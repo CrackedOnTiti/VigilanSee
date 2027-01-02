@@ -3,13 +3,16 @@
 //! Everything lives under one data folder:
 //!
 //! ```text
-//! <data>/quarantine/<hash>.dem    admitted demos
+//! <data>/quarantine/<hash>.dem    admitted demos, kept after storing (see below)
 //! <data>/rejected/<hash>.dem      refused demos, with <hash>.reason
 //! <data>/pending.json             admitted demos whose job has not ended
 //! <data>/parsed/                  tables of a demo between parse and store, then removed
 //! <data>/vigilansee.sqlite3       vectors and scores (vigilansee-store)
 //! <data>/status/<hash>.json       each demo's stage, read by the API
 //! ```
+//!
+//! During the testing phase nothing is cleared: a demo stays in quarantine after it is stored and
+//! scored, so quarantine grows with each upload. `Storage::purge` is written but nothing calls it.
 //!
 //! There is no sandbox: the extractor runs inside this process, on the scheduler's threads. A
 //! demo that crashes the parser crashes the service. See [`LocalAdmit::pending`] for how such a
@@ -334,7 +337,7 @@ impl Parse for LocalParse {
 }
 
 /// Computes each player's vectors from the tables, writes them with the player's keyed hash,
-/// then removes the tables: they hold raw SteamIDs.
+/// then removes the tables: they hold raw SteamIDs. The demo itself stays in quarantine.
 pub struct LocalStore {
     layout: Layout,
     storage: Arc<dyn Storage>,

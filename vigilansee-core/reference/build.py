@@ -21,9 +21,14 @@ every observation of the corpus, with no folds (the product scores players outsi
 
 The file holds distances and per-column statistics only: no SteamID, no name, no map or match name.
 
+The tick vectors are read from <corpus>/tick_vectors/, as stream.py wrote them, or from --tick-vectors:
+tick_vectors.py writes them again when experiments/tick_features/run.py changes. reference-v2.json was
+built from data/full_dataset/tick_vectors_v3, after the movement fix of run.py.
+
 Usage (repo root; the corpus is data/full_dataset/ as experiments/full_dataset_all/stream.py wrote it):
   uv run vigilansee-core/reference/build.py [--corpus data/full_dataset] \
-      [--out vigilansee-core/reference/reference-v1.json] [--workers 4]
+      [--tick-vectors data/full_dataset/tick_vectors_v3] \
+      [--out vigilansee-core/reference/reference-v2.json] [--workers 4]
 """
 import argparse
 import datetime as dt
@@ -57,14 +62,14 @@ BEST = [tf.BASELINE, *GROUPS]
 _TICK: list = []
 
 
-def observations(corpus: Path) -> tuple[pd.DataFrame, pd.DataFrame, list]:
+def observations(corpus: Path, vector_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame, list]:
     """Observations in fingerprint-CSV order, as run.load_observations keeps them; the per-map tick
-    vectors are the pickles experiments/full_dataset_all/stream.py wrote (run.tick_vectors output)."""
+    vectors are run.tick_vectors pickles in `vector_dir` (stream.py or tick_vectors.py wrote them)."""
     rows, base, tick = [], [], []
     for csv in sorted((corpus / "fingerprints").glob("*.csv")):
         if HELD_OUT.search(csv.stem):
             raise SystemExit(f"refusing a held-out map: {csv.name}")
-        vectors_path = corpus / "tick_vectors" / f"{csv.stem}.pkl"
+        vectors_path = vector_dir / f"{csv.stem}.pkl"
         demo = corpus.joinpath("ticks", *csv.stem.split("__", 1), "demo.parquet")
         if not vectors_path.is_file() or not demo.is_file():
             continue
@@ -128,10 +133,13 @@ def profile_distances(player: np.ndarray, tick: list, base, train: np.ndarray, m
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     cli.add_argument("--corpus", type=Path, default=Path("data/full_dataset"))
-    cli.add_argument("--out", type=Path, default=ROOT / "vigilansee-core/reference/reference-v1.json")
+    cli.add_argument("--tick-vectors", type=Path, default=None,
+                     help="folder of run.tick_vectors pickles (default: <corpus>/tick_vectors)")
+    cli.add_argument("--out", type=Path, default=ROOT / "vigilansee-core/reference/reference-v2.json")
     cli.add_argument("--workers", type=int, default=4)
     args = cli.parse_args()
-    obs, features, tick = observations(args.corpus)
+    vectors = args.tick_vectors or args.corpus / "tick_vectors"
+    obs, features, tick = observations(args.corpus, vectors)
     ids, player = np.unique(obs["player"], return_inverse=True)
     train = np.ones(len(obs), bool)
     base = tf.Baseline(features, player)
@@ -162,6 +170,7 @@ def main() -> None:
         "version": f"{dt.date.today().isoformat()}-{commit[:7]}",
         "provenance": {
             "corpus": "/".join(args.corpus.parts[-2:]),
+            "tick_vectors": "/".join(vectors.parts[-3:]),
             "observations": len(obs), "players": len(ids), "maps": int(obs["demo"].nunique()),
             "scale_pairs": len(pairs), "scale_pairs_genuine": int(pairs["same"].sum()),
             "built_with": "vigilansee-core/reference/build.py", "commit": commit,

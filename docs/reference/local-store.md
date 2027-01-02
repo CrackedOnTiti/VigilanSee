@@ -38,7 +38,7 @@ The store is one SQLite file. It is temporary: the intended database is Postgres
 
 ## Purge
 
-`Storage::purge(demo)` removes, in one transaction: the demo's row, its players' vectors, its scores, and every score of another demo whose profile used this demo. It returns the demos whose scores were removed that way, so they can be scored again. Nothing calls it yet.
+`Storage::purge(demo)` removes, in one transaction: the demo's row, its players' vectors, its scores, and every score of another demo whose profile used this demo. It returns the demos whose scores were removed that way, so they can be scored again. Nothing calls it during the testing phase: nothing is cleared, and the demos stay in quarantine.
 
 ## Scoring
 
@@ -53,12 +53,12 @@ Profile size 2 and the cut of 0.95 are the rules of [SUMMARY.md, "Profile size a
 
 ## Reference file
 
-`vigilansee-core/reference/reference-v1.json`, read at startup. Without it, or with an invalid one, nothing is scored. It holds:
+`vigilansee-core/reference/reference-v2.json`, read at startup. Without it, or with an invalid one, nothing is scored. It holds:
 
 | Key | What |
 |---|---|
 | `format`, `version` | file format (1) and build date with the commit of the builder |
-| `provenance` | corpus folder and counts, builder, commit, date |
+| `provenance` | corpus folder, tick vectors folder and counts, builder, commit, date |
 | `baseline` | the 20 habits,buy columns: mean, standard deviation and pooled within-player variance |
 | `scales` | mean and standard deviation of each group's raw distance over the sampled pairs |
 | `profile` | `k` = 2, variant `all`, the sorted genuine profile distances |
@@ -67,7 +67,9 @@ Profile size 2 and the cut of 0.95 are the rules of [SUMMARY.md, "Profile size a
 It has no SteamID, no name and no map or match name, so it is committed. Its counts are in its `provenance` key. It is built from the local research corpus (`data/full_dataset`, not committed) with the research code of `experiments/tick_features/run.py`:
 
 ```bash
-uv run vigilansee-core/reference/build.py --corpus data/full_dataset
+uv run vigilansee-core/reference/build.py --corpus data/full_dataset --tick-vectors data/full_dataset/tick_vectors_v3
 ```
+
+v2 replaces v1 after the movement fix of `run.py`. What changed and how it was rebuilt: [the reference README](../../vigilansee-core/reference/README.md#versions).
 
 The engine's golden fixture (`vigilansee-core/tests/fixtures/engine/golden.json`) comes from `vigilansee-core/reference/golden.py`: maps of 4 players under anonymous labels, scored by the research code.

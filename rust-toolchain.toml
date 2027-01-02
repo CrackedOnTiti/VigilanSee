@@ -1,0 +1,6 @@
+# The Rust version for the workspace, CI and the Docker images. Keep it in step with the
+# rust:<version> images in the Dockerfiles.
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
