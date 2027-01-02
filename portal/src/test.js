@@ -146,17 +146,25 @@ async function listDemos() {
   }
 }
 
+/** The last demo asked for. A reply or an error for an earlier request is ignored. */
+let demoRequest = 0;
+
 /**
  * @param {string} hash
  */
 async function showDemo(hash) {
+  const request = ++demoRequest;
+  const current = () => request === demoRequest;
   try {
     const response = await fetch(`${API}/demos/${hash}`);
+    if (!current()) return;
     if (!response.ok) {
-      detail.textContent = `Cannot read the demo: ${await errorText(response)}`;
+      const text = await errorText(response);
+      if (current()) detail.textContent = `Cannot read the demo: ${text}`;
       return;
     }
     const body = await response.json();
+    if (!current()) return;
     /** @type {PlayerRow[]} */
     const players = body.players;
     const title = el("h2", `Demo ${hash}`);
@@ -183,7 +191,7 @@ async function showDemo(hash) {
       ),
     );
   } catch (err) {
-    detail.textContent = `Cannot reach the API: ${err}`;
+    if (current()) detail.textContent = `Cannot reach the API: ${err}`;
   }
 }
 
