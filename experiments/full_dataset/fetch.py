@@ -103,11 +103,15 @@ def _download(file_name: str, dest: Path) -> tuple[int, str]:
     return size, digest.hexdigest()
 
 
+def tick_rows(match: str, stem: str) -> int:
+    return len(schema.read(TICKS / match / stem / "ticks.parquet"))
+
+
 def check(match: str, stem: str) -> dict:
     """Rows and players of the two outputs; raises on a table that looks wrong."""
     ticks = TICKS / match / stem
     demo = schema.read(ticks / "demo.parquet")
-    rows = len(schema.read(ticks / "ticks.parquet"))
+    rows = tick_rows(match, stem)
     fp = pd.read_csv(FINGERPRINTS / f"{match}__{stem}.csv", dtype={"player": str})
     teams = fp["team"].nunique()
     if rows == 0 or len(demo) < 10 or len(fp) < 10 or teams != 2:
@@ -137,12 +141,14 @@ def process(task: tuple[dict, dict]) -> str:
         size, sha = download(row["file_name"], dem)
         if sha != lfs["sha256"] or size != lfs["size"]:
             raise ValueError(f"hash or size differs from the Hub: {size} {sha}")
+        info |= {"size": size, "sha256": sha}  # verified: kept even if a later step fails
         stamp = pd.Timestamp(row["match_date"]).timestamp()
         os.utime(dem, (stamp, stamp))
         fetched = time.time()
         extract_ticks.extract_one(dem, TICKS)
         fingerprints.extract_one(dem, FINGERPRINTS, command_buttons=True)
-        info |= {"size": size, "sha256": sha, **check(match, stem), "status": "ok",
+        info["tick_rows"] = tick_rows(match, stem)  # kept before the team check
+        info |= {**check(match, stem), "status": "ok",
                  "download_s": round(fetched - start, 1), "extract_s": round(time.time() - fetched, 1)}
     except Exception as error:  # one bad demo must not stop the run: it is recorded
         info |= {"status": f"failed: {type(error).__name__}: {error}"}
