@@ -1,158 +1,158 @@
-test,pairs,features,auc,auc_lo,auc_hi,detect,detect_lo,detect_hi,pos,neg,pos_players,players
-all,all pairs,layer 1 alone,0.5815,0.5679,0.5947,0.0962,0.0827,0.1126,5417,48711,620,628
-all,all pairs,best set,0.9868,0.9825,0.9908,0.9368,0.9071,0.9577,5417,48753,620,629
-all,all pairs,best set + sensitivity,0.9934,0.9903,0.9959,0.976,0.9603,0.9864,5417,48753,620,629
-all,all pairs,best + L1,0.9737,0.9684,0.9787,0.8684,0.8323,0.8966,5417,48753,620,629
-all,all pairs,best + L1 + sensitivity,0.9867,0.9836,0.9898,0.9352,0.9143,0.9523,5417,48753,620,629
-all,same map,layer 2 alone,0.7987,0.7753,0.8208,0.3145,0.2435,0.426,617,16969,253,628
-all,same map,layer 2 alone + sensitivity,0.8803,0.8625,0.8969,0.5234,0.45,0.6283,617,16969,253,628
-all,same map,occupancy alone,0.791,0.768,0.8146,0.2954,0.2138,0.3764,617,16969,253,628
-all,same map,fights alone,0.6194,0.5927,0.6473,0.1258,0.101,0.1623,617,16969,253,628
-all,same map,routes alone,0.8234,0.8015,0.8447,0.3562,0.2637,0.4001,617,16969,253,628
-all,same map,layer 1 alone,0.5634,0.5393,0.5872,0.087,0.062,0.1257,617,16969,253,628
-all,same map,best set,0.9904,0.9865,0.9938,0.9541,0.9282,0.9719,617,16984,253,629
-all,same map,best set + sensitivity,0.9947,0.991,0.9976,0.9836,0.9689,0.991,617,16984,253,629
-all,same map,best + L2,0.9903,0.9869,0.9935,0.9501,0.9268,0.9716,617,16984,253,629
-all,same map,best + L2 + sensitivity,0.9954,0.9933,0.9973,0.98,0.9688,0.9892,617,16984,253,629
-all,same map,best + L1 + L2,0.9765,0.9705,0.9825,0.8856,0.8175,0.9151,617,16984,253,629
-all,same map,best + L1 + L2 + sensitivity,0.9882,0.9846,0.9915,0.9369,0.9049,0.96,617,16984,253,629
-all,same map,best + L1,0.9751,0.9687,0.9811,0.8682,0.822,0.9058,617,16984,253,629
-all,same map,best + L1 + sensitivity,0.9875,0.9835,0.9912,0.9424,0.9079,0.9581,617,16984,253,629
-all,"sniper, both pass (sniper players)",layer 1 sniper alone,0.5451,0.5139,0.5786,0.0688,0.0373,0.0914,989,1280,102,105
-all,"sniper, both pass (sniper players)",best set,0.9819,0.9696,0.9912,0.9172,0.8181,0.9735,989,1280,102,105
-all,"sniper, both pass (sniper players)",best set + sensitivity,0.9919,0.9847,0.997,0.9727,0.9329,0.993,989,1280,102,105
-all,"sniper, both pass (sniper players)",best + layer 1 sniper,0.9694,0.9523,0.9827,0.8352,0.7303,0.9222,989,1280,102,105
-all,"sniper, both pass (sniper players)",best + layer 1 sniper + sensitivity,0.9858,0.9756,0.9935,0.9398,0.878,0.9739,989,1280,102,105
-all,"sniper, both pass (sniper players)",layer 2 sniper alone,0.6444,0.5621,0.7328,0.2303,0.1077,0.3567,104,317,39,101
-all,"sniper, both pass (sniper players)",best set,0.9841,0.9682,0.9963,0.9338,0.8481,0.9914,104,317,39,101
-all,"sniper, both pass (sniper players)",best set + sensitivity,0.9934,0.9833,0.9995,0.9779,0.9415,1.0,104,317,39,101
-all,"sniper, both pass (sniper players)",best + layer 2 sniper,0.9866,0.973,0.9973,0.9432,0.8585,0.997,104,317,39,101
-all,"sniper, both pass (sniper players)",best + layer 2 sniper + sensitivity,0.9946,0.9857,0.9998,0.9905,0.9542,1.0,104,317,39,101
-all,"rifle, both pass (all players)",layer 1 rifle alone,0.5607,0.5449,0.576,0.0558,0.046,0.0695,5307,47652,612,628
-all,"rifle, both pass (all players)",best set,0.9871,0.9829,0.9911,0.9382,0.9099,0.9591,5307,47652,612,628
-all,"rifle, both pass (all players)",best set + sensitivity,0.9936,0.9905,0.9961,0.9777,0.9631,0.987,5307,47652,612,628
-all,"rifle, both pass (all players)",best + layer 1 rifle,0.9702,0.9643,0.9756,0.8397,0.7985,0.8794,5307,47652,612,628
-all,"rifle, both pass (all players)",best + layer 1 rifle + sensitivity,0.9849,0.9813,0.9883,0.9181,0.893,0.9409,5307,47652,612,628
-all,"rifle, both pass (all players)",layer 2 rifle alone,0.8058,0.7828,0.8292,0.2645,0.1976,0.3936,583,15572,248,627
-all,"rifle, both pass (all players)",best set,0.9897,0.9855,0.9935,0.9515,0.919,0.97,583,15572,248,627
-all,"rifle, both pass (all players)",best set + sensitivity,0.9943,0.9903,0.9974,0.9827,0.9642,0.9908,583,15572,248,627
-all,"rifle, both pass (all players)",best + layer 2 rifle,0.9891,0.9851,0.9928,0.941,0.9087,0.9681,583,15572,248,627
-all,"rifle, both pass (all players)",best + layer 2 rifle + sensitivity,0.9949,0.9926,0.997,0.9755,0.9627,0.988,583,15572,248,627
-all,"smg, both pass (all players)",layer 1 smg alone,0.5174,0.4766,0.5615,0.0626,0.0159,0.109,366,2538,134,330
-all,"smg, both pass (all players)",best set,0.9864,0.979,0.9933,0.935,0.9005,0.9726,366,2538,134,330
-all,"smg, both pass (all players)",best set + sensitivity,0.9939,0.9894,0.9976,0.9807,0.9554,0.9928,366,2538,134,330
-all,"smg, both pass (all players)",best + layer 1 smg,0.9701,0.9537,0.9836,0.8318,0.7115,0.9404,366,2538,134,330
-all,"smg, both pass (all players)",best + layer 1 smg + sensitivity,0.985,0.9744,0.9933,0.9236,0.8186,0.9808,366,2538,134,330
-all,"pistol, both pass (all players)",layer 1 pistol alone,0.5054,0.4932,0.5175,0.0485,0.0412,0.057,5388,48346,618,628
-all,"pistol, both pass (all players)",best set,0.9868,0.9824,0.9908,0.9364,0.9055,0.9576,5388,48346,618,628
-all,"pistol, both pass (all players)",best set + sensitivity,0.9933,0.9903,0.9959,0.9758,0.9593,0.9863,5388,48346,618,628
-all,"pistol, both pass (all players)",best + layer 1 pistol,0.9717,0.9664,0.9769,0.8559,0.8246,0.8862,5388,48346,618,628
-all,"pistol, both pass (all players)",best + layer 1 pistol + sensitivity,0.9861,0.9828,0.9893,0.9344,0.9165,0.9505,5388,48346,618,628
-all,"pistol, both pass (all players)",layer 2 pistol alone,0.7173,0.688,0.7452,0.2283,0.1869,0.2862,549,14982,239,627
-all,"pistol, both pass (all players)",best set,0.9907,0.9868,0.9942,0.9565,0.9317,0.9741,549,14982,239,627
-all,"pistol, both pass (all players)",best set + sensitivity,0.9945,0.9902,0.9977,0.9857,0.9695,0.992,549,14982,239,627
-all,"pistol, both pass (all players)",best + layer 2 pistol,0.9891,0.9852,0.9926,0.9485,0.9124,0.9693,549,14982,239,627
-all,"pistol, both pass (all players)",best + layer 2 pistol + sensitivity,0.9944,0.9914,0.9969,0.9776,0.963,0.9894,549,14982,239,627
-cross-match,all pairs,layer 1 alone,0.6056,0.5893,0.6216,0.0977,0.0823,0.1204,3750,33711,344,628
-cross-match,all pairs,best set,0.9845,0.9788,0.9897,0.9168,0.8679,0.9485,3750,33750,344,629
-cross-match,all pairs,best set + sensitivity,0.9919,0.988,0.9954,0.9661,0.9426,0.982,3750,33750,344,629
-cross-match,all pairs,best + L1,0.9724,0.9659,0.9782,0.8457,0.8006,0.8882,3750,33750,344,629
-cross-match,all pairs,best + L1 + sensitivity,0.9856,0.982,0.9894,0.9247,0.8971,0.9472,3750,33750,344,629
-cross-match,same map,layer 2 alone,0.8144,0.7921,0.8371,0.3194,0.2492,0.4614,617,5131,253,627
-cross-match,same map,layer 2 alone + sensitivity,0.8895,0.8733,0.9059,0.5393,0.4714,0.6596,617,5131,253,627
-cross-match,same map,occupancy alone,0.7968,0.7724,0.8199,0.2955,0.2148,0.3792,617,5131,253,627
-cross-match,same map,fights alone,0.6507,0.625,0.677,0.1446,0.1139,0.1866,617,5131,253,627
-cross-match,same map,routes alone,0.8175,0.7954,0.8397,0.3403,0.2428,0.3927,617,5131,253,627
-cross-match,same map,layer 1 alone,0.6164,0.5913,0.6439,0.1144,0.0807,0.1618,617,5131,253,627
-cross-match,same map,best set,0.9928,0.9894,0.9957,0.9657,0.942,0.9827,617,5137,253,628
-cross-match,same map,best set + sensitivity,0.9959,0.9925,0.9985,0.9881,0.9779,0.9971,617,5137,253,628
-cross-match,same map,best + L2,0.9931,0.9902,0.9956,0.9646,0.943,0.9834,617,5137,253,628
-cross-match,same map,best + L2 + sensitivity,0.9968,0.9951,0.9983,0.9864,0.9773,0.9941,617,5137,253,628
-cross-match,same map,best + L1 + L2,0.9837,0.9789,0.9882,0.9132,0.861,0.9438,617,5137,253,628
-cross-match,same map,best + L1 + L2 + sensitivity,0.9919,0.9893,0.9945,0.9527,0.9298,0.9753,617,5137,253,628
-cross-match,same map,best + L1,0.9821,0.9768,0.9871,0.9005,0.8627,0.9338,617,5137,253,628
-cross-match,same map,best + L1 + sensitivity,0.9912,0.9881,0.9943,0.9585,0.9305,0.9722,617,5137,253,628
-cross-match,"sniper, both pass (sniper players)",layer 1 sniper alone,0.5478,0.4987,0.5953,0.0655,0.0375,0.1001,702,946,56,105
-cross-match,"sniper, both pass (sniper players)",best set,0.9794,0.9642,0.9903,0.8953,0.7787,0.9592,702,946,56,105
-cross-match,"sniper, both pass (sniper players)",best set + sensitivity,0.9912,0.983,0.9971,0.9662,0.898,0.9916,702,946,56,105
-cross-match,"sniper, both pass (sniper players)",best + layer 1 sniper,0.9672,0.9474,0.9808,0.8066,0.6821,0.895,702,946,56,105
-cross-match,"sniper, both pass (sniper players)",best + layer 1 sniper + sensitivity,0.9848,0.9722,0.9929,0.9281,0.8653,0.9663,702,946,56,105
-cross-match,"sniper, both pass (sniper players)",layer 2 sniper alone,0.6804,0.5847,0.7706,0.2624,0.1152,0.4177,104,141,39,90
-cross-match,"sniper, both pass (sniper players)",best set,0.9841,0.968,0.9957,0.922,0.8084,0.9876,104,141,39,90
-cross-match,"sniper, both pass (sniper players)",best set + sensitivity,0.9945,0.9866,0.9997,0.9787,0.9181,1.0,104,141,39,90
-cross-match,"sniper, both pass (sniper players)",best + layer 2 sniper,0.9862,0.9715,0.9967,0.9362,0.8322,0.9928,104,141,39,90
-cross-match,"sniper, both pass (sniper players)",best + layer 2 sniper + sensitivity,0.9939,0.9851,0.9996,0.9787,0.9166,1.0,104,141,39,90
-cross-match,"rifle, both pass (all players)",layer 1 rifle alone,0.5747,0.5523,0.5944,0.0541,0.0409,0.0692,3676,32969,343,628
-cross-match,"rifle, both pass (all players)",best set,0.9848,0.979,0.9898,0.9196,0.8704,0.951,3676,32969,343,628
-cross-match,"rifle, both pass (all players)",best set + sensitivity,0.9922,0.9884,0.9955,0.9675,0.9444,0.9828,3676,32969,343,628
-cross-match,"rifle, both pass (all players)",best + layer 1 rifle,0.9679,0.9604,0.9746,0.8142,0.7702,0.8653,3676,32969,343,628
-cross-match,"rifle, both pass (all players)",best + layer 1 rifle + sensitivity,0.9833,0.9788,0.9874,0.9022,0.879,0.9287,3676,32969,343,628
-cross-match,"rifle, both pass (all players)",layer 2 rifle alone,0.8123,0.7877,0.8363,0.2622,0.1877,0.3986,583,4824,248,625
-cross-match,"rifle, both pass (all players)",best set,0.9924,0.9886,0.9955,0.9646,0.9369,0.9827,583,4824,248,625
-cross-match,"rifle, both pass (all players)",best set + sensitivity,0.9956,0.9919,0.9984,0.9878,0.9743,0.997,583,4824,248,625
-cross-match,"rifle, both pass (all players)",best + layer 2 rifle,0.992,0.9887,0.9952,0.9583,0.9301,0.9808,583,4824,248,625
-cross-match,"rifle, both pass (all players)",best + layer 2 rifle + sensitivity,0.9964,0.9946,0.9981,0.982,0.9731,0.9932,583,4824,248,625
-cross-match,"smg, both pass (all players)",layer 1 smg alone,0.5305,0.4793,0.5846,0.0565,0.007,0.1219,245,1592,83,330
-cross-match,"smg, both pass (all players)",best set,0.9837,0.974,0.9923,0.9227,0.8641,0.9696,245,1592,83,330
-cross-match,"smg, both pass (all players)",best set + sensitivity,0.9924,0.9867,0.9971,0.9686,0.9226,0.9888,245,1592,83,330
-cross-match,"smg, both pass (all players)",best + layer 1 smg,0.9683,0.9469,0.9852,0.8361,0.6881,0.9525,245,1592,83,330
-cross-match,"smg, both pass (all players)",best + layer 1 smg + sensitivity,0.9834,0.9698,0.9931,0.9121,0.8156,0.979,245,1592,83,330
-cross-match,"pistol, both pass (all players)",layer 1 pistol alone,0.525,0.508,0.5415,0.0497,0.0418,0.0612,3731,33458,342,628
-cross-match,"pistol, both pass (all players)",best set,0.9844,0.9786,0.9896,0.9163,0.8664,0.9485,3731,33458,342,628
-cross-match,"pistol, both pass (all players)",best set + sensitivity,0.9919,0.9879,0.9954,0.9657,0.9419,0.9816,3731,33458,342,628
-cross-match,"pistol, both pass (all players)",best + layer 1 pistol,0.9699,0.9632,0.976,0.8415,0.8053,0.8736,3731,33458,342,628
-cross-match,"pistol, both pass (all players)",best + layer 1 pistol + sensitivity,0.9848,0.9807,0.9886,0.9218,0.9021,0.9433,3731,33458,342,628
-cross-match,"pistol, both pass (all players)",layer 2 pistol alone,0.7502,0.7223,0.7772,0.2571,0.2017,0.3204,549,4501,239,626
-cross-match,"pistol, both pass (all players)",best set,0.9929,0.9894,0.996,0.9673,0.9455,0.9866,549,4501,239,626
-cross-match,"pistol, both pass (all players)",best set + sensitivity,0.9956,0.9919,0.9985,0.9902,0.9779,0.9977,549,4501,239,626
-cross-match,"pistol, both pass (all players)",best + layer 2 pistol,0.9925,0.9893,0.9953,0.9656,0.9337,0.9825,549,4501,239,626
-cross-match,"pistol, both pass (all players)",best + layer 2 pistol + sensitivity,0.9961,0.9935,0.9981,0.9862,0.9722,0.9944,549,4501,239,626
-transfer,all pairs,layer 1 alone,0.6182,0.5795,0.6576,0.0982,0.062,0.1793,671,417761,46,628
-transfer,all pairs,best set,0.9671,0.9487,0.9824,0.8094,0.682,0.8915,671,417930,46,629
-transfer,all pairs,best set + sensitivity,0.9815,0.9704,0.9911,0.9069,0.8298,0.9467,671,417930,46,629
-transfer,all pairs,best + L1,0.9527,0.9339,0.9692,0.7197,0.6272,0.8305,671,417930,46,629
-transfer,all pairs,best + L1 + sensitivity,0.9737,0.9627,0.9835,0.8377,0.7839,0.9091,671,417930,46,629
-transfer,same map,layer 2 alone,0.7093,0.6387,0.776,0.1815,0.1147,0.3101,101,64987,41,628
-transfer,same map,layer 2 alone + sensitivity,0.8144,0.7605,0.8681,0.3772,0.3026,0.5477,101,64987,41,628
-transfer,same map,occupancy alone,0.6894,0.6269,0.7512,0.1319,0.0448,0.2709,101,64987,41,628
-transfer,same map,fights alone,0.5948,0.5276,0.668,0.1456,0.0854,0.2256,101,64987,41,628
-transfer,same map,routes alone,0.7206,0.6475,0.7922,0.1859,0.1141,0.3409,101,64987,41,628
-transfer,same map,layer 1 alone,0.5762,0.5226,0.6403,0.09,0.0213,0.1787,101,64987,41,628
-transfer,same map,best set,0.9844,0.9733,0.9943,0.9336,0.8378,0.9834,101,65023,41,629
-transfer,same map,best set + sensitivity,0.9846,0.9658,0.9977,0.945,0.6943,0.9939,101,65023,41,629
-transfer,same map,best + L2,0.9824,0.9715,0.992,0.8993,0.8195,0.9636,101,65023,41,629
-transfer,same map,best + L2 + sensitivity,0.9893,0.981,0.9964,0.9522,0.8761,0.9872,101,65023,41,629
-transfer,same map,best + L1 + L2,0.9659,0.9502,0.9808,0.8572,0.6802,0.9096,101,65023,41,629
-transfer,same map,best + L1 + L2 + sensitivity,0.9813,0.972,0.9905,0.8846,0.8028,0.9551,101,65023,41,629
-transfer,same map,best + L1,0.966,0.9504,0.9814,0.7748,0.664,0.9215,101,65023,41,629
-transfer,same map,best + L1 + sensitivity,0.9783,0.9654,0.9904,0.8421,0.8042,0.9604,101,65023,41,629
-transfer,"sniper, both pass (sniper players)",layer 1 sniper alone,0.577,0.5432,0.6148,0.0739,0.0208,0.1912,110,12071,7,105
-transfer,"sniper, both pass (sniper players)",best set,0.9546,0.9113,0.9926,0.6717,0.4075,0.9678,110,12071,7,105
-transfer,"sniper, both pass (sniper players)",best set + sensitivity,0.9846,0.9633,0.9991,0.8865,0.7143,0.9978,110,12071,7,105
-transfer,"sniper, both pass (sniper players)",best + layer 1 sniper,0.9462,0.9008,0.9802,0.7088,0.5433,0.9097,110,12071,7,105
-transfer,"sniper, both pass (sniper players)",best + layer 1 sniper + sensitivity,0.9821,0.9595,0.9953,0.8931,0.7824,0.9843,110,12071,7,105
-transfer,"rifle, both pass (all players)",layer 1 rifle alone,0.574,0.5256,0.6238,0.0535,0.03,0.118,665,410622,46,628
-transfer,"rifle, both pass (all players)",best set,0.968,0.9502,0.9834,0.8174,0.6956,0.9045,665,410622,46,628
-transfer,"rifle, both pass (all players)",best set + sensitivity,0.9818,0.9707,0.9915,0.9091,0.827,0.952,665,410622,46,628
-transfer,"rifle, both pass (all players)",best + layer 1 rifle,0.9476,0.9285,0.9666,0.6769,0.5909,0.8316,665,410622,46,628
-transfer,"rifle, both pass (all players)",best + layer 1 rifle + sensitivity,0.9711,0.9605,0.982,0.8158,0.7506,0.9104,665,410622,46,628
-transfer,"rifle, both pass (all players)",layer 2 rifle alone,0.6953,0.622,0.7659,0.0903,0.0549,0.2838,98,60952,41,627
-transfer,"rifle, both pass (all players)",best set,0.9838,0.9721,0.9942,0.9311,0.8187,0.9833,98,60952,41,627
-transfer,"rifle, both pass (all players)",best set + sensitivity,0.9839,0.965,0.9976,0.9439,0.6916,0.9936,98,60952,41,627
-transfer,"rifle, both pass (all players)",best + layer 2 rifle,0.9817,0.9705,0.9924,0.9262,0.8297,0.9619,98,60952,41,627
-transfer,"rifle, both pass (all players)",best + layer 2 rifle + sensitivity,0.9895,0.9823,0.9964,0.9534,0.8495,0.9844,98,60952,41,627
-transfer,"smg, both pass (all players)",layer 1 smg alone,0.4113,0.3296,0.5205,0.0156,0.0018,0.1511,29,15236,10,330
-transfer,"smg, both pass (all players)",best set,0.961,0.9157,0.9938,0.853,0.5659,0.9858,29,15236,10,330
-transfer,"smg, both pass (all players)",best set + sensitivity,0.9813,0.9612,0.9981,0.9198,0.7812,0.9954,29,15236,10,330
-transfer,"smg, both pass (all players)",best + layer 1 smg,0.9229,0.876,0.9767,0.6935,0.5565,0.9113,29,15236,10,330
-transfer,"smg, both pass (all players)",best + layer 1 smg + sensitivity,0.9585,0.9253,0.9908,0.8374,0.7339,0.9706,29,15236,10,330
-transfer,"pistol, both pass (all players)",layer 1 pistol alone,0.5466,0.5132,0.5842,0.0729,0.0478,0.1124,669,416251,46,628
-transfer,"pistol, both pass (all players)",best set,0.9669,0.9487,0.9823,0.8083,0.6812,0.891,669,416251,46,628
-transfer,"pistol, both pass (all players)",best set + sensitivity,0.9814,0.9704,0.991,0.9065,0.8292,0.9463,669,416251,46,628
-transfer,"pistol, both pass (all players)",best + layer 1 pistol,0.9529,0.9313,0.9702,0.7748,0.6039,0.8606,669,416251,46,628
-transfer,"pistol, both pass (all players)",best + layer 1 pistol + sensitivity,0.974,0.9614,0.9849,0.8652,0.7536,0.9275,669,416251,46,628
-transfer,"pistol, both pass (all players)",layer 2 pistol alone,0.6522,0.584,0.7226,0.139,0.0583,0.2388,93,57987,39,627
-transfer,"pistol, both pass (all players)",best set,0.9848,0.9724,0.9953,0.9522,0.7937,0.9842,93,57987,39,627
-transfer,"pistol, both pass (all players)",best set + sensitivity,0.9836,0.9634,0.998,0.9635,0.6724,0.9944,93,57987,39,627
-transfer,"pistol, both pass (all players)",best + layer 2 pistol,0.9812,0.9692,0.9917,0.9223,0.7524,0.9667,93,57987,39,627
-transfer,"pistol, both pass (all players)",best + layer 2 pistol + sensitivity,0.9866,0.9742,0.9962,0.9325,0.8413,0.9877,93,57987,39,627
+test,pairs,layer,features,auc,auc_lo,auc_hi,detect,detect_lo,detect_hi,pos,neg,pos_players,players
+all,all pairs,none,layer 1 alone,0.58,0.5663,0.593,0.095,0.08,0.1116,5417,48711,620,628
+all,all pairs,none,best set,0.9868,0.9825,0.9908,0.9368,0.9071,0.9577,5417,48753,620,629
+all,all pairs,none,best set + sensitivity,0.9934,0.9903,0.9959,0.976,0.9603,0.9864,5417,48753,620,629
+all,all pairs,none,best + L1,0.9736,0.9685,0.9786,0.8695,0.8297,0.8966,5417,48753,620,629
+all,all pairs,none,best + L1 + sensitivity,0.9867,0.9837,0.9898,0.9346,0.9148,0.953,5417,48753,620,629
+all,same map,none,layer 2 alone,0.7987,0.7753,0.8208,0.3145,0.2435,0.426,617,16969,253,628
+all,same map,none,layer 2 alone + sensitivity,0.8803,0.8625,0.8969,0.5234,0.45,0.6283,617,16969,253,628
+all,same map,none,occupancy alone,0.791,0.768,0.8146,0.2954,0.2138,0.3764,617,16969,253,628
+all,same map,none,fights alone,0.6194,0.5927,0.6473,0.1258,0.101,0.1623,617,16969,253,628
+all,same map,none,routes alone,0.8234,0.8015,0.8447,0.3562,0.2637,0.4001,617,16969,253,628
+all,same map,none,layer 1 alone,0.5641,0.5403,0.589,0.0886,0.06,0.1171,617,16969,253,628
+all,same map,none,best set,0.9904,0.9865,0.9938,0.9541,0.9282,0.9719,617,16984,253,629
+all,same map,none,best set + sensitivity,0.9947,0.991,0.9976,0.9836,0.9689,0.991,617,16984,253,629
+all,same map,none,best + L2,0.9903,0.9869,0.9935,0.9501,0.9268,0.9716,617,16984,253,629
+all,same map,none,best + L2 + sensitivity,0.9954,0.9933,0.9973,0.98,0.9688,0.9892,617,16984,253,629
+all,same map,none,best + L1 + L2,0.9764,0.9705,0.9822,0.8748,0.8193,0.9177,617,16984,253,629
+all,same map,none,best + L1 + L2 + sensitivity,0.9881,0.9845,0.9914,0.9359,0.9055,0.9611,617,16984,253,629
+all,same map,none,best + L1,0.975,0.9688,0.9811,0.8713,0.8301,0.9054,617,16984,253,629
+all,same map,none,best + L1 + sensitivity,0.9876,0.9836,0.9912,0.9435,0.9089,0.9573,617,16984,253,629
+all,"sniper, both pass (sniper players)",1,layer 1 sniper alone,0.547,0.5151,0.5811,0.0664,0.04,0.093,989,1280,102,105
+all,"sniper, both pass (sniper players)",1,best set,0.9819,0.9696,0.9912,0.9172,0.8181,0.9735,989,1280,102,105
+all,"sniper, both pass (sniper players)",1,best set + sensitivity,0.9919,0.9847,0.997,0.9727,0.9329,0.993,989,1280,102,105
+all,"sniper, both pass (sniper players)",1,best + layer 1 sniper,0.9695,0.9528,0.9828,0.832,0.7358,0.9216,989,1280,102,105
+all,"sniper, both pass (sniper players)",1,best + layer 1 sniper + sensitivity,0.9858,0.9756,0.9938,0.9438,0.8768,0.9736,989,1280,102,105
+all,"sniper, both pass (sniper players)",2,layer 2 sniper alone,0.6444,0.5621,0.7328,0.2303,0.1077,0.3567,104,317,39,101
+all,"sniper, both pass (sniper players)",2,best set,0.9841,0.9682,0.9963,0.9338,0.8481,0.9914,104,317,39,101
+all,"sniper, both pass (sniper players)",2,best set + sensitivity,0.9934,0.9833,0.9995,0.9779,0.9415,1.0,104,317,39,101
+all,"sniper, both pass (sniper players)",2,best + layer 2 sniper,0.9866,0.973,0.9973,0.9432,0.8585,0.997,104,317,39,101
+all,"sniper, both pass (sniper players)",2,best + layer 2 sniper + sensitivity,0.9946,0.9857,0.9998,0.9905,0.9542,1.0,104,317,39,101
+all,"rifle, both pass (all players)",1,layer 1 rifle alone,0.5597,0.544,0.575,0.0559,0.0441,0.0693,5307,47652,612,628
+all,"rifle, both pass (all players)",1,best set,0.9871,0.9829,0.9911,0.9382,0.9099,0.9591,5307,47652,612,628
+all,"rifle, both pass (all players)",1,best set + sensitivity,0.9936,0.9905,0.9961,0.9777,0.9631,0.987,5307,47652,612,628
+all,"rifle, both pass (all players)",1,best + layer 1 rifle,0.97,0.9641,0.9754,0.8414,0.7975,0.8772,5307,47652,612,628
+all,"rifle, both pass (all players)",1,best + layer 1 rifle + sensitivity,0.9848,0.9813,0.9882,0.9207,0.8928,0.9407,5307,47652,612,628
+all,"rifle, both pass (all players)",2,layer 2 rifle alone,0.8058,0.7828,0.8292,0.2645,0.1976,0.3936,583,15572,248,627
+all,"rifle, both pass (all players)",2,best set,0.9897,0.9855,0.9935,0.9515,0.919,0.97,583,15572,248,627
+all,"rifle, both pass (all players)",2,best set + sensitivity,0.9943,0.9903,0.9974,0.9827,0.9642,0.9908,583,15572,248,627
+all,"rifle, both pass (all players)",2,best + layer 2 rifle,0.9891,0.9851,0.9928,0.941,0.9087,0.9681,583,15572,248,627
+all,"rifle, both pass (all players)",2,best + layer 2 rifle + sensitivity,0.9949,0.9926,0.997,0.9755,0.9627,0.988,583,15572,248,627
+all,"smg, both pass (all players)",1,layer 1 smg alone,0.5149,0.4692,0.5614,0.0674,0.0166,0.1034,366,2538,134,330
+all,"smg, both pass (all players)",1,best set,0.9864,0.979,0.9933,0.935,0.9005,0.9726,366,2538,134,330
+all,"smg, both pass (all players)",1,best set + sensitivity,0.9939,0.9894,0.9976,0.9807,0.9554,0.9928,366,2538,134,330
+all,"smg, both pass (all players)",1,best + layer 1 smg,0.9701,0.9537,0.9838,0.8325,0.7191,0.939,366,2538,134,330
+all,"smg, both pass (all players)",1,best + layer 1 smg + sensitivity,0.9852,0.9744,0.9934,0.9224,0.8179,0.9808,366,2538,134,330
+all,"pistol, both pass (all players)",1,layer 1 pistol alone,0.5053,0.4926,0.5175,0.0514,0.0429,0.0581,5388,48346,618,628
+all,"pistol, both pass (all players)",1,best set,0.9868,0.9824,0.9908,0.9364,0.9055,0.9576,5388,48346,618,628
+all,"pistol, both pass (all players)",1,best set + sensitivity,0.9933,0.9903,0.9959,0.9758,0.9593,0.9863,5388,48346,618,628
+all,"pistol, both pass (all players)",1,best + layer 1 pistol,0.9717,0.9664,0.9769,0.8563,0.8246,0.8858,5388,48346,618,628
+all,"pistol, both pass (all players)",1,best + layer 1 pistol + sensitivity,0.9861,0.9828,0.9893,0.933,0.9162,0.9511,5388,48346,618,628
+all,"pistol, both pass (all players)",2,layer 2 pistol alone,0.7173,0.688,0.7452,0.2283,0.1869,0.2862,549,14982,239,627
+all,"pistol, both pass (all players)",2,best set,0.9907,0.9868,0.9942,0.9565,0.9317,0.9741,549,14982,239,627
+all,"pistol, both pass (all players)",2,best set + sensitivity,0.9945,0.9902,0.9977,0.9857,0.9695,0.992,549,14982,239,627
+all,"pistol, both pass (all players)",2,best + layer 2 pistol,0.9891,0.9852,0.9926,0.9485,0.9124,0.9693,549,14982,239,627
+all,"pistol, both pass (all players)",2,best + layer 2 pistol + sensitivity,0.9944,0.9914,0.9969,0.9776,0.963,0.9894,549,14982,239,627
+cross-match,all pairs,none,layer 1 alone,0.6042,0.5883,0.6192,0.0989,0.0798,0.118,3750,33711,344,628
+cross-match,all pairs,none,best set,0.9845,0.9788,0.9897,0.9168,0.8679,0.9485,3750,33750,344,629
+cross-match,all pairs,none,best set + sensitivity,0.9919,0.988,0.9954,0.9661,0.9426,0.982,3750,33750,344,629
+cross-match,all pairs,none,best + L1,0.9723,0.9659,0.9782,0.8474,0.8025,0.8899,3750,33750,344,629
+cross-match,all pairs,none,best + L1 + sensitivity,0.9856,0.9819,0.9894,0.9254,0.894,0.9463,3750,33750,344,629
+cross-match,same map,none,layer 2 alone,0.8144,0.7921,0.8371,0.3194,0.2492,0.4614,617,5131,253,627
+cross-match,same map,none,layer 2 alone + sensitivity,0.8895,0.8733,0.9059,0.5393,0.4714,0.6596,617,5131,253,627
+cross-match,same map,none,occupancy alone,0.7968,0.7724,0.8199,0.2955,0.2148,0.3792,617,5131,253,627
+cross-match,same map,none,fights alone,0.6507,0.625,0.677,0.1446,0.1139,0.1866,617,5131,253,627
+cross-match,same map,none,routes alone,0.8175,0.7954,0.8397,0.3403,0.2428,0.3927,617,5131,253,627
+cross-match,same map,none,layer 1 alone,0.6163,0.5906,0.6423,0.1136,0.0743,0.1482,617,5131,253,627
+cross-match,same map,none,best set,0.9928,0.9894,0.9957,0.9657,0.942,0.9827,617,5137,253,628
+cross-match,same map,none,best set + sensitivity,0.9959,0.9925,0.9985,0.9881,0.9779,0.9971,617,5137,253,628
+cross-match,same map,none,best + L2,0.9931,0.9902,0.9956,0.9646,0.943,0.9834,617,5137,253,628
+cross-match,same map,none,best + L2 + sensitivity,0.9968,0.9951,0.9983,0.9864,0.9773,0.9941,617,5137,253,628
+cross-match,same map,none,best + L1 + L2,0.9834,0.9784,0.9881,0.9048,0.8617,0.9446,617,5137,253,628
+cross-match,same map,none,best + L1 + L2 + sensitivity,0.9918,0.9892,0.9944,0.9517,0.9295,0.9759,617,5137,253,628
+cross-match,same map,none,best + L1,0.982,0.9769,0.987,0.9029,0.8641,0.9325,617,5137,253,628
+cross-match,same map,none,best + L1 + sensitivity,0.9911,0.988,0.9942,0.9597,0.9319,0.9719,617,5137,253,628
+cross-match,"sniper, both pass (sniper players)",1,layer 1 sniper alone,0.548,0.4987,0.5955,0.0708,0.0416,0.1064,702,946,56,105
+cross-match,"sniper, both pass (sniper players)",1,best set,0.9794,0.9642,0.9903,0.8953,0.7787,0.9592,702,946,56,105
+cross-match,"sniper, both pass (sniper players)",1,best set + sensitivity,0.9912,0.983,0.9971,0.9662,0.898,0.9916,702,946,56,105
+cross-match,"sniper, both pass (sniper players)",1,best + layer 1 sniper,0.967,0.947,0.9807,0.8023,0.6844,0.8972,702,946,56,105
+cross-match,"sniper, both pass (sniper players)",1,best + layer 1 sniper + sensitivity,0.9847,0.972,0.9928,0.9302,0.8651,0.9661,702,946,56,105
+cross-match,"sniper, both pass (sniper players)",2,layer 2 sniper alone,0.6804,0.5847,0.7706,0.2624,0.1152,0.4177,104,141,39,90
+cross-match,"sniper, both pass (sniper players)",2,best set,0.9841,0.968,0.9957,0.922,0.8084,0.9876,104,141,39,90
+cross-match,"sniper, both pass (sniper players)",2,best set + sensitivity,0.9945,0.9866,0.9997,0.9787,0.9181,1.0,104,141,39,90
+cross-match,"sniper, both pass (sniper players)",2,best + layer 2 sniper,0.9862,0.9715,0.9967,0.9362,0.8322,0.9928,104,141,39,90
+cross-match,"sniper, both pass (sniper players)",2,best + layer 2 sniper + sensitivity,0.9939,0.9851,0.9996,0.9787,0.9166,1.0,104,141,39,90
+cross-match,"rifle, both pass (all players)",1,layer 1 rifle alone,0.5734,0.5509,0.5932,0.0529,0.0394,0.0701,3676,32969,343,628
+cross-match,"rifle, both pass (all players)",1,best set,0.9848,0.979,0.9898,0.9196,0.8704,0.951,3676,32969,343,628
+cross-match,"rifle, both pass (all players)",1,best set + sensitivity,0.9922,0.9884,0.9955,0.9675,0.9444,0.9828,3676,32969,343,628
+cross-match,"rifle, both pass (all players)",1,best + layer 1 rifle,0.9678,0.9604,0.9746,0.8163,0.768,0.8615,3676,32969,343,628
+cross-match,"rifle, both pass (all players)",1,best + layer 1 rifle + sensitivity,0.9833,0.9788,0.9874,0.9022,0.8813,0.9297,3676,32969,343,628
+cross-match,"rifle, both pass (all players)",2,layer 2 rifle alone,0.8123,0.7877,0.8363,0.2622,0.1877,0.3986,583,4824,248,625
+cross-match,"rifle, both pass (all players)",2,best set,0.9924,0.9886,0.9955,0.9646,0.9369,0.9827,583,4824,248,625
+cross-match,"rifle, both pass (all players)",2,best set + sensitivity,0.9956,0.9919,0.9984,0.9878,0.9743,0.997,583,4824,248,625
+cross-match,"rifle, both pass (all players)",2,best + layer 2 rifle,0.992,0.9887,0.9952,0.9583,0.9301,0.9808,583,4824,248,625
+cross-match,"rifle, both pass (all players)",2,best + layer 2 rifle + sensitivity,0.9964,0.9946,0.9981,0.982,0.9731,0.9932,583,4824,248,625
+cross-match,"smg, both pass (all players)",1,layer 1 smg alone,0.5304,0.4783,0.5867,0.0509,0.0085,0.1144,245,1592,83,330
+cross-match,"smg, both pass (all players)",1,best set,0.9837,0.974,0.9923,0.9227,0.8641,0.9696,245,1592,83,330
+cross-match,"smg, both pass (all players)",1,best set + sensitivity,0.9924,0.9867,0.9971,0.9686,0.9226,0.9888,245,1592,83,330
+cross-match,"smg, both pass (all players)",1,best + layer 1 smg,0.9685,0.9471,0.9854,0.8367,0.6993,0.9489,245,1592,83,330
+cross-match,"smg, both pass (all players)",1,best + layer 1 smg + sensitivity,0.9838,0.9703,0.9936,0.919,0.8141,0.9801,245,1592,83,330
+cross-match,"pistol, both pass (all players)",1,layer 1 pistol alone,0.5253,0.5081,0.5418,0.0536,0.041,0.0645,3731,33458,342,628
+cross-match,"pistol, both pass (all players)",1,best set,0.9844,0.9786,0.9896,0.9163,0.8664,0.9485,3731,33458,342,628
+cross-match,"pistol, both pass (all players)",1,best set + sensitivity,0.9919,0.9879,0.9954,0.9657,0.9419,0.9816,3731,33458,342,628
+cross-match,"pistol, both pass (all players)",1,best + layer 1 pistol,0.9699,0.9633,0.9761,0.8411,0.8021,0.874,3731,33458,342,628
+cross-match,"pistol, both pass (all players)",1,best + layer 1 pistol + sensitivity,0.9848,0.9808,0.9886,0.9213,0.9005,0.9424,3731,33458,342,628
+cross-match,"pistol, both pass (all players)",2,layer 2 pistol alone,0.7502,0.7223,0.7772,0.2571,0.2017,0.3204,549,4501,239,626
+cross-match,"pistol, both pass (all players)",2,best set,0.9929,0.9894,0.996,0.9673,0.9455,0.9866,549,4501,239,626
+cross-match,"pistol, both pass (all players)",2,best set + sensitivity,0.9956,0.9919,0.9985,0.9902,0.9779,0.9977,549,4501,239,626
+cross-match,"pistol, both pass (all players)",2,best + layer 2 pistol,0.9925,0.9893,0.9953,0.9656,0.9337,0.9825,549,4501,239,626
+cross-match,"pistol, both pass (all players)",2,best + layer 2 pistol + sensitivity,0.9961,0.9935,0.9981,0.9862,0.9722,0.9944,549,4501,239,626
+transfer,all pairs,none,layer 1 alone,0.6205,0.5805,0.6598,0.1044,0.0642,0.1654,671,417761,46,628
+transfer,all pairs,none,best set,0.9671,0.9487,0.9824,0.8094,0.682,0.8915,671,417930,46,629
+transfer,all pairs,none,best set + sensitivity,0.9815,0.9704,0.9911,0.9069,0.8298,0.9467,671,417930,46,629
+transfer,all pairs,none,best + L1,0.9525,0.934,0.9692,0.7296,0.6275,0.8268,671,417930,46,629
+transfer,all pairs,none,best + L1 + sensitivity,0.9737,0.9627,0.9835,0.8405,0.784,0.9075,671,417930,46,629
+transfer,same map,none,layer 2 alone,0.7093,0.6387,0.776,0.1815,0.1147,0.3101,101,64987,41,628
+transfer,same map,none,layer 2 alone + sensitivity,0.8144,0.7605,0.8681,0.3772,0.3026,0.5477,101,64987,41,628
+transfer,same map,none,occupancy alone,0.6894,0.6269,0.7512,0.1319,0.0448,0.2709,101,64987,41,628
+transfer,same map,none,fights alone,0.5948,0.5276,0.668,0.1456,0.0854,0.2256,101,64987,41,628
+transfer,same map,none,routes alone,0.7206,0.6475,0.7922,0.1859,0.1141,0.3409,101,64987,41,628
+transfer,same map,none,layer 1 alone,0.5816,0.5279,0.6447,0.0964,0.0271,0.1852,101,64987,41,628
+transfer,same map,none,best set,0.9844,0.9733,0.9943,0.9336,0.8378,0.9834,101,65023,41,629
+transfer,same map,none,best set + sensitivity,0.9846,0.9658,0.9977,0.945,0.6943,0.9939,101,65023,41,629
+transfer,same map,none,best + L2,0.9824,0.9715,0.992,0.8993,0.8195,0.9636,101,65023,41,629
+transfer,same map,none,best + L2 + sensitivity,0.9893,0.981,0.9964,0.9522,0.8761,0.9872,101,65023,41,629
+transfer,same map,none,best + L1 + L2,0.9666,0.9515,0.9811,0.857,0.7084,0.9066,101,65023,41,629
+transfer,same map,none,best + L1 + L2 + sensitivity,0.9817,0.9727,0.9907,0.9024,0.8167,0.9552,101,65023,41,629
+transfer,same map,none,best + L1,0.9668,0.9518,0.9815,0.7752,0.6895,0.9164,101,65023,41,629
+transfer,same map,none,best + L1 + sensitivity,0.9788,0.9665,0.9905,0.8678,0.8144,0.9584,101,65023,41,629
+transfer,"sniper, both pass (sniper players)",1,layer 1 sniper alone,0.5846,0.5468,0.6253,0.0757,0.0217,0.1891,110,12071,7,105
+transfer,"sniper, both pass (sniper players)",1,best set,0.9546,0.9113,0.9926,0.6717,0.4075,0.9678,110,12071,7,105
+transfer,"sniper, both pass (sniper players)",1,best set + sensitivity,0.9846,0.9633,0.9991,0.8865,0.7143,0.9978,110,12071,7,105
+transfer,"sniper, both pass (sniper players)",1,best + layer 1 sniper,0.9462,0.9012,0.9797,0.6964,0.5391,0.909,110,12071,7,105
+transfer,"sniper, both pass (sniper players)",1,best + layer 1 sniper + sensitivity,0.9821,0.9599,0.9951,0.8864,0.7844,0.9847,110,12071,7,105
+transfer,"rifle, both pass (all players)",1,layer 1 rifle alone,0.5748,0.5256,0.6258,0.0547,0.0311,0.1164,665,410622,46,628
+transfer,"rifle, both pass (all players)",1,best set,0.968,0.9502,0.9834,0.8174,0.6956,0.9045,665,410622,46,628
+transfer,"rifle, both pass (all players)",1,best set + sensitivity,0.9818,0.9707,0.9915,0.9091,0.827,0.952,665,410622,46,628
+transfer,"rifle, both pass (all players)",1,best + layer 1 rifle,0.9479,0.9294,0.9667,0.6749,0.6011,0.8357,665,410622,46,628
+transfer,"rifle, both pass (all players)",1,best + layer 1 rifle + sensitivity,0.9712,0.9609,0.9821,0.8132,0.7594,0.9125,665,410622,46,628
+transfer,"rifle, both pass (all players)",2,layer 2 rifle alone,0.6953,0.622,0.7659,0.0903,0.0549,0.2838,98,60952,41,627
+transfer,"rifle, both pass (all players)",2,best set,0.9838,0.9721,0.9942,0.9311,0.8187,0.9833,98,60952,41,627
+transfer,"rifle, both pass (all players)",2,best set + sensitivity,0.9839,0.965,0.9976,0.9439,0.6916,0.9936,98,60952,41,627
+transfer,"rifle, both pass (all players)",2,best + layer 2 rifle,0.9817,0.9705,0.9924,0.9262,0.8297,0.9619,98,60952,41,627
+transfer,"rifle, both pass (all players)",2,best + layer 2 rifle + sensitivity,0.9895,0.9823,0.9964,0.9534,0.8495,0.9844,98,60952,41,627
+transfer,"smg, both pass (all players)",1,layer 1 smg alone,0.4275,0.3425,0.5465,0.015,0.0016,0.1759,29,15236,10,330
+transfer,"smg, both pass (all players)",1,best set,0.961,0.9157,0.9938,0.853,0.5659,0.9858,29,15236,10,330
+transfer,"smg, both pass (all players)",1,best set + sensitivity,0.9813,0.9612,0.9981,0.9198,0.7812,0.9954,29,15236,10,330
+transfer,"smg, both pass (all players)",1,best + layer 1 smg,0.9243,0.8771,0.9779,0.695,0.5538,0.9225,29,15236,10,330
+transfer,"smg, both pass (all players)",1,best + layer 1 smg + sensitivity,0.9592,0.9252,0.9913,0.8375,0.7308,0.9702,29,15236,10,330
+transfer,"pistol, both pass (all players)",1,layer 1 pistol alone,0.5509,0.5157,0.5902,0.066,0.0484,0.1071,669,416251,46,628
+transfer,"pistol, both pass (all players)",1,best set,0.9669,0.9487,0.9823,0.8083,0.6812,0.891,669,416251,46,628
+transfer,"pistol, both pass (all players)",1,best set + sensitivity,0.9814,0.9704,0.991,0.9065,0.8292,0.9463,669,416251,46,628
+transfer,"pistol, both pass (all players)",1,best + layer 1 pistol,0.9521,0.9307,0.9694,0.7768,0.5939,0.8559,669,416251,46,628
+transfer,"pistol, both pass (all players)",1,best + layer 1 pistol + sensitivity,0.9736,0.9609,0.9845,0.8573,0.763,0.9241,669,416251,46,628
+transfer,"pistol, both pass (all players)",2,layer 2 pistol alone,0.6522,0.584,0.7226,0.139,0.0583,0.2388,93,57987,39,627
+transfer,"pistol, both pass (all players)",2,best set,0.9848,0.9724,0.9953,0.9522,0.7937,0.9842,93,57987,39,627
+transfer,"pistol, both pass (all players)",2,best set + sensitivity,0.9836,0.9634,0.998,0.9635,0.6724,0.9944,93,57987,39,627
+transfer,"pistol, both pass (all players)",2,best + layer 2 pistol,0.9812,0.9692,0.9917,0.9223,0.7524,0.9667,93,57987,39,627
+transfer,"pistol, both pass (all players)",2,best + layer 2 pistol + sensitivity,0.9866,0.9742,0.9962,0.9325,0.8413,0.9877,93,57987,39,627

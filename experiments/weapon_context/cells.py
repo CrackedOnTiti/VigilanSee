@@ -39,10 +39,13 @@ Layer 1, per weapon class (five blocks of counts, and a sixth for the sniper cla
   dist_dealt   distance (x, y, z) between the player and his victim at each damage he deals (hurt events
                with him as actor), histogram DIST_EDGES
   dist_taken   the same at each damage he takes from a player (world damage left out)
+  shots        every shot block counts only the shots on a live, alive tick of his (as the presence counts):
+               shots after the round end no longer count (fix after Keyne's check on #216)
   shot_speed   his horizontal speed at each shot, histogram SPEED_EDGES (20 = still, 150 = walk)
   shot_crouch  shots ducking and not ducking
   bursts       shots per engagement: shots of one class less than BURST_GAP = 32 ticks (0.5 s) apart form one
-               burst (the shot events have no target, so the gap rule alone is used); length 1..10, 11+
+               burst (the shot events have no target, so the gap rule alone is used); length 1..10, 11+.
+               The cut-off is strict: shots exactly 32 ticks apart start a new burst
   first_damage time from the round's first live tick to his first damage dealt or taken from a player in
                that round, histogram FIRST_EDGES (seconds); the class held at that damage
   still        sniper only: live, alive ticks holding it while still (< 20 u/s) and while moving
@@ -82,6 +85,8 @@ Runs and sets, on the three tests (all, cross-match, transfer), paired on the sa
                rule), for Layer 1 (full pairs) and Layer 2 (same map), with best and best + layer. Drop =
                transfer AUC minus same-players AUC, interval from the same draws (groups.drop).
 Every row gives pairs (positive, negative) and players. Report only, no conclusion.
+results.csv has a layer column: 1 or 2 on the per-class rows (the layer of the block: each block has its own
+best set baseline on its own pairs), none on the full-pairs and same-map rows.
 
 Usage (repo root, after experiments/tick_features/run.py --full-dataset and experiments/mouse_sensitivity/
 run.py --full-dataset):
@@ -104,7 +109,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 EXP = ROOT / "experiments"
 OUT = HERE / "cells"
-CACHE = ROOT / "data" / "weapon_context" / "cells_v2"
+CACHE = ROOT / "data" / "weapon_context" / "cells_v3"  # v2: bursts joined at 32 ticks, post-round shots
 
 
 def _load(name: str, path: Path):
@@ -142,13 +147,13 @@ def hist(values, edges) -> np.ndarray:
 def burst_lengths(ticks: np.ndarray, classes: np.ndarray) -> dict[str, np.ndarray]:
     """Per class: histogram of burst lengths (1..10, 11+).
 
-    A burst ends at a gap > BURST_GAP or at a class change."""
+    A burst ends at a gap of BURST_GAP ticks or more, or at a class change."""
     out = {c: np.zeros(BURST_BINS) for c in FIVE}
     if not len(ticks):
         return out
     order = np.argsort(ticks, kind="stable")
     ticks, classes = ticks[order], classes[order]
-    start = np.r_[True, (np.diff(ticks) > BURST_GAP) | (classes[1:] != classes[:-1])]
+    start = np.r_[True, (np.diff(ticks) >= BURST_GAP) | (classes[1:] != classes[:-1])]
     ids = np.cumsum(start) - 1
     lengths = np.bincount(ids)
     for b, length in enumerate(lengths):
@@ -156,6 +161,12 @@ def burst_lengths(ticks: np.ndarray, classes: np.ndarray) -> dict[str, np.ndarra
         if c in out:
             out[c][min(length, BURST_BINS) - 1] += 1
     return out
+
+
+def live_shots(shots: pd.DataFrame, rows: pd.DataFrame) -> pd.DataFrame:
+    """The shots whose shooter's tick row (rows, aligned with shots) is live and alive, as the presence
+    counts: a shot with no tick row, after the round end or while dead is dropped."""
+    return shots[rows["live_alive"].astype("boolean").fillna(False).to_numpy(bool)]
 
 
 def grid_counts(x: np.ndarray, y: np.ndarray) -> Counter:
@@ -196,6 +207,7 @@ def map_records(folder: Path) -> dict:
     shot_rows = key.reindex(list(zip(shots["steamid"], shots["tick"], strict=True)))
     shots = shots.assign(five=shot_rows["five"].to_numpy(), speed=shot_rows["speed"].to_numpy(float),
                          ducking=shot_rows["ducking"].to_numpy(dtype=object))
+    shots = live_shots(shots, shot_rows)
     paths = f.opening_paths(t, e)
     out = {}
     for sid, rows in t.groupby("steamid", observed=True):
@@ -538,7 +550,13 @@ def score(resamples: int) -> None:
     groups = wc._load("followups_groups", EXP / "full_dataset" / "followups" / "groups.py")
     groups.tf = tf
     tf.use_full_dataset(EXP / "full_dataset")
-    obs, features, tick = tf.load_observations()
+    # the 250-map run's observations from its cache: data/full_dataset/ now also holds the all-maps stream
+    # (the all-maps mode, experiments/full_dataset_all/, loads every usable map instead)
+    if getattr(tf, "ALL_MAPS", False):
+        obs, features, tick = tf.load_observations()
+    else:
+        frozen = wc._load("followups_frozen", EXP / "full_dataset" / "followups" / "frozen.py")
+        obs, features, tick = frozen.load()
     if obs["match"].str.contains(wc.HELD_OUT).any():
         raise SystemExit("held-out map in the observations")
     ids, player = np.unique(obs["player"], return_inverse=True)
@@ -628,7 +646,7 @@ def evaluate(tf, z, r, on, name, best, snipers, obs, a, b, counts) -> tuple[list
     def dist(spec):
         return spec[1] if isinstance(spec, tuple) else tf.set_distance(z, spec)
 
-    def run(subset: str, sets: dict, keep: np.ndarray, pairs_to: list[tuple[str, str]]):
+    def run(subset: str, sets: dict, keep: np.ndarray, pairs_to: list[tuple[str, str]], layer: str = "none"):
         o = _sub(on, keep)
         d = {}
         for label, spec in sets.items():
@@ -636,7 +654,8 @@ def evaluate(tf, z, r, on, name, best, snipers, obs, a, b, counts) -> tuple[list
             if not isinstance(spec, tuple):
                 d[f"{label} + sensitivity"] = tf.set_distance(z, [*spec, *sens])[keep]
         for label, values in d.items():
-            rows.append({"test": name, "pairs": subset, "features": label, **tf.measure(values, **o)})
+            rows.append({"test": name, "pairs": subset, "layer": layer, "features": label,
+                         **tf.measure(values, **o)})
         for new, old in pairs_to:
             for suffix in ("", " + sensitivity"):
                 if new + suffix in d and old + suffix in d:
@@ -667,7 +686,7 @@ def evaluate(tf, z, r, on, name, best, snipers, obs, a, b, counts) -> tuple[list
             run(f"{c}, both pass ({'sniper players' if c == 'sniper' else 'all players'})",
                 {f"{layer} {c} alone": ("raw", r[f"{g} {c}"] if g == "layer1" else z[f"{g} {c}"].to_numpy()),
                  "best set": best, f"best + {layer} {c}": [*best, f"{g} {c}"]},
-                keep, [(f"best + {layer} {c}", "best set")])
+                keep, [(f"best + {layer} {c}", "best set")], layer=layer.removeprefix("layer "))
     change = {"best set": d_full["best set"], "layer 1": d_full["layer 1 alone"],
               "best + L1": d_full["best + L1"],
               "layer 2 (same map)": dist(sets_map["layer 2 alone"]),
