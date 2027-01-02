@@ -1,0 +1,8 @@
+arena,demos,damage,matched,lethal,lethal_now,lethal_previous,lethal_previous_blocked,paired,changed
+de_ancient,2,263,263,84,0,84,2,179,2
+de_dust2,7,1109,1109,369,0,364,4,714,5
+de_inferno,1,195,195,71,0,70,3,123,2
+de_mirage,5,827,827,269,0,268,7,548,1
+de_nuke,7,1006,1006,346,0,345,8,650,4
+de_overpass,5,911,909,290,0,286,6,603,4
+total,27,4311,4309,1429,0,1417,30,2817,18
