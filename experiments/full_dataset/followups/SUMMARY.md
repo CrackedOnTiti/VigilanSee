@@ -20,6 +20,8 @@ uv run experiments/hardware_fingerprint/run.py --full-dataset
 uv run --no-project --python 3.12 --with demoparser2==0.42.2 --with pandas==3.1.1 --with numpy==2.5.5 \
   --with pyarrow==26.0.1 python experiments/tick_features/crosshair.py --full-dataset
 uv run experiments/full_dataset/followups/profile_size.py    # Part 1, about 40 min
+uv run experiments/full_dataset/followups/coverage.py        # Part 1 coverage, a few seconds
+uv run experiments/full_dataset/followups/ties.py            # sensitivity rank ties
 uv run experiments/full_dataset/followups/groups.py          # Parts 2 and 3, about 1 h 40 min
 uv run experiments/full_dataset/followups/typicality_half.py # Part 4, peak 10 GB
 ```
@@ -59,16 +61,21 @@ rows "eligible per k"). That is too few to answer anything. Reading taken: three
 populations per variant, K_max = 4, 6 and 8. Within each, every k uses the same trials and the same
 reference population. Players with k eligible maps ([profile_size/population.csv](profile_size/population.csv)):
 
-| k | cross-match games (players) | all games (players) | transfer games (players) |
+| k | cross-match games (players, matches) | all games (players, matches) | transfer games (players, matches) |
 |---|---|---|---|
-| 1 | 1,867 (344) | 2,492 (620) | 348 (46) |
-| 2 | 1,726 (328) | 2,054 (401) | 348 (46) |
-| 3 | 1,174 (217) | 1,739 (296) | 253 (42) |
-| 4 | 868 (112) | 1,363 (202) | 229 (38) |
-| 5 | 656 (89) | 1,018 (133) | 104 (20) |
-| 6 | 430 (58) | 730 (85) | 38 (9) |
-| 7 | 329 (39) | 499 (52) | 13 (3) |
-| 8 | 198 (25) | 363 (35) | 9 (2) |
+| 1 | 1,867 (344, 115) | 2,492 (620, 115) | 348 (46, 106) |
+| 2 | 1,726 (328, 115) | 2,054 (401, 115) | 348 (46, 106) |
+| 3 | 1,174 (217, 109) | 1,739 (296, 115) | 253 (42, 93) |
+| 4 | 868 (112, 103) | 1,363 (202, 111) | 229 (38, 84) |
+| 5 | 656 (89, 93) | 1,018 (133, 106) | 104 (20, 46) |
+| 6 | 430 (58, 80) | 730 (85, 92) | 38 (9, 18) |
+| 7 | 329 (39, 61) | 499 (52, 80) | 13 (3, 6) |
+| 8 | 198 (25, 37) | 363 (35, 64) | 9 (2, 4) |
+
+Matches: the distinct matches of the scored games. A profile draws from a game's eligible genuine maps, and
+those come from few matches: at k = 4, a median of 3 matches on cross-match and 2 on transfer, at least 2
+([profile_size/coverage.csv](profile_size/coverage.csv), from [coverage.py](coverage.py), which also checks
+that its games and players equal population.csv's). Several maps of one match are not independent evidence.
 
 Transfer games use only the player's maps on the other side of his move. Transfer at K_max 8 has 9
 games, under the 20 needed, so it is not scored.
@@ -114,11 +121,55 @@ games flagged, detection = impostor trials flagged):
 | 8, 4 | cross-match | 0.95 | 5.6% (0.5 to 12.5) | 99.2% (97.6 to 100) |
 | 8, 4 | cross-match | 0.99 | 1.5% (0.0 to 4.0) | 80.4% (64.8 to 90.7) |
 
-The transfer rows at K_max 6 come from 38 games of 9 players. Every k of every population is in the CSV.
+The transfer rows at K_max 4 come from 229 games of 38 players in 84 matches, at K_max 6 from 38 games of 9 players in 18 matches ([profile_size/coverage.csv](profile_size/coverage.csv)). Every k of every population is in the CSV.
+
+**These rates are not time-ordered.** A profile may use maps played after the scored game. So the 15.7%
+transfer false alarm rate at K_max 4 and cut-off 0.95 (above) does not say what a deployment, which only
+has earlier games, would see. With every reference map (genuine and impostor) restricted to a strictly
+earlier `match_date`, few queries still qualify ([profile_size/earlier.csv](profile_size/earlier.csv),
+from [coverage.py](coverage.py)):
+
+| K_max | cross-match queries (players), all references / strictly earlier | transfer queries (players), all references / strictly earlier |
+|---|---|---|
+| 4 | 868 (112) / 386 (111) | 229 (38) / 113 (29) |
+| 6 | 430 (58) / 126 (46) | 38 (9) / 6 (2) |
+| 8 | 198 (25) / 58 (20) | 9 (2) / 0 (0) |
+
+On transfer, every query kept has its eligible genuine maps in exactly 2 matches. At K_max 6 only 2 transfer
+players remain, and at K_max 8 none: no conclusion can be drawn there. This checks eligibility only. The
+false alarm rates were not recomputed on strictly earlier references. These counts reproduce Keyne's check
+on the PR (113 of 229 queries and 29 players at K_max 4, 6 of 38 and 2 players at K_max 6).
 
 **Computing.** The distances were computed only for the 928,203 pairs among the 1,363 maps the
 populations use, not all 3.1 million, and the shares above each cut-off in blocks of 50 draws (a test
 checks they equal `typicality/run.py`'s). Nothing was cut.
+
+## Ties in the transfer ranks (sensitivity alone)
+
+Transfer ranks give the true player rank 1 plus the number of candidates strictly closer, so a tie
+for first counts as rank 1. `transfer_ranks` in [tick_features/run.py](../../tick_features/run.py) now
+also writes `tied` (other candidates at exactly the true player's distance) and prints unique and
+shared first places apart. Its results files are not rerun here.
+
+The pipeline stores sensitivity estimates only rounded to 6 decimals
+([mouse_sensitivity/estimates.csv](mouse_sensitivity/estimates.csv)). No unrounded estimate is kept
+anywhere. [ties.py](ties.py) recomputes them with the same estimator on the same inputs and checks that
+each rounds to the published value: 2,500 of the 2,500 finite steps do. It then ranks the true player
+with sensitivity alone, as Keyne did, on every transfer query and on the queries whose references
+(genuine and impostor) are all strictly earlier ([ties/ties.csv](ties/ties.csv)):
+
+| Queries | Steps | Players | First, unique | First, shared | Below first |
+|---|---|---|---|---|---|
+| all, 169 | published (rounded) | 46 | 23 | 110 | 36 |
+| all, 169 | unrounded | 46 | 24 | 85 | 60 |
+| strictly earlier, 167 | published (rounded) | 45 | 31 | 104 | 32 |
+| strictly earlier, 167 | unrounded | 45 | 32 | 79 | 56 |
+
+Rounding creates some of the ties: on the strictly-earlier queries, 25 shared first places are gone
+once unrounded (24 fall below first, 1 becomes a unique first). Most shared first places remain: 79 of 167 queries still tie exactly
+on unrounded estimates. So rank 1 with sensitivity alone mostly means "tied for first", not "identified".
+These counts reproduce Keyne's check on the PR (31 unique and 104 shared on `step_yaw`, 32 and 79 on
+the finer column). They are for sensitivity alone, not for the combined distance.
 
 ## Part 2: the removals as one measured row
 
