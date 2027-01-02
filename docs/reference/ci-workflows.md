@@ -24,7 +24,7 @@ A new push to the same branch cancels the previous run (`concurrency` group per 
 | Test   | `cargo test --workspace --all-features --locked`                     | any test fails                               |
 
 Notes:
-- Runs on `ubuntu-latest` with the stable toolchain and a cargo cache (`Swatinem/rust-cache`).
+- Runs on `ubuntu-latest` with a cargo cache (`Swatinem/rust-cache`). The job installs the stable toolchain, but cargo then uses the version pinned in [`rust-toolchain.toml`](../../rust-toolchain.toml), with rustfmt and clippy.
 - Steps run in order and stop at the first failure, so later steps may not have run yet.
 - Tests that need a database or external credentials are not set up in CI yet. The 3 `vigilansee-parser` tests are `#[ignore]`d because they need R2 credentials.
 
