@@ -8,6 +8,7 @@
 
 pub mod id;
 pub mod sqlite;
+pub mod status;
 
 pub use id::{DemoHash, IdKey, PlayerId};
 pub use sqlite::SqliteStore;

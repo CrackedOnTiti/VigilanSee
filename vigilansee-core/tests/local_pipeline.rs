@@ -17,6 +17,7 @@ use vigilansee_core::engine::ScoringReference;
 use vigilansee_core::local::{CS2_MAGIC, Layout, LocalAdmit, LocalScore, LocalStore};
 use vigilansee_core::scheduler::{Admitted, Config, Failure, Parse, Resources, Scheduler};
 use vigilansee_features::FINGERPRINT_COLUMNS;
+use vigilansee_store::status::{Stage, read_status};
 use vigilansee_store::{DemoHash, IdKey, Outcome, SqliteStore, Storage};
 
 const GIB: u64 = 1024 * 1024 * 1024;
@@ -191,7 +192,7 @@ async fn three_demos_of_the_same_players_give_two_without_history_then_a_score()
             std,
         },
         LocalStore::new(layout.clone(), storage.clone(), key.clone()),
-        LocalScore::new(storage.clone(), reference),
+        LocalScore::new(layout.clone(), storage.clone(), reference),
     )
     .unwrap_or_else(|e| panic!("{e}"));
 
@@ -279,6 +280,18 @@ async fn three_demos_of_the_same_players_give_two_without_history_then_a_score()
     assert!(
         std::fs::read_to_string(layout.reason(refused.as_str()))
             .is_ok_and(|r| r.contains("not a CS2 demo"))
+    );
+    // The status record has each demo's last stage.
+    for hash in &hashes {
+        let status = read_status(&data, hash).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(status.map(|s| s.stage), Some(Stage::Scored));
+    }
+    let status = read_status(&data, &refused).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(status.as_ref().map(|s| s.stage), Some(Stage::Rejected));
+    assert!(
+        status
+            .and_then(|s| s.reason)
+            .is_some_and(|r| r.contains("not a CS2 demo"))
     );
     // No raw SteamID and no upload name in the store.
     drop(storage);

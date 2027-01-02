@@ -9,4 +9,5 @@ vigilansee-features = { path = "../vigilansee-features" }
 rusqlite = { version = "0.31", features = ["bundled"] }
 hmac = "0.12"
 sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

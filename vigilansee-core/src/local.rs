@@ -8,6 +8,7 @@
 //! <data>/pending.json             admitted demos whose job has not ended
 //! <data>/parsed/                  tables of a demo between parse and store, then removed
 //! <data>/vigilansee.sqlite3       vectors and scores (vigilansee-store)
+//! <data>/status/<hash>.json       each demo's stage, read by the API
 //! ```
 //!
 //! There is no sandbox: the extractor runs inside this process, on the scheduler's threads. A
@@ -23,6 +24,7 @@ use std::sync::{Arc, Mutex};
 
 use tokio::task::spawn_blocking;
 use tracing::{info, warn};
+use vigilansee_store::status::{Stage, write_status};
 use vigilansee_store::{DemoHash, IdKey, MapRecord, Storage, StoredPlayer};
 
 use crate::engine::{ScoringReference, score_and_store};
@@ -87,6 +89,16 @@ impl Layout {
             fs::create_dir_all(dir)?;
         }
         Ok(())
+    }
+}
+
+/// Record a demo's stage in the status record. A failure is logged: the pipeline goes on.
+fn note(layout: &Layout, hash: &str, stage: Stage, reason: Option<&str>) {
+    let written = DemoHash::parse(hash)
+        .map_err(|e| io::Error::other(e.to_string()))
+        .and_then(|demo| write_status(&layout.data, &demo, stage, reason));
+    if let Err(err) = written {
+        warn!(demo = %hash, %err, "cannot write the status record");
     }
 }
 
@@ -208,7 +220,9 @@ impl LocalAdmit {
         let to = self.layout.rejected().join(format!("{hash}.dem"));
         move_file(from, &to).map_err(|e| failure("move to rejected", e))?;
         write_atomic(&self.layout.reason(hash), reason.as_bytes())
-            .map_err(|e| failure("write the reason", e))
+            .map_err(|e| failure("write the reason", e))?;
+        note(&self.layout, hash, Stage::Rejected, Some(reason));
+        Ok(())
     }
 }
 
@@ -236,6 +250,7 @@ impl Admit for LocalAdmit {
                 r.entry(hash.to_string()).or_insert(0);
             })?;
             move_file(&path, &quarantined).map_err(|e| failure("move to quarantine", e))?;
+            note(&self.layout, hash, Stage::Admitted, None);
         }
         Ok(Admitted {
             id: DemoId(hash.to_string()),
@@ -313,6 +328,7 @@ impl Parse for LocalParse {
         let summary = vigilansee_extract::extract(&demo.path, &self.layout.parsed())
             .map_err(|e| failure("parse", e))?;
         info!(demo = %demo.id, ticks = summary.tick_rows, players = summary.player_rows, "parsed");
+        note(&self.layout, &demo.id.0, Stage::Parsed, None);
         Ok(tables.to_string_lossy().into_owned().into_bytes())
     }
 }
@@ -364,6 +380,7 @@ fn store_blocking(
         .put_map(&MapRecord { demo, map }, &players)
         .map_err(|e| failure("store", e))?;
     fs::remove_dir_all(&tables).map_err(|e| failure("remove the tables", e))?;
+    note(layout, &id.0, Stage::Stored, None);
     Ok(count)
 }
 
@@ -381,13 +398,22 @@ impl Store for LocalStore {
 
 /// Runs the scoring engine on a stored demo and writes its scores.
 pub struct LocalScore {
+    layout: Layout,
     storage: Arc<dyn Storage>,
     reference: Arc<ScoringReference>,
 }
 
 impl LocalScore {
-    pub fn new(storage: Arc<dyn Storage>, reference: Arc<ScoringReference>) -> Self {
-        Self { storage, reference }
+    pub fn new(
+        layout: Layout,
+        storage: Arc<dyn Storage>,
+        reference: Arc<ScoringReference>,
+    ) -> Self {
+        Self {
+            layout,
+            storage,
+            reference,
+        }
     }
 }
 
@@ -395,10 +421,23 @@ impl Score for LocalScore {
     async fn score(&self, id: &DemoId) -> Result<(), Failure> {
         let (storage, reference) = (self.storage.clone(), self.reference.clone());
         let demo = DemoHash::parse(&id.0).map_err(|e| failure("demo id", e))?;
-        let scores = spawn_blocking(move || score_and_store(storage.as_ref(), &demo, &reference))
+        let result = spawn_blocking(move || score_and_store(storage.as_ref(), &demo, &reference))
             .await
-            .map_err(|e| failure("score task", e))?
-            .map_err(|e| failure("score", e))?;
+            .map_err(|e| failure("score task", e))
+            .and_then(|r| r.map_err(|e| failure("score", e)));
+        let scores = match result {
+            Ok(scores) => scores,
+            Err(err) => {
+                note(
+                    &self.layout,
+                    &id.0,
+                    Stage::Stored,
+                    Some(&format!("not scored: {err}")),
+                );
+                return Err(err);
+            }
+        };
+        note(&self.layout, &id.0, Stage::Scored, None);
         let scored = scores
             .iter()
             .filter(|s| matches!(s.outcome, vigilansee_store::Outcome::Scored { .. }))
