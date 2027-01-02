@@ -15,7 +15,8 @@ Checked against the code on 2027-01-02. Source of truth: the root `Cargo.toml` (
 | `vigilansee-db`       | Postgres access with `sqlx`: `connect` and `init_db`. |
 | `vigilansee-parser`   | Lists and downloads CS2 demo (`.dem`) files from Cloudflare R2. Not used by any binary. |
 | `vigilansee-core`     | The scheduler: takes demos from the incoming directory through admission, parsing, storage and scoring. Its own binary runs it with stand-in stages only ([run the scheduler](../how-to/run-the-scheduler.md)). |
-| `vigilansee-extract`  | Turns a demo into the three tick-level Parquet tables of `ml/ticks/SCHEMA.md`, on demoparser's parser crate. Library and binary ([run the extractor](../how-to/run-the-extractor.md)). Not called by any other crate. |
+| `vigilansee-extract`  | Turns a demo into the three tick-level Parquet tables of `ml/ticks/SCHEMA.md`, on demoparser's parser crate, and writes each player's habits and buy values from the same parse. Library and binary ([run the extractor](../how-to/run-the-extractor.md)). Not called by any other crate. |
+| `vigilansee-features` | Reads what `vigilansee-extract` writes for one map and gives each player's feature vectors, and the raw group distances between two players, for habits,buy, jump, movement and inspect. Library, plus a check binary for the comparison with Python. Not called by any other crate. |
 
 All crates use Rust edition 2024.
 
@@ -48,16 +49,22 @@ All crates use Rust edition 2024.
 
 ## `vigilansee-extract`
 - `extract(demo, out)` parses one demo, builds the tables and writes
-  `<out>/<match>/<map_game>/{ticks,events,demo}[-pN].parquet`. It returns a `Summary` (row counts,
-  missing buttons) or an `ExtractError`. demoparser's errors and panics become `Parse` and `Panic`
-  errors. A stack overflow inside demoparser still aborts the process.
-- `is_complete(id, out)`: all three files exist and no `.writing-<part>` folder is left.
+  `<out>/<match>/<map_game>/{ticks,events,demo}[-pN].parquet`, and the habits and buy values as
+  `fingerprint[-pN].parquet` next to them. It returns a `Summary` (row counts, missing buttons) or an
+  `ExtractError`. demoparser's errors and panics become `Parse` and `Panic` errors. A stack overflow
+  inside demoparser still aborts the process.
+- `is_complete(id, out)`: all four files exist and no `.writing-<part>` folder is left.
 - demoparser is the `parser` crate of `LaihoE/demoparser`, tag `v0.42.2`. Props and events are the
-  same as `ml/ticks/extract_ticks.py` requests; both parses run single-threaded.
+  same as `ml/ticks/extract_ticks.py` requests, plus the `ducking` prop and the `item_pickup` event
+  for the fingerprint only; both parses run single-threaded.
+- `fingerprint.parquet`: one row per player alive at least once: `player` (SteamID as text), `name`,
+  `team`, then 12 `habits.` and 8 `buy.` columns (float64, null where Python has NaN), the columns of
+  `experiments/tick_features/fingerprints.py`.
 - Paths naming `singapore`, `heldout` or `held_out` (any case) are refused with `HeldOut`.
-- Tests: unit tests in `ident` and `frame`, `tests/transform.rs` (the transformation on a synthetic
-  demo) and `tests/extract.rs` (schemas, Parquet round trip, error paths). No real demo is in the
-  repository, so no test parses one.
+- Tests: unit tests in `ident`, `frame` and `fingerprint`, `tests/transform.rs` (the transformation
+  on a synthetic demo), `tests/fingerprint.rs` (habits and buy on a synthetic demo) and
+  `tests/extract.rs` (schemas, Parquet round trip, error paths). No real demo is in the repository,
+  so no test parses one.
 
 ### Binary options
 
@@ -67,11 +74,31 @@ All crates use Rust edition 2024.
 |---|---|---|
 | `<demo.dem \| folder>` | required | one demo, or a folder searched recursively for `.dem` files |
 | `--out <folder>` | `data/ticks` | where the tables are written |
-| `--force` | off | redo demos whose three tables already exist |
+| `--force` | off | redo demos whose four files already exist |
 | `-h`, `--help` | | print the usage line and exit with 2 |
 
 Demos run one at a time, in output-folder and part order. Exit codes: 0 when every demo was
 extracted, 1 when any failed, 2 for bad arguments, a missing target or duplicate output paths.
+
+## `vigilansee-features`
+- `map_vectors(ticks, fingerprint)` reads a map's `ticks[-pN].parquet` and `fingerprint[-pN].parquet`
+  and returns `MapVectors`: the fingerprint's players that have rows in the ticks table, each with
+  its SteamID text, name, 20 habits,buy values and three count vectors. `inspect` has 21 counts,
+  `jump` 17, `movement` 729 (a 27 x 27 matrix). Pitch and routes are not computed: they are not in
+  the best set.
+- `group_distances(a, b, baseline)` returns the four raw distances in the order of the score
+  module's `BEST_SET`: habits,buy (z-scores against a `Baseline`, gaps capped), jump and inspect
+  (Jensen-Shannon, base 2), movement (symmetrised transition divergence). `None` where a group is
+  undefined (an empty count vector).
+- `Baseline`: column names, means, standard deviations and pooled within-player variances of the
+  habits,buy columns. `check()` refuses an unknown column, a length mismatch or a value that is not
+  finite and positive.
+- Every function follows `experiments/tick_features/run.py` and `ml/ticks/features.py`. Comparison
+  results: [`vigilansee-features/README.md`](../../vigilansee-features/README.md).
+- Files are untrusted input: a missing column, a wrong type or a null where none is allowed is a
+  `FeatureError`, not a panic.
+- Tests: unit tests in `numpy`, `tick` and `distance`, `tests/golden.rs` (distances against values
+  computed with the Python code) and `tests/read.rs` (a synthetic map, bad files).
 
 ## Tests in CI
 `ci.yml` runs `cargo test --workspace --all-features --locked`, so every member crate's tests run in CI. The 3 parser tests are marked `#[ignore]` because they need R2 credentials; run them with `cargo test -p vigilansee-parser -- --ignored`, credentials set.

@@ -1,0 +1,5 @@
+set,group,pairs,defined_python,defined_rust,defined_one_side,bit_equal,max_abs_diff,max_rel_diff,within_tolerance
+dev,habits_buy,9730,9730,9730,0,9730,0.0,0.0,True
+dev,jump,9730,9730,9730,0,9709,1.1102230246251565e-16,2.1192276467977182e-16,True
+dev,movement,9730,9730,9730,0,9199,6.938893903907228e-18,4.084703924860969e-16,True
+dev,inspect,9730,9730,9730,0,9701,1.1102230246251565e-16,2.724160613023232e-16,True

@@ -1,0 +1,5 @@
+set,group,pairs,defined_python,defined_rust,defined_one_side,bit_equal,max_abs_diff,max_rel_diff,within_tolerance
+benchmark,habits_buy,1225,1225,1225,0,1225,0.0,0.0,True
+benchmark,jump,1225,1225,1225,0,1221,1.1102230246251565e-16,2.0812384401864933e-16,True
+benchmark,movement,1225,1225,1225,0,1165,6.938893903907228e-18,4.1345799167298493e-16,True
+benchmark,inspect,1225,1225,1225,0,1221,5.551115123125783e-17,1.494698342411425e-16,True
