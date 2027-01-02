@@ -1,6 +1,7 @@
 //! Settings of the `vigilansee-core` binary, read from environment variables.
 //!
-//! Every variable is required: the binary has no default for any of them.
+//! Every variable is required: the binary has no default for any of them. `VIGILANSEE_DATA_DIR`
+//! and `VIGILANSEE_REFERENCE` are read only for the local stages.
 
 use std::fmt;
 use std::path::PathBuf;
@@ -15,13 +16,21 @@ pub const MEMORY_PER_JOB_MIB: &str = "VIGILANSEE_MEMORY_PER_JOB_MIB";
 pub const CPUS_PER_JOB: &str = "VIGILANSEE_CPUS_PER_JOB";
 pub const PARSE_TIMEOUT_SECS: &str = "VIGILANSEE_PARSE_TIMEOUT_SECS";
 pub const SANDBOX_TIMEOUT_SECS: &str = "VIGILANSEE_SANDBOX_TIMEOUT_SECS";
+/// Local stages only: the data folder (quarantine, rejected, store).
+pub const DATA_DIR: &str = "VIGILANSEE_DATA_DIR";
+/// Local stages only: the scoring reference file.
+pub const REFERENCE: &str = "VIGILANSEE_REFERENCE";
 
 /// Which stages the binary runs with.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Stages {
-    /// Stand-in stages: admission only lists `incoming/`, parse, store and score log and
-    /// succeed. The only choice until the real intake and database exist.
+    /// Stand-ins: nothing is read, moved, parsed, stored or scored.
     DryRun,
+    /// The local stages of `crate::local`, with their data folder and scoring reference.
+    Local {
+        data_dir: PathBuf,
+        reference: PathBuf,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -72,12 +81,26 @@ impl Settings {
                 })
         };
 
+        let path = |name: &'static str| {
+            let value = get(name)?;
+            if value.trim().is_empty() {
+                return Err(SettingsError::Invalid {
+                    name,
+                    expected: "a path",
+                });
+            }
+            Ok(PathBuf::from(value))
+        };
         let stages = match get(STAGES)?.trim() {
             "dry-run" => Stages::DryRun,
+            "local" => Stages::Local {
+                data_dir: path(DATA_DIR)?,
+                reference: path(REFERENCE)?,
+            },
             _ => {
                 return Err(SettingsError::Invalid {
                     name: STAGES,
-                    expected: "dry-run, the only stages built so far",
+                    expected: "dry-run or local",
                 });
             }
         };
@@ -159,7 +182,24 @@ mod tests {
     }
 
     #[test]
-    fn only_dry_run_stages_exist() {
+    fn local_stages_need_a_data_folder_and_a_reference() {
+        let mut vars = vars();
+        vars.insert(STAGES, "local".to_string());
+        assert_eq!(read(&vars).unwrap_err(), SettingsError::Missing(DATA_DIR));
+        vars.insert(DATA_DIR, "/srv/data".to_string());
+        assert_eq!(read(&vars).unwrap_err(), SettingsError::Missing(REFERENCE));
+        vars.insert(REFERENCE, "/srv/reference.json".to_string());
+        assert_eq!(
+            read(&vars).unwrap().stages,
+            Stages::Local {
+                data_dir: PathBuf::from("/srv/data"),
+                reference: PathBuf::from("/srv/reference.json"),
+            }
+        );
+    }
+
+    #[test]
+    fn unknown_stages_are_refused() {
         let mut vars = vars();
         vars.insert(STAGES, "real".to_string());
         assert!(matches!(

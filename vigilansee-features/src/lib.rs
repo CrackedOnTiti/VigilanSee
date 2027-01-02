@@ -90,6 +90,12 @@ pub struct MapVectors {
     pub players: Vec<PlayerVectors>,
 }
 
+/// The map name of a demo table (`demo[-pN].parquet`, column `map`), if it has one.
+pub fn read_map_name(path: &Path) -> Result<Option<String>, FeatureError> {
+    let c = Columns::read(path, &["map"])?;
+    Ok(c.texts("map")?.into_iter().flatten().next())
+}
+
 /// The ticks table's columns for `tick::tick_vectors`.
 pub fn read_ticks(path: &Path) -> Result<TickRows, FeatureError> {
     let c = Columns::read(path, &TICK_COLUMNS)?;

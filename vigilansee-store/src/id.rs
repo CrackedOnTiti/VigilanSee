@@ -115,6 +115,28 @@ impl DemoHash {
         Self(hex(&Sha256::digest(bytes)))
     }
 
+    /// The hash of a file, read in blocks.
+    pub fn of_file(path: &std::path::Path) -> std::io::Result<Self> {
+        use sha2::Digest;
+        use std::io::Read;
+        let mut file = std::fs::File::open(path)?;
+        let mut hasher = Sha256::new();
+        let mut block = vec![0u8; 1 << 20];
+        loop {
+            let n = file.read(&mut block)?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&block[..n]);
+        }
+        Ok(Self(hex(&hasher.finalize())))
+    }
+
+    /// The hash of a finished SHA-256 digest.
+    pub fn of_digest(digest: &[u8; 32]) -> Self {
+        Self(hex(digest))
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }

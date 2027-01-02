@@ -1,12 +1,19 @@
 //! Runs the scheduler until Ctrl-C or SIGTERM. See `docs/how-to/run-the-scheduler.md`.
 
+use std::path::Path;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use tracing::{error, info};
 use vigilansee_core::dry_run::{DryRunAdmit, DryRunParse, DryRunScore, DryRunStore};
-use vigilansee_core::scheduler::{Resources, Scheduler};
+use vigilansee_core::engine::{ScoringReference, score_unscored};
+use vigilansee_core::local::{Layout, LocalAdmit, LocalParse, LocalScore, LocalStore};
+use vigilansee_core::scheduler::{
+    Admit, Config, ConfigError, Parse, Resources, Scheduler, Score, Store,
+};
 use vigilansee_core::settings::{Settings, Stages};
 use vigilansee_core::shutdown;
+use vigilansee_store::{IdKey, SqliteStore, Storage};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -27,21 +34,75 @@ async fn main() -> ExitCode {
         }
     };
 
-    let scheduler = match settings.stages {
+    let config = settings.config.clone();
+    match &settings.stages {
         Stages::DryRun => {
             info!("stages: dry run, nothing is parsed, stored or scored");
-            Scheduler::new(
-                settings.config.clone(),
+            let admit = DryRunAdmit {
+                incoming: config.incoming.clone(),
+            };
+            run(Scheduler::new(
+                config,
                 resources,
-                DryRunAdmit {
-                    incoming: settings.config.incoming.clone(),
-                },
+                admit,
                 DryRunParse,
                 DryRunStore,
                 DryRunScore,
-            )
+            ))
+            .await
         }
-    };
+        Stages::Local {
+            data_dir,
+            reference,
+        } => match local(config, resources, data_dir, reference) {
+            Ok(scheduler) => run(Ok(scheduler)).await,
+            Err(err) => {
+                error!(%err, "cannot start the local stages");
+                ExitCode::FAILURE
+            }
+        },
+    }
+}
+
+type LocalScheduler = Scheduler<LocalAdmit, LocalParse, LocalStore, LocalScore>;
+
+/// The local stages. Refuses to start without a player id key, a valid reference or a store.
+fn local(
+    config: Config,
+    resources: Resources,
+    data_dir: &Path,
+    reference: &Path,
+) -> Result<LocalScheduler, Box<dyn std::error::Error>> {
+    let key = IdKey::from_env()?;
+    let reference = Arc::new(ScoringReference::load(reference)?);
+    let storage: Arc<dyn Storage> = Arc::new(SqliteStore::open(data_dir)?);
+    let caught_up = score_unscored(storage.as_ref(), &reference)?;
+    if caught_up > 0 {
+        info!(
+            demos = caught_up,
+            "scored the demos stored but not scored by an earlier run"
+        );
+    }
+    let layout = Layout::new(data_dir);
+    info!(
+        reference = reference.version(),
+        profile_size = reference.profile_size(),
+        "stages: local, no sandbox"
+    );
+    let admit = LocalAdmit::new(config.incoming.clone(), layout.clone(), storage.clone())?;
+    Ok(Scheduler::new(
+        config,
+        resources,
+        admit,
+        LocalParse::new(layout.clone()),
+        LocalStore::new(layout, storage.clone(), key),
+        LocalScore::new(storage, reference),
+    )?)
+}
+
+async fn run<A: Admit, P: Parse, S: Store, C: Score>(
+    scheduler: Result<Scheduler<A, P, S, C>, ConfigError>,
+) -> ExitCode {
     let scheduler = match scheduler {
         Ok(scheduler) => scheduler,
         Err(err) => {

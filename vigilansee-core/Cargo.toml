@@ -11,3 +11,8 @@ vigilansee-features = { path = "../vigilansee-features" }
 vigilansee-store = { path = "../vigilansee-store" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+vigilansee-extract = { path = "../vigilansee-extract" }
+
+[dev-dependencies]
+arrow = { version = "55", default-features = false }
+parquet = { version = "55", default-features = false, features = ["arrow", "zstd"] }

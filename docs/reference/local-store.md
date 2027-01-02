@@ -39,7 +39,7 @@ The store is one SQLite file. It is temporary: the intended database is Postgres
 - a score whose profile used this demo;
 - a `no_history` row of one of this demo's players on a later demo. Its `earlier_maps` counted this demo, so it would be out of date.
 
-It returns the demos whose rows were removed that way, so they can be scored again. Scoring them again computes `earlier_maps` from the history that is left, so the count always reflects retained history. Nothing calls it yet.
+It returns the demos whose rows were removed that way, so they can be scored again. Scoring them again computes `earlier_maps` from the history that is left, so the count always reflects retained history. Nothing calls it during the testing phase: nothing is cleared, and the demos stay in quarantine.
 
 ## Scoring
 
