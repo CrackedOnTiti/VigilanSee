@@ -29,7 +29,7 @@ cargo test --workspace --all-features --locked
 
 | Failing step | Usual cause | Fix |
 |--------------|-------------|-----|
-| Format | code not rustfmt-clean | `cargo fmt --all`, commit. If your diff differs from CI's, run `rustup update stable` first. |
+| Format | code not rustfmt-clean | `cargo fmt --all`, commit. CI and your checkout use the version in [`rust-toolchain.toml`](../../rust-toolchain.toml), so the result is the same. |
 | Clippy | lint warning (warnings are errors) | fix what it lists; `cargo clippy --fix` handles some |
 | Build, "lock file needs to be updated" | `Cargo.lock` out of sync | run `cargo build` (without `--locked`), commit `Cargo.lock` |
 | Build, missing system library | native dependency not on the runner | add an `apt-get install` step to `ci.yml`, and tell a maintainer |

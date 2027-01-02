@@ -2,10 +2,13 @@
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
+import pyarrow.parquet as pq
 import pytest
 from conftest import P1, P2, P3
 
 import features as f
+import schema
 from transform import DemoId, transform
 
 # ---------- routes ----------
@@ -241,6 +244,35 @@ def test_teammate_death_uses_the_side_at_the_kill_tick(raw_ticks, raw_events):
     missing, _ = f.player_timeline(ticks[~victim], t["events"], P2)
     assert missing["teammate_death"].size == 0
 
+
+
+def test_tables_without_pandas_metadata_keep_nulls_and_the_timeline(raw_ticks, raw_events, tmp_path):
+    """The Rust extractor writes no pandas metadata. pandas then reads ammo and damage as float64
+    and headshot as object, not Int16 and boolean. Nulls, values and features stay the same."""
+    t = transform(raw_ticks, raw_events, {}, DemoId.of(Path("m/d.dem")), None)
+    t["ticks"].loc[t["ticks"].index[:3], "ammo"] = pd.NA
+    read = {}
+    for table in ("ticks", "events"):
+        with_meta = tmp_path / "python" / f"{table}.parquet"
+        schema.write(t[table], table, with_meta)
+        without = tmp_path / "rust" / f"{table}.parquet"
+        without.parent.mkdir(exist_ok=True)
+        pq.write_table(pq.read_table(with_meta).replace_schema_metadata(None), without)
+        read[table] = schema.read(with_meta), schema.read(without)
+    expected = {("ticks", "ammo"): ("Int16", "float64"), ("events", "damage"): ("Int16", "float64"),
+                ("events", "headshot"): ("boolean", "object")}
+    for (table, column), dtypes in expected.items():
+        python, rust = (df[column] for df in read[table])
+        assert (str(python.dtype), str(rust.dtype)) == dtypes
+        assert python.isna().any()
+        assert python.isna().tolist() == rust.isna().tolist()
+        assert python.dropna().astype(object).tolist() == rust.dropna().astype(python.dtype).astype(object).tolist()
+    for player in (P1, P2, P3):
+        python = f.player_timeline(read["ticks"][0], read["events"][0], player)
+        rust = f.player_timeline(read["ticks"][1], read["events"][1], player)
+        for a, b in zip(python, rust, strict=True):
+            assert a.keys() == b.keys()
+            assert all(np.array_equal(a[k], b[k]) for k in a)
 
 # ---------- shrinkage ----------
 

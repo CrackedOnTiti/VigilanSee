@@ -1,12 +1,12 @@
 ---
 title: Workspace crates
 status: current
-last_reviewed: 2026-12-21
+last_reviewed: 2027-01-02
 ---
 
 # Workspace crates
 
-Checked against the code on 2026-12-21. Source of truth: the root `Cargo.toml` (`members`) and each crate's `src/`. For API-level detail, run `cargo doc --open` rather than extending this page. The Python research code is not part of the workspace (see the ML research suite page on the ML branches).
+Checked against the code on 2027-01-02. Source of truth: the root `Cargo.toml` (`members`) and each crate's `src/`. For API-level detail, run `cargo doc --open` rather than extending this page. The Python research code is not part of the workspace (see the ML research suite page on the ML branches).
 
 | Crate / path          | Role                                                         |
 |-----------------------|--------------------------------------------------------------|
@@ -15,6 +15,7 @@ Checked against the code on 2026-12-21. Source of truth: the root `Cargo.toml` (
 | `vigilansee-db`       | Postgres access with `sqlx`: `connect` and `init_db`. |
 | `vigilansee-parser`   | Lists and downloads CS2 demo (`.dem`) files from Cloudflare R2. Not used by any binary. |
 | `vigilansee-core`     | The scheduler: takes demos from the incoming directory through admission, parsing, storage and scoring. Its own binary runs it with stand-in stages only ([run the scheduler](../how-to/run-the-scheduler.md)). |
+| `vigilansee-extract`  | Turns a demo into the three tick-level Parquet tables of `ml/ticks/SCHEMA.md`, on demoparser's parser crate. Library and binary ([run the extractor](../how-to/run-the-extractor.md)). Not called by any other crate. |
 
 All crates use Rust edition 2024.
 
@@ -44,6 +45,33 @@ All crates use Rust edition 2024.
 - `shutdown`: waits for Ctrl-C (SIGINT) or SIGTERM.
 - The binary (`src/main.rs`) wires these together: [run the scheduler](../how-to/run-the-scheduler.md).
 - Tests: unit tests in `scheduler`, `settings` and `dry_run`, and `tests/scheduler.rs`, which runs the scheduler on fake stages and temporary folders.
+
+## `vigilansee-extract`
+- `extract(demo, out)` parses one demo, builds the tables and writes
+  `<out>/<match>/<map_game>/{ticks,events,demo}[-pN].parquet`. It returns a `Summary` (row counts,
+  missing buttons) or an `ExtractError`. demoparser's errors and panics become `Parse` and `Panic`
+  errors. A stack overflow inside demoparser still aborts the process.
+- `is_complete(id, out)`: all three files exist and no `.writing-<part>` folder is left.
+- demoparser is the `parser` crate of `LaihoE/demoparser`, tag `v0.42.2`. Props and events are the
+  same as `ml/ticks/extract_ticks.py` requests; both parses run single-threaded.
+- Paths naming `singapore`, `heldout` or `held_out` (any case) are refused with `HeldOut`.
+- Tests: unit tests in `ident` and `frame`, `tests/transform.rs` (the transformation on a synthetic
+  demo) and `tests/extract.rs` (schemas, Parquet round trip, error paths). No real demo is in the
+  repository, so no test parses one.
+
+### Binary options
+
+`vigilansee-extract <demo.dem | folder> [--out <folder>] [--force]`
+
+| Option | Default | Meaning |
+|---|---|---|
+| `<demo.dem \| folder>` | required | one demo, or a folder searched recursively for `.dem` files |
+| `--out <folder>` | `data/ticks` | where the tables are written |
+| `--force` | off | redo demos whose three tables already exist |
+| `-h`, `--help` | | print the usage line and exit with 2 |
+
+Demos run one at a time, in output-folder and part order. Exit codes: 0 when every demo was
+extracted, 1 when any failed, 2 for bad arguments, a missing target or duplicate output paths.
 
 ## Tests in CI
 `ci.yml` runs `cargo test --workspace --all-features --locked`, so every member crate's tests run in CI. The 3 parser tests are marked `#[ignore]` because they need R2 credentials; run them with `cargo test -p vigilansee-parser -- --ignored`, credentials set.
