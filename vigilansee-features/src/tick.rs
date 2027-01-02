@@ -149,8 +149,11 @@ fn jump_lengths(ticks: &[i64]) -> Vec<i64> {
     out
 }
 
-/// `features.movement_states` then `transition_counts`, on one player's rows sorted by tick.
-fn movement_vector(vx: &[f64], vy: &[f64], yaw: &[f64], valid: &[bool]) -> Vec<i64> {
+/// `features.movement_states` on one player's rows sorted by tick, then the state of each row
+/// that does not follow the previous row by exactly one tick set to -1, as in `tick_vectors`. The
+/// states are computed before that mask: the row after a gap has no state, but the next row
+/// still has one, computed from the row after the gap.
+fn movement_states(tick: &[i64], vx: &[f64], vy: &[f64], yaw: &[f64], valid: &[bool]) -> Vec<i64> {
     let n = vx.len();
     let mut state = vec![-1i64; n];
     let mut previous_ok = false;
@@ -187,6 +190,16 @@ fn movement_vector(vx: &[f64], vy: &[f64], yaw: &[f64], valid: &[bool]) -> Vec<i
         };
         state[i] = 9 * speed_level + 3 * turn_level + direction;
     }
+    for i in 0..n {
+        if i == 0 || tick[i] - tick[i - 1] != 1 {
+            state[i] = -1;
+        }
+    }
+    state
+}
+
+/// `features.transition_counts`: transitions between consecutive defined states.
+fn transition_counts(state: &[i64]) -> Vec<i64> {
     let mut counts = vec![0; MOVEMENT_LEN];
     for w in state.windows(2) {
         if let (Ok(a), Ok(b)) = (usize::try_from(w[0]), usize::try_from(w[1])) {
@@ -232,13 +245,15 @@ pub fn tick_vectors(t: &TickRows) -> BTreeMap<String, TickVectors> {
         jump.push(presses.iter().filter(|p| **p).count() as i64);
         let valid: Vec<bool> = rows
             .iter()
-            .enumerate()
-            .map(|(k, &i)| {
-                let contiguous = k > 0 && tick[k] - tick[k - 1] == 1;
-                t.alive[i] && t.phase[i] == "live" && contiguous
-            })
+            .map(|&i| t.alive[i] && t.phase[i] == "live")
             .collect();
-        let movement = movement_vector(&floats(&t.vx), &floats(&t.vy), &floats(&t.yaw), &valid);
+        let movement = transition_counts(&movement_states(
+            &tick,
+            &floats(&t.vx),
+            &floats(&t.vy),
+            &floats(&t.yaw),
+            &valid,
+        ));
         out.insert(
             sid.to_string(),
             TickVectors {
@@ -254,6 +269,24 @@ pub fn tick_vectors(t: &TickRows) -> BTreeMap<String, TickVectors> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Keyne's case: tick 15 missing, ticks 16 to 18 valid. Tick 16 follows a gap and has no
+    /// state. Tick 17 has one, computed from 16, so exactly one transition is counted: 17 to 18.
+    #[test]
+    fn the_first_complete_transition_after_a_gap_is_counted() {
+        let tick = [13, 14, 16, 17, 18];
+        let valid = [false, true, true, true, true]; // 13 is freeze time
+        let vx = [250.0; 5];
+        let vy = [0.0; 5];
+        let yaw = [0.0, 0.0, 0.0, 30.0, 30.0];
+        let state = movement_states(&tick, &vx, &vy, &yaw, &valid);
+        assert_eq!(state[..3], [-1, -1, -1]);
+        // 17: running (2), sharp turn (30 deg from 16: 2), forward (0). 18: running, no turn.
+        assert_eq!(state[3..], [9 * 2 + 3 * 2, 9 * 2]);
+        let counts = transition_counts(&state);
+        assert_eq!(counts.iter().sum::<i64>(), 1);
+        assert_eq!(counts[state[3] as usize * N_STATES + state[4] as usize], 1);
+    }
 
     #[test]
     fn histogram_clips_and_closes_the_last_bin() {
