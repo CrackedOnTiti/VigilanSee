@@ -372,16 +372,21 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
         let mut scorer_joined = false;
 
         let mut seen = HashSet::new();
-        self.resume_pending(&mut seen, &parse_tx).await;
+        tokio::pin!(shutdown);
+        let mut stopping = self
+            .resume_pending(&mut seen, &parse_tx, shutdown.as_mut())
+            .await;
         let mut ticker = interval(self.config.scan_interval);
         ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        tokio::pin!(shutdown);
         let mut alive = self.pool_size;
         let outcome = loop {
+            if stopping {
+                break Ok(());
+            }
             tokio::select! {
                 // A dead worker is seen before the next scan can admit anything.
                 biased;
-                _ = &mut shutdown => break Ok(()),
+                _ = &mut shutdown => stopping = true,
                 Some(result) = workers.join_next() => {
                     alive -= 1;
                     match result {
@@ -405,10 +410,7 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
                     }
                 }
                 _ = ticker.tick() => {
-                    let shutdown = shutdown.as_mut();
-                    if self.scan(&mut seen, &parse_tx, &scoring, shutdown, &stop_tx).await {
-                        break Ok(());
-                    }
+                    stopping = self.scan(&mut seen, &parse_tx, &scoring, shutdown.as_mut(), &stop_tx).await;
                 }
             }
         };
@@ -437,22 +439,24 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
     }
 
     /// Queues the demos an earlier run admitted but did not finish, once each.
-    async fn resume_pending(
+    /// Returns true if shutdown was observed, as in scan.
+    async fn resume_pending<F: Future<Output = ()>>(
         &self,
         seen: &mut HashSet<DemoId>,
         parse_tx: &mpsc::UnboundedSender<Admitted>,
-    ) {
+        mut shutdown: Pin<&mut F>,
+    ) -> bool {
         let admit = self.admit.clone();
         let demos = match spawn_blocking(move || admit.pending()).await {
             Ok(Ok(demos)) => demos,
             // Admission errors may contain private names: the reason is not logged.
             Ok(Err(_)) => {
                 error!("cannot list pending demos, they wait for the next start");
-                return;
+                return false;
             }
             Err(_) => {
                 error!("pending task failed, pending demos wait for the next start");
-                return;
+                return false;
             }
         };
         info!(
@@ -460,8 +464,13 @@ impl<A: Admit, P: Parse, S: Store, C: Score> Scheduler<A, P, S, C> {
             "demos left pending by an earlier run"
         );
         for demo in demos {
+            // pending() can block. Check even before the first recovered demo.
+            if has_completed(shutdown.as_mut()).await {
+                return true;
+            }
             enqueue(seen, parse_tx, demo, "resumed");
         }
+        false
     }
 
     /// Lists `incoming/` once and queues every demo not seen before in this session. Stops
