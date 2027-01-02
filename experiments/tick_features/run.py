@@ -105,7 +105,14 @@ TRANSFERS = {"Jimpphat": ("iem-rio", "blast-bounty"), "Brollan": ("iem-rio", "ie
 
 def tick_vectors(d: Path) -> dict[str, dict]:
     """Per player of one map: count vectors of the four histogram groups and opening routes per side."""
-    t, e = schema.read(d / "ticks.parquet"), schema.read(d / "events.parquet")
+    t = schema.read(d / "ticks.parquet", columns=[
+        "steamid", "tick", "round", "phase", "side", "alive",
+        "pitch", "yaw", "vx", "vy", "x", "y",
+        "btn_inspect", "btn_scroll_jump", "btn_jump",
+    ])
+    e = schema.read(d / "events.parquet", columns=[
+        "tick", "round", "type", "steamid", "target_steamid",
+    ])
     t = t.astype({"steamid": str})
     bounds = f.round_bounds(t)
     starts = bounds["start"].to_numpy()
