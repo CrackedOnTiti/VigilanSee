@@ -1,7 +1,7 @@
 ---
 title: Research log
 status: current
-last_reviewed: 2026-12-04
+last_reviewed: 2027-01-03
 ---
 
 # Research log
@@ -17,6 +17,7 @@ Rules:
 
 | Date | Title | Author | Status |
 |---|---|---|---|
+| 2026-12-29 | [Static sight lines on Dust II](2026-12-29-static-sight-lines.md) | keynepekar | in progress |
 | 2026-12-04 | [Tick features vs habits,buy on 14 maps](2026-12-04-tick-features-vs-habits-buy.md) | CrackedOnTiti | done |
 | 2026-12-04 | [Motor habits vs opening routes across team transfers, first look](2026-12-04-transfers-first-look.md) | CrackedOnTiti | superseded |
 | 2026-12-04 | [Tick extractor verified on 14 real HLTV maps](2026-12-04-tick-extractor-verified.md) | CrackedOnTiti | done |

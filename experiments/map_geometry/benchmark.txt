@@ -1,0 +1,14 @@
+Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39 · Python 3.12.3
+9 hand checks plus reversed mesh rays passed. 10000 seeded oblique segments.
+Independent box reference: 6264 blocked, 3736 clear.
+Backend                 Build µs   Units  False clear/block   Median µs/check [min, max]
+Triangle scan              19.6      24        0 / 0             9.91 [8.45, 12.70]
+Grid 0.125               1332.2    2376        0 / 355          38.58 [37.84, 40.23]
+Grid 0.25                 228.3     480        0 / 1434         18.85 [14.99, 20.65]
+Grid 0.5                   58.3      60        0 / 1434          8.88 [8.13, 10.14]
+Grid 1                     29.2      24        0 / 3701          6.61 [5.72, 8.87]
+faces blocked clear build_ms scan_us indexed_us
+12 150 150 0.09 12.37 10.01
+192 222 78 1.59 63.06 17.13
+768 251 49 6.88 188.85 21.13
+3072 261 39 32.51 427.32 25.64
