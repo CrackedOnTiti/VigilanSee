@@ -46,7 +46,7 @@ It exits with code 1 and logs the reason.
 - **"cannot read free memory and cores":** `/proc/meminfo` is missing, usually because the system is not Linux.
 
 ## If it stops on its own
-- **"no parse worker is left":** every parse worker died, for example after a panic in a stage. The scheduler stops scanning, so no new demo is admitted that nothing could parse, and exits with code 1. Demos already admitted stay in quarantine. Run it under a restart policy (a supervisor, or Docker's `restart`): at the next start it picks up every pending demo. A parse that panics does not count: it only ends its own demo.
+- **"no parse worker is left":** every parse worker died, for example after a panic in a stage. The scheduler stops scanning, so no new demo is admitted that nothing could parse, and exits with code 1. Demos already admitted stay in quarantine. Run it under a restart policy (a supervisor, or Docker's `restart`). In dry-run, files stay in `incoming/`, and a restart scans them again, including files already processed. With a persistent intake, the scheduler also asks for pending demos at startup. A parse that panics does not count: it only ends its own demo.
 
 ## Known limits
 - A demo stored but not yet scored when the process dies is not scored again after a restart.
