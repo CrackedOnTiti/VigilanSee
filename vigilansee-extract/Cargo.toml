@@ -1,0 +1,13 @@
+[package]
+name = "vigilansee-extract"
+version = "0.1.0"
+edition = "2024"
+description = "Demo to tick-level Parquet tables (ml/ticks/SCHEMA.md), on demoparser's Rust core"
+
+[dependencies]
+# demoparser's parser crate, pinned to its latest tag (see README.md).
+parser = { git = "https://github.com/LaihoE/demoparser", tag = "v0.42.2" }
+ahash = "0.8.3"
+memmap2 = "0.9.4"
+arrow = { version = "55", default-features = false }
+parquet = { version = "55", default-features = false, features = ["arrow", "zstd"] }
