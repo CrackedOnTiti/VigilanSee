@@ -37,8 +37,8 @@ of the same name as in the 250-map run. Fixed before any of these steps ran (com
                        from the whole roster. sensitivity_join.csv counts the rows of the mouse step's
                        estimates.csv that belong to the chosen players and how many the subsample carries.
             Writes followups/profile_size/.
-  cells     experiments/weapon_context/cells.py score(), unchanged, on the stream's cells_v2 records
-            (map_records() of that script). Sensitivity from the mouse step. Its check.csv compares its best
+  cells     experiments/weapon_context/cells.py score(), unchanged, on the cells_v3 records of
+            cells_stream.py (map_records() of that script, strict burst cut-off, live shots only). Sensitivity from the mouse step. Its check.csv compares its best
             set with the best step here (the 250-map script reads the 250-map results; that column is
             replaced by this run's). Writes weapon_context/cells/.
   compare   counts.csv and comparison.csv: every headline row against the 250-map run, with intervals, and
@@ -63,7 +63,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 EXP = ROOT / "experiments"
 BASE = ROOT / "data" / "full_dataset"
-MOUSE_EST, CELLS = BASE / "mouse_estimates", BASE / "cells_v2"
+MOUSE_EST, CELLS = BASE / "mouse_estimates", BASE / "cells_v3"
 OUT = Path("experiments/full_dataset_all")  # outputs, relative to the repo root (main() runs from there)
 MOUSE_OUT = OUT / "followups" / "mouse_sensitivity"
 PROFILE_PLAYERS, PROFILE_MIN_MAPS = 150, 5
