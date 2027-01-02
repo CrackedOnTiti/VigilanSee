@@ -45,8 +45,8 @@ maps ([rerun.py](rerun.py)). Its n x n matrices would not fit in memory for ever
 | Best set + sensitivity, gain | all | +0.0065 (+0.0033 to +0.0096) | +0.0063 (+0.0052 to +0.0073) | as above |
 | | cross-match | +0.0075 (+0.0032 to +0.0114) | +0.0062 (+0.0051 to +0.0073) | |
 | | transfer | +0.0145 (+0.0033 to +0.0259) | +0.0073 (-0.0001 to +0.0146) | |
-| Cells: best + Layer 1, against best set | all | -0.0132 (-0.0160 to -0.0106) | -0.0117 (-0.0128 to -0.0106) | as above |
-| | transfer | -0.0143 (-0.0242 to -0.0055) | -0.0093 (-0.0145 to -0.0052) | |
+| Cells: best + Layer 1, against best set | all | -0.0132 (-0.0160 to -0.0107) | -0.0117 (-0.0129 to -0.0107) | as above |
+| | transfer | -0.0145 (-0.0239 to -0.0056) | -0.0094 (-0.0144 to -0.0054) | |
 | Cells: Layer 2 alone, same map | all | 0.7987 (0.7753 to 0.8208) | 0.8640 (0.8567 to 0.8709) | 617, 8,897 (1,022) |
 | Cells: drop after a team change, best set | transfer vs same team | -0.0165 (-0.0392 to +0.0035) | -0.0090 (-0.0185 to -0.0016) | 671, 2,432 |
 
@@ -60,6 +60,18 @@ step on all three tests ([weapon_context/cells/check.csv](weapon_context/cells/c
 all and cross-match (width ratios in [comparison/](comparison/)), about 1.6 to 1.9 times on transfer. The transfer test still rests on the same 46 players. On it, the sensitivity gain now
 reaches zero. Layer 1 still lowers the best set on every test. The drop after a team change, which included
 zero on the 250 maps, is now below zero, and small.
+
+**Rerun of the cells step.** The weapon-cell rules changed after the first run: a burst now needs shots
+strictly under 0.5 s apart, and only shots on live, alive ticks count
+([../weapon_context/SUMMARY_cells.md](../weapon_context/SUMMARY_cells.md), "Rerun"). The per-map records hold
+the result of those rules, and the tick tables of the new maps were deleted after the stream. So
+[cells_stream.py](cells_stream.py) downloaded and extracted every new map again, with the same checks, and
+built the records with the current cells.py: 1,897 of 1,897 maps, none failed. The cells rows above are from
+the rerun, on both sides. Layer 2 does not use shots and is unchanged. Layer 1 moved by at most 0.0031 AUC,
+and no paired interval changed side of zero (first run: [results.csv](https://github.com/CrackedOnTiti/VigilanSee/blob/b71247ef4a4b58c02d024aa6c36b95c5425fe14d/experiments/full_dataset_all/weapon_context/cells/results.csv),
+[paired.csv](https://github.com/CrackedOnTiti/VigilanSee/blob/b71247ef4a4b58c02d024aa6c36b95c5425fe14d/experiments/full_dataset_all/weapon_context/cells/paired.csv)). Best + Layer 2 on the same map stays above the best set: +0.0017 (+0.0012
+to +0.0023) on all pairs, +0.0018 (+0.0013 to +0.0025) on cross-match, -0.0009 (-0.0036 to +0.0014) on
+transfer ([weapon_context/cells/paired.csv](weapon_context/cells/paired.csv)).
 
 ## Profile size and flag threshold
 
@@ -113,5 +125,6 @@ all and from 0.9855 to 0.9905 on cross-match, closer to the mouse step's 0.9943 
 
 From the repo root: `uv run experiments/full_dataset/select.py --all`, `uv run
 experiments/full_dataset_all/stream.py`, `uv run experiments/full_dataset_all/checkpoint.py`, then `uv run
-experiments/full_dataset_all/rerun.py STEP` for best, mouse, profile, cells and compare, and `pairs.py`,
+experiments/full_dataset_all/rerun.py STEP` for best, mouse, profile, cells and compare, and `cells_stream.py`
+(before cells), `pairs.py`,
 `eligible.py`, `profile_rerun.py`.
