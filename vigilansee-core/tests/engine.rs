@@ -238,6 +238,50 @@ fn after_a_purge_the_profile_skips_the_purged_map() {
     }
 }
 
+/// One player, maps A then B. B has one earlier map, too few for a profile. Purging A puts B back
+/// in the rescore list, and scoring it again counts 0 earlier maps.
+#[test]
+fn after_a_purge_a_no_history_count_reflects_the_history_left() {
+    let golden = golden();
+    let dir = TempDir::new("purge-no-history");
+    let store = SqliteStore::open(&dir.0).unwrap_or_else(|e| panic!("{e}"));
+    let reference = reference();
+    let p = &golden.players[0];
+    let (a, b) = (demo(&p.label, 0), demo(&p.label, 1));
+    for (d, vectors) in [(&a, &p.maps[0]), (&b, &p.maps[1])] {
+        let map = MapRecord {
+            demo: d.clone(),
+            map: None,
+        };
+        let player = StoredPlayer {
+            player: key().player(&p.label),
+            name: None,
+            vectors: vectors.clone(),
+        };
+        store
+            .put_map(&map, &[player])
+            .unwrap_or_else(|e| panic!("{e}"));
+        score_and_store(&store, d, &reference).unwrap_or_else(|e| panic!("{e}"));
+    }
+    let count = |d: &DemoHash| match &store.scores(d).unwrap_or_else(|e| panic!("{e}"))[..] {
+        [one] => match one.outcome {
+            Outcome::NoHistory { earlier_maps } => Some(earlier_maps),
+            Outcome::Scored { .. } => panic!("{one:?}"),
+        },
+        [] => None,
+        more => panic!("{more:?}"),
+    };
+    assert_eq!(count(&b), Some(1));
+
+    let report = store.purge(&a).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(report.to_rescore, vec![b.clone()]);
+    assert_eq!(count(&b), None);
+    for d in &report.to_rescore {
+        score_and_store(&store, d, &reference).unwrap_or_else(|e| panic!("{e}"));
+    }
+    assert_eq!(count(&b), Some(0));
+}
+
 #[test]
 fn a_missing_or_bad_reference_is_refused() {
     assert!(ScoringReference::load(Path::new("no/such/reference.json")).is_err());

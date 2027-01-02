@@ -425,13 +425,23 @@ impl Storage for SqliteStore {
         let mut conn = self.lock()?;
         let tx = conn.transaction()?;
         let mut report = PurgeReport::default();
+        // A score depends on the maps of its profile. A no_history row depends on the absence of
+        // earlier maps: its count covers every earlier map of the player, so a later no_history
+        // row of a player of this demo counted this demo and must be computed again.
+        let seq = seq_of(&tx, demo)?.unwrap_or(i64::MAX);
         let dependents: Vec<(String, String)> = {
             let mut stmt = tx.prepare(
-                "SELECT DISTINCT sp.demo, sp.player FROM score_profile sp
-                 JOIN demos d ON d.hash = sp.demo
-                 WHERE sp.profile_demo = ?1 AND sp.demo != ?1 ORDER BY d.seq, sp.player",
+                "SELECT x.demo, x.player FROM (
+                     SELECT sp.demo, sp.player FROM score_profile sp
+                     WHERE sp.profile_demo = ?1 AND sp.demo != ?1
+                     UNION
+                     SELECT s.demo, s.player FROM scores s
+                     JOIN players p ON p.demo = ?1 AND p.player = s.player
+                     JOIN demos d ON d.hash = s.demo
+                     WHERE s.status = 'no_history' AND d.seq > ?2
+                 ) x JOIN demos d ON d.hash = x.demo ORDER BY d.seq, x.player",
             )?;
-            stmt.query_map(params![demo.as_str()], |r| Ok((r.get(0)?, r.get(1)?)))?
+            stmt.query_map(params![demo.as_str(), seq], |r| Ok((r.get(0)?, r.get(1)?)))?
                 .collect::<Result<_, _>>()?
         };
         for (other, player) in &dependents {
