@@ -5,9 +5,39 @@ services:
       - "8080:8080"
     environment:
       - DATABASE_URL=postgresql://vigilansee:vigilansee@db:5432/vigilansee
+      # The API writes uploads to the scheduler's incoming folder and reads the status record
+      # and the store. It never opens a demo file.
+      - VIGILANSEE_INCOMING=/data/incoming
+      - VIGILANSEE_DATA_DIR=/data/core
+      - VIGILANSEE_PORTAL_ORIGIN=http://localhost:3000
+    volumes:
+      - vigilansee_data:/data
     depends_on:
       db:
         condition: service_healthy
+      core:
+        condition: service_started
+
+  # The scheduler with the local stages: admit, parse, store, score. No sandbox.
+  core:
+    build:
+      context: .
+      dockerfile: vigilansee-core/Dockerfile
+    environment:
+      - VIGILANSEE_STAGES=local
+      - VIGILANSEE_INCOMING=/data/incoming
+      - VIGILANSEE_DATA_DIR=/data/core
+      - VIGILANSEE_REFERENCE=/app/reference-v2.json
+      - VIGILANSEE_SCAN_INTERVAL_SECS=2
+      - VIGILANSEE_MEMORY_PER_JOB_MIB=3072
+      - VIGILANSEE_CPUS_PER_JOB=1
+      - VIGILANSEE_SANDBOX_TIMEOUT_SECS=540
+      - VIGILANSEE_PARSE_TIMEOUT_SECS=600
+      # From the uncommitted .env file next to this one (see .env.example).
+      - VIGILANSEE_ID_KEY=${VIGILANSEE_ID_KEY:?set VIGILANSEE_ID_KEY in .env, see .env.example}
+    volumes:
+      - vigilansee_data:/data
+    restart: on-failure
 
   portal:
     build: ./portal
@@ -30,3 +60,5 @@ services:
 
 volumes:
   postgres_data:
+  # Shared by the API and the core: incoming/ and the core's data folder.
+  vigilansee_data:

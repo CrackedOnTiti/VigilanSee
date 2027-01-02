@@ -1,12 +1,12 @@
 ---
 title: Current architecture
 status: current
-last_reviewed: 2026-12-23
+last_reviewed: 2027-01-02
 ---
 
 # Current architecture
 
-What exists on 23 December 2026. The system we are building is described in [Target architecture](https://github.com/CrackedOnTiti/VigilanSee/blob/dev/docs/explanation/architecture-target.md).
+What exists on 2 January 2027. The system we are building is described in [Target architecture](https://github.com/CrackedOnTiti/VigilanSee/blob/dev/docs/explanation/architecture-target.md).
 
 VigilanSee is in two halves that are not connected yet. The research code recognises players from real demos, but it is run by hand. The service that will do it automatically has its structure in place, but does not process real demos yet.
 
@@ -16,9 +16,9 @@ VigilanSee is in two halves that are not connected yet. The research code recogn
 %%{init: {"theme":"base","themeVariables":{"fontSize":"17px","lineColor":"#64748b","textColor":"#1f2937","primaryTextColor":"#1f2937","edgeLabelBackground":"#ffffff"},"flowchart":{"nodeSpacing":35,"rankSpacing":50}}}%%
 flowchart LR
     subgraph service["Service, in Rust, on dev"]
-        portal["<b>Portal</b><br/>a landing page"]
-        api["<b>API</b><br/>placeholder"]
-        core["<b>Core</b><br/>scheduler works,<br/>its stages are stand-ins"]
+        portal["<b>Portal</b><br/>a landing page,<br/>a test page"]
+        api["<b>API</b><br/>takes demos,<br/>shows scores"]
+        core["<b>Core</b><br/>scheduler with<br/>local stages"]
         pg[("<b>Postgres</b><br/>one empty table")]
         api --> pg
     end
@@ -45,43 +45,49 @@ flowchart LR
 
 | Block | Today | Missing compared with the target |
 |---|---|---|
-| Portal | A landing page and an API with placeholder routes | Import page, dashboard, real API |
+| Portal | A landing page, a test page to upload a demo and read its scores, and an API for it | Import page, dashboard, accounts |
 | Intake | File checks, quarantine, virus scan and isolated containers are built, on a branch | Merge into `dev`, the parser itself, hashed identities |
-| Core | The scheduler runs, with stand-in stages | Real stages, scoring engine |
-| Data | Postgres runs, with one empty table | Profiles, scores, data balancer, Hugging Face sync |
+| Core | The scheduler runs real local stages: admission stand-in, parse, store, score | The intake and the sandbox in place of the local admission and parse |
+| Data | Vectors and scores in one SQLite file, a stand-in; Postgres runs with one empty table | Postgres tables, data balancer, Hugging Face sync |
 | Research | Works on real demos | Merge into `dev`, connection to the service |
 
 ## 2. The service
 
-One command, `docker compose up`, starts three containers on a developer's computer.
+One command, `docker compose up`, starts four containers on a developer's computer.
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"fontSize":"17px","lineColor":"#64748b","textColor":"#1f2937","primaryTextColor":"#1f2937","edgeLabelBackground":"#ffffff"},"flowchart":{"nodeSpacing":35,"rankSpacing":50}}}%%
 flowchart LR
     browser(["Browser"]) --> portal["<b>Portal</b><br/>static page<br/>port 3000"]
-    browser --> api["<b>API</b><br/>2 placeholder routes<br/>port 8080"]
+    browser --> api["<b>API</b><br/>demo routes<br/>port 8080"]
     api -- "creates the table<br/>at startup" --> pg[("<b>Postgres</b><br/>players table,<br/>nothing in it")]
+    api -- "uploads, reads<br/>status and scores" --> shared[("<b>Shared folder</b><br/>incoming, SQLite,<br/>status record")]
+    core["<b>Core</b><br/>local stages"] -- "admits, parses,<br/>stores, scores" --> shared
     classDef outside fill:#f1f5f9,stroke:#64748b,color:#1f2937,stroke-width:2px
     classDef portal fill:#2563eb,stroke:#1e3a8a,color:#ffffff,stroke-width:2px,rx:8,ry:8
     classDef portalLight fill:#dbeafe,stroke:#2563eb,color:#1f2937,stroke-width:2px,rx:8,ry:8
     classDef dataLight fill:#fce7f3,stroke:#be185d,color:#1f2937,stroke-width:2px,rx:8,ry:8
+    classDef core fill:#7c3aed,stroke:#4c1d95,color:#ffffff,stroke-width:2px,rx:8,ry:8
     class browser outside
     class portal portal
     class api portalLight
-    class pg dataLight
+    class pg,shared dataLight
+    class core core
     linkStyle 0,1 stroke:#2563eb,stroke-width:3px
-    linkStyle 2 stroke:#be185d,stroke-width:3px
+    linkStyle 2,3 stroke:#be185d,stroke-width:3px
+    linkStyle 4 stroke:#7c3aed,stroke-width:3px
 ```
 
-- **Portal:** presents the project. It has no form and does not call the API.
-- **API:** answers a greeting, and has one test route that stores nothing.
+- **Portal:** presents the project. A test page, `test.html`, uploads a demo, lists the demos with their status, and shows each player's score or "no score yet".
+- **API:** takes an upload into the core's incoming folder, and reads the status record and the SQLite file. It never opens a demo file. It also keeps its greeting and its stub route.
+- **Core:** the scheduler with the local stages, in its own container. It shares a folder with the API.
 - **Postgres:** the service creates a `players` table with a Steam ID and a RiskFactor. Nothing writes to it. The target replaces it, because we will not store Steam IDs.
 
 To run it: [Run the stack locally](https://github.com/CrackedOnTiti/VigilanSee/blob/dev/docs/how-to/run-the-stack-locally.md).
 
 ## 3. The scheduler
 
-The part of the core that is built. It runs on its own, outside the three containers.
+The part of the core that is built. With the local stages it runs in the `core` container; it can also run on its own.
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"fontSize":"17px","lineColor":"#64748b","textColor":"#1f2937","primaryTextColor":"#1f2937","edgeLabelBackground":"#ffffff"},"flowchart":{"nodeSpacing":35,"rankSpacing":50}}}%%

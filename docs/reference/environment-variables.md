@@ -1,7 +1,7 @@
 ---
 title: Environment variables
 status: current
-last_reviewed: 2026-12-21
+last_reviewed: 2027-01-02
 ---
 
 # Environment variables
@@ -15,6 +15,9 @@ Never commit real values. `.env` files must stay in [`.gitignore`](../../.gitign
 | Variable | Type | Default | Read by | Purpose |
 |---|---|---|---|---|
 | `DATABASE_URL` | Postgres connection string | none: the binary panics with `DATABASE_URL must be set` | [`src/main.rs`](../../src/main.rs) | the database the API connects to. [`docker-compose.yml`](../../docker-compose.yml) sets it to `postgresql://vigilansee:vigilansee@db:5432/vigilansee`. |
+| `VIGILANSEE_INCOMING` | directory path | none: the binary exits with code 1 | [`vigilansee-api/src/web.rs`](../../vigilansee-api/src/web.rs) | the scheduler's incoming folder, where uploads go. Compose: `/data/incoming`. |
+| `VIGILANSEE_DATA_DIR` | directory path | none: the binary exits with code 1 | [`vigilansee-api/src/web.rs`](../../vigilansee-api/src/web.rs) | the scheduler's data folder, read for the status record and the store. Compose: `/data/core`. |
+| `VIGILANSEE_PORTAL_ORIGIN` | origin, such as `http://localhost:3000` | none: the binary exits with code 1 | [`vigilansee-api/src/web.rs`](../../vigilansee-api/src/web.rs) | the only origin CORS allows |
 
 The listening address `0.0.0.0:8080` is not a variable: it is fixed in [`vigilansee-api/src/web.rs`](../../vigilansee-api/src/web.rs).
 

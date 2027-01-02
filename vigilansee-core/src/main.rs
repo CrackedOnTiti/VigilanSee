@@ -74,6 +74,7 @@ fn local(
     reference: &Path,
 ) -> Result<LocalScheduler, Box<dyn std::error::Error>> {
     let key = IdKey::from_env()?;
+    std::fs::create_dir_all(&config.incoming)?;
     let reference = Arc::new(ScoringReference::load(reference)?);
     let storage: Arc<dyn Storage> = Arc::new(SqliteStore::open(data_dir)?);
     let caught_up = score_unscored(storage.as_ref(), &reference)?;
@@ -95,8 +96,8 @@ fn local(
         resources,
         admit,
         LocalParse::new(layout.clone()),
-        LocalStore::new(layout, storage.clone(), key),
-        LocalScore::new(storage, reference),
+        LocalStore::new(layout.clone(), storage.clone(), key),
+        LocalScore::new(layout, storage, reference),
     )?)
 }
 

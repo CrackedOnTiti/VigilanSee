@@ -8,6 +8,7 @@
 //! <data>/pending.json             admitted demos whose job has not ended
 //! <data>/parsed/                  tables of a demo between parse and store, then removed
 //! <data>/vigilansee.sqlite3       vectors and scores (vigilansee-store)
+//! <data>/status/<hash>.json       each demo's stage, read by the API
 //! ```
 //!
 //! During the testing phase nothing is cleared: a demo stays in quarantine after it is stored and
@@ -26,6 +27,7 @@ use std::sync::{Arc, Mutex};
 
 use tokio::task::spawn_blocking;
 use tracing::{info, warn};
+use vigilansee_store::status::{Stage, write_status};
 use vigilansee_store::{DemoHash, IdKey, MapRecord, Storage, StoredPlayer};
 
 use crate::engine::{ScoringReference, score_and_store};
@@ -35,8 +37,7 @@ use crate::scheduler::{Admit, Admitted, DemoId, Failure, Outcome, Parse, Parsed,
 pub const MAX_DEMO_BYTES: u64 = 1 << 30;
 /// First bytes of a CS2 demo (Source 2). CS:GO demos start with `HL2DEMO`.
 pub const CS2_MAGIC: &[u8; 8] = b"PBDEMS2\0";
-/// Names of the held-out set. A file whose name contains one is refused.
-pub const HELD_OUT: [&str; 3] = ["singapore", "heldout", "held_out"];
+pub use vigilansee_store::held_out::HELD_OUT;
 /// After this many restarts with a demo still pending, it is refused: it may be what stops the
 /// service.
 pub const MAX_RESUMES: u32 = 2;
@@ -93,6 +94,16 @@ impl Layout {
     }
 }
 
+/// Record a demo's stage in the status record. A failure is logged: the pipeline goes on.
+fn note(layout: &Layout, hash: &str, stage: Stage, reason: Option<&str>) {
+    let written = DemoHash::parse(hash)
+        .map_err(|e| io::Error::other(e.to_string()))
+        .and_then(|demo| write_status(&layout.data, &demo, stage, reason));
+    if let Err(err) = written {
+        warn!(demo = %hash, %err, "cannot write the status record");
+    }
+}
+
 fn failure(context: &str, err: impl std::fmt::Display) -> Failure {
     Failure(format!("{context}: {err}"))
 }
@@ -120,8 +131,8 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 /// Why a file is refused before quarantine, or `None` when it may be admitted.
 fn refusal(name: &OsStr, path: &Path, max_bytes: u64) -> io::Result<Option<String>> {
-    let lower = name.to_string_lossy().to_lowercase();
-    if HELD_OUT.iter().any(|h| lower.contains(h)) {
+    // A second line: the API already refused such a name before writing the upload.
+    if vigilansee_store::held_out::is_held_out(&name.to_string_lossy()) {
         return Ok(Some("the name is one of the held-out set".into()));
     }
     let size = fs::metadata(path)?.len();
@@ -218,7 +229,9 @@ impl LocalAdmit {
         write_atomic(&self.layout.reason(hash), reason.as_bytes())
             .map_err(|e| failure("write the reason", e))?;
         let to = self.layout.rejected().join(format!("{hash}.dem"));
-        move_file(from, &to).map_err(|e| failure("move to rejected", e))
+        move_file(from, &to).map_err(|e| failure("move to rejected", e))?;
+        note(&self.layout, hash, Stage::Rejected, Some(reason));
+        Ok(())
     }
 
     /// Refuses an admitted demo: removes its tables, moves it from quarantine to `rejected/`
@@ -273,6 +286,7 @@ impl Admit for LocalAdmit {
                 r.entry(hash.to_string()).or_insert(0);
             })?;
             move_file(&path, &quarantined).map_err(|e| failure("move to quarantine", e))?;
+            note(&self.layout, hash, Stage::Admitted, None);
         }
         Ok(Admitted {
             id: DemoId(hash.to_string()),
@@ -353,6 +367,7 @@ impl Parse for LocalParse {
         let summary = vigilansee_extract::extract(&demo.path, &self.layout.parsed())
             .map_err(|e| failure("parse", e))?;
         info!(demo = %demo.id, ticks = summary.tick_rows, players = summary.player_rows, "parsed");
+        note(&self.layout, &demo.id.0, Stage::Parsed, None);
         Ok(tables.to_string_lossy().into_owned().into_bytes())
     }
 }
@@ -404,6 +419,7 @@ fn store_blocking(
         .put_map(&MapRecord { demo, map }, &players)
         .map_err(|e| failure("store", e))?;
     fs::remove_dir_all(&tables).map_err(|e| failure("remove the tables", e))?;
+    note(layout, &id.0, Stage::Stored, None);
     Ok(count)
 }
 
@@ -421,13 +437,22 @@ impl Store for LocalStore {
 
 /// Runs the scoring engine on a stored demo and writes its scores.
 pub struct LocalScore {
+    layout: Layout,
     storage: Arc<dyn Storage>,
     reference: Arc<ScoringReference>,
 }
 
 impl LocalScore {
-    pub fn new(storage: Arc<dyn Storage>, reference: Arc<ScoringReference>) -> Self {
-        Self { storage, reference }
+    pub fn new(
+        layout: Layout,
+        storage: Arc<dyn Storage>,
+        reference: Arc<ScoringReference>,
+    ) -> Self {
+        Self {
+            layout,
+            storage,
+            reference,
+        }
     }
 }
 
@@ -435,10 +460,23 @@ impl Score for LocalScore {
     async fn score(&self, id: &DemoId) -> Result<(), Failure> {
         let (storage, reference) = (self.storage.clone(), self.reference.clone());
         let demo = DemoHash::parse(&id.0).map_err(|e| failure("demo id", e))?;
-        let scores = spawn_blocking(move || score_and_store(storage.as_ref(), &demo, &reference))
+        let result = spawn_blocking(move || score_and_store(storage.as_ref(), &demo, &reference))
             .await
-            .map_err(|e| failure("score task", e))?
-            .map_err(|e| failure("score", e))?;
+            .map_err(|e| failure("score task", e))
+            .and_then(|r| r.map_err(|e| failure("score", e)));
+        let scores = match result {
+            Ok(scores) => scores,
+            Err(err) => {
+                note(
+                    &self.layout,
+                    &id.0,
+                    Stage::Stored,
+                    Some(&format!("not scored: {err}")),
+                );
+                return Err(err);
+            }
+        };
+        note(&self.layout, &id.0, Stage::Scored, None);
         let scored = scores
             .iter()
             .filter(|s| matches!(s.outcome, vigilansee_store::Outcome::Scored { .. }))
@@ -537,6 +575,7 @@ mod tests {
             ("csgo.dem", b"HL2DEMO\0rest".to_vec()),
             ("short.dem", b"PB".to_vec()),
             ("pgl-singapore-m1.dem", demo_bytes(b"x")),
+            ("synthetic-heldout.dem", demo_bytes(b"synthetic")),
         ] {
             dir.drop_file(name, &bytes);
             assert!(admit.admit(OsStr::new(name)).is_err(), "{name}");

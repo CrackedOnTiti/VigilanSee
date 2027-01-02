@@ -1,7 +1,7 @@
 ---
 title: HTTP API
 status: current
-last_reviewed: 2026-12-21
+last_reviewed: 2027-01-02
 ---
 
 # HTTP API
@@ -10,9 +10,10 @@ Every route the API serves today. Source of truth: the router in [`vigilansee-ap
 
 - **Address:** `0.0.0.0:8080`, fixed in the code. With Docker Compose it is published on port 8080 of your machine ([`docker-compose.yml`](../../docker-compose.yml)).
 - **Base URL in the examples:** `http://localhost:8080`.
-- **Not defined yet:** authentication, versioning, CORS headers and pagination.
+- **CORS:** only the portal's origin, `VIGILANSEE_PORTAL_ORIGIN` ([environment variables](environment-variables.md)). Methods `GET` and `POST`, header `content-type`.
+- **Not defined yet:** authentication, versioning and pagination.
 
-The examples were run against `docker compose up` on 2026-12-21. Only the `date` header is left out of the responses.
+The examples of `/` and `/users` were run against `docker compose up` on 2026-12-21. Only the `date` header is left out of the responses.
 
 ## Routes
 
@@ -20,6 +21,9 @@ The examples were run against `docker compose up` on 2026-12-21. Only the `date`
 |---|---|---|
 | `GET` | `/` | returns a greeting |
 | `POST` | `/users` | stub: echoes the username with a fixed id, stores nothing |
+| `POST` | `/demos` | takes one demo file and queues it for the scheduler |
+| `GET` | `/demos` | lists the demos and their stage |
+| `GET` | `/demos/{hash}` | one demo: each player with a score or no score |
 
 Any other path answers `404 Not Found` with an empty body. A known path with another method answers `405 Method Not Allowed` with an empty body and an `allow` header.
 
@@ -138,3 +142,57 @@ HTTP/1.1 405 Method Not Allowed
 allow: POST
 content-length: 0
 ```
+
+## Demo routes
+
+For testing the pipeline from the portal ([test a demo from the portal](../how-to/test-a-demo-from-the-portal.md)). The API writes uploads to the scheduler's incoming folder and reads the status record and the store ([local store](local-store.md)). It never opens a demo file. Errors answer JSON `{"error": "..."}`.
+
+### `POST /demos`
+
+**Request:** `multipart/form-data` with one file part whose name ends in `.dem`, at most 1 GiB (`MAX_DEMO_BYTES`). A file name of the held-out set is refused before anything is written (the check is `vigilansee_store::held_out::is_held_out`; the scheduler's admission applies it again). The file is streamed to a hidden file in the incoming folder and hashed on the way, then renamed to `<hash>.dem`. Only after that rename is its status written as `incoming`, and only if it has none: a stage the scheduler wrote is never replaced. The original file name is not kept.
+
+The same bytes sent again are not queued again, with one exception: if the status still says `incoming` but the file is neither in the incoming folder nor in quarantine, an earlier upload never reached the scheduler, and this one is queued (`202`).
+
+| Status | When | Body |
+|---|---|---|
+| `202 Accepted` | queued | `{"hash": "<sha-256>", "status": "incoming"}` |
+| `200 OK` | a demo with this hash was already received: not queued again | `{"hash": "<sha-256>", "status": "<its stage>"}` |
+| `400 Bad Request` | no file, a file not named `.dem`, or more than one file | error |
+| `413 Payload Too Large` | over 1 GiB | error |
+| `422 Unprocessable Entity` | the file name is one of the held-out set | error |
+
+```bash
+curl -F "demo=@match-m1.dem" http://localhost:8080/demos
+```
+
+### `GET /demos`
+
+A JSON array, most recently updated first. Each item:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `hash` | string | SHA-256 of the file |
+| `status` | string | `incoming`, `admitted`, `parsed`, `stored`, `scored` or `rejected` |
+| `reason` | string or null | why it was rejected, or why a stored demo was not scored |
+| `updated` | number | seconds since 1970-01-01 UTC |
+| `map` | string or null | map name, once stored |
+
+### `GET /demos/{hash}`
+
+The fields of `GET /demos`, plus `players`, in name order (empty until the demo is stored):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string or null | in-game name |
+| `player` | string | keyed hash of the player's SteamID |
+| `score` | number or null | `1 - typicality`; null without enough earlier maps |
+| `shown` | string | the score with 3 decimals, or `no score yet` |
+| `typicality` | number or null | the typicality |
+| `flagged` | boolean or null | typicality above the reference's cut-off |
+| `earlier_maps` | number or null | without a score: this player's maps stored before this one |
+
+| Status | When |
+|---|---|
+| `200 OK` | the demo has a status |
+| `400 Bad Request` | `{hash}` is not 64 lowercase hex digits |
+| `404 Not Found` | no such demo |
