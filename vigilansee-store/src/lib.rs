@@ -70,8 +70,10 @@ pub struct PurgeReport {
     pub players: usize,
     /// Scores of the purged demo.
     pub scores: usize,
-    /// Scores of other demos whose profile used a map of the purged demo. They are removed too:
-    /// the caller scores those demos again.
+    /// Rows of other demos that were computed with the purged demo in their history: scores
+    /// whose profile used one of its maps, and later `no_history` rows of its players, whose
+    /// `earlier_maps` counted it. They are removed too: the caller scores those demos again,
+    /// which computes the count again from the history that is left.
     pub dependent_scores: usize,
     /// The demos of `dependent_scores`, in storage order.
     pub to_rescore: Vec<DemoHash>,
@@ -82,7 +84,8 @@ pub struct PurgeReport {
 /// - `put_map` is idempotent: storing a demo that is already stored changes nothing.
 /// - Demos are kept in storage order; "earlier" means stored before.
 /// - `put_scores` replaces every score of that demo in one transaction.
-/// - `purge` removes everything that comes from one demo, including scores that used its maps.
+/// - `purge` removes everything that comes from one demo, including rows computed with it in
+///   their history.
 ///
 /// Implementations are safe to share between threads.
 pub trait Storage: Send + Sync {

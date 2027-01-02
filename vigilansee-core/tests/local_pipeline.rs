@@ -185,7 +185,8 @@ async fn three_demos_of_the_same_players_give_two_without_history_then_a_score()
             free_memory: 4 * GIB,
             cores: 2,
         },
-        LocalAdmit::new(incoming.clone(), layout.clone()).unwrap_or_else(|e| panic!("{e}")),
+        LocalAdmit::new(incoming.clone(), layout.clone(), storage.clone())
+            .unwrap_or_else(|e| panic!("{e}")),
         SyntheticParse {
             layout: layout.clone(),
             mean,
