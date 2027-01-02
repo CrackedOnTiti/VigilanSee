@@ -6,6 +6,7 @@
 //! folder. It is a temporary stand-in: a Postgres implementation is meant to replace it behind the
 //! same trait. No raw SteamID goes in: callers hash it with [`IdKey`] first.
 
+pub mod held_out;
 pub mod id;
 pub mod sqlite;
 pub mod status;

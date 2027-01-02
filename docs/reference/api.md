@@ -149,7 +149,9 @@ For testing the pipeline from the portal ([test a demo from the portal](../how-t
 
 ### `POST /demos`
 
-**Request:** `multipart/form-data` with one file part whose name ends in `.dem`, at most 1 GiB (`MAX_DEMO_BYTES`). The file is streamed to a hidden file in the incoming folder and hashed on the way. The original file name is not kept.
+**Request:** `multipart/form-data` with one file part whose name ends in `.dem`, at most 1 GiB (`MAX_DEMO_BYTES`). A file name of the held-out set is refused before anything is written (the check is `vigilansee_store::held_out::is_held_out`; the scheduler's admission applies it again). The file is streamed to a hidden file in the incoming folder and hashed on the way, then renamed to `<hash>.dem`. Only after that rename is its status written as `incoming`, and only if it has none: a stage the scheduler wrote is never replaced. The original file name is not kept.
+
+The same bytes sent again are not queued again, with one exception: if the status still says `incoming` but the file is neither in the incoming folder nor in quarantine, an earlier upload never reached the scheduler, and this one is queued (`202`).
 
 | Status | When | Body |
 |---|---|---|
@@ -157,6 +159,7 @@ For testing the pipeline from the portal ([test a demo from the portal](../how-t
 | `200 OK` | a demo with this hash was already received: not queued again | `{"hash": "<sha-256>", "status": "<its stage>"}` |
 | `400 Bad Request` | no file, a file not named `.dem`, or more than one file | error |
 | `413 Payload Too Large` | over 1 GiB | error |
+| `422 Unprocessable Entity` | the file name is one of the held-out set | error |
 
 ```bash
 curl -F "demo=@match-m1.dem" http://localhost:8080/demos

@@ -58,7 +58,7 @@ The API and the core are two processes. They share the `vigilansee_data` volume:
 During the testing phase, nothing is deleted after a demo is scored. Each uploaded demo stays in quarantine, `/data/core/quarantine/` in the volume, with its vectors and scores in the store. So quarantine grows with each upload, by the size of the demo. Check the free disk space when you upload many demos. The store has a purge, but nothing calls it. To start again from nothing, run `docker compose down -v`.
 
 ## What is temporary
-- **Admission:** `LocalAdmit` checks the size, the CS2 header and the held-out names, then quarantines the file. The intake replaces it.
+- **Admission:** the API refuses a held-out file name before it writes anything. `LocalAdmit` checks the size, the CS2 header and the held-out names again, then quarantines the file. The intake replaces it.
 - **Store:** one SQLite file and one status file per demo in `/data/core`. Postgres replaces them.
 - **Test page:** a page with browser defaults, for testing only.
 

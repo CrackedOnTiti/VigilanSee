@@ -42,6 +42,18 @@ fn dir(data_dir: &Path) -> PathBuf {
     data_dir.join(STATUS_DIR)
 }
 
+fn status_bytes(stage: Stage, reason: Option<&str>) -> io::Result<Vec<u8>> {
+    let status = Status {
+        stage,
+        reason: reason.map(str::to_string),
+        updated: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0),
+    };
+    serde_json::to_vec(&status).map_err(io::Error::other)
+}
+
 /// Record a demo's stage, replacing the previous one. The file is written through a temporary
 /// file and a rename, so a reader never sees half of it.
 pub fn write_status(
@@ -52,18 +64,31 @@ pub fn write_status(
 ) -> io::Result<()> {
     let dir = dir(data_dir);
     fs::create_dir_all(&dir)?;
-    let status = Status {
-        stage,
-        reason: reason.map(str::to_string),
-        updated: SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0),
-    };
-    let bytes = serde_json::to_vec(&status).map_err(io::Error::other)?;
     let tmp = dir.join(format!(".{demo}.tmp"));
-    fs::write(&tmp, bytes)?;
+    fs::write(&tmp, status_bytes(stage, reason)?)?;
     fs::rename(&tmp, dir.join(format!("{demo}.json")))
+}
+
+/// Record a demo's stage only if it has no status yet. Returns false, and changes nothing, when
+/// it has one: a stage another process wrote is never replaced. The file is complete when it
+/// appears (written aside, then linked into place).
+pub fn create_status(
+    data_dir: &Path,
+    demo: &DemoHash,
+    stage: Stage,
+    reason: Option<&str>,
+) -> io::Result<bool> {
+    let dir = dir(data_dir);
+    fs::create_dir_all(&dir)?;
+    let tmp = dir.join(format!(".{demo}.{}.new", std::process::id()));
+    fs::write(&tmp, status_bytes(stage, reason)?)?;
+    let linked = fs::hard_link(&tmp, dir.join(format!("{demo}.json")));
+    let _ = fs::remove_file(&tmp);
+    match linked {
+        Ok(()) => Ok(true),
+        Err(err) if err.kind() == io::ErrorKind::AlreadyExists => Ok(false),
+        Err(err) => Err(err),
+    }
 }
 
 /// A demo's status, if it has one.
@@ -105,6 +130,27 @@ pub fn list_statuses(data_dir: &Path) -> io::Result<Vec<(DemoHash, Status)>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn create_status_never_replaces_a_status() {
+        let dir =
+            std::env::temp_dir().join(format!("vigilansee-status-create-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let a = DemoHash::of_bytes(b"a");
+        assert!(create_status(&dir, &a, Stage::Incoming, None).unwrap_or_else(|e| panic!("{e}")));
+        write_status(&dir, &a, Stage::Admitted, None).unwrap_or_else(|e| panic!("{e}"));
+        assert!(!create_status(&dir, &a, Stage::Incoming, None).unwrap_or_else(|e| panic!("{e}")));
+        let status = read_status(&dir, &a).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(status.map(|s| s.stage), Some(Stage::Admitted));
+        let names: Vec<_> = fs::read_dir(dir.join(STATUS_DIR))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert_eq!(names.len(), 1, "{names:?}");
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn statuses_are_written_replaced_and_listed() {

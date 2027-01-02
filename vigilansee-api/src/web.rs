@@ -1,10 +1,11 @@
 //! The HTTP API.
 //!
 //! Demo routes, for testing the pipeline from the portal:
-//! - `POST /demos`: one `.dem` file, multipart, at most 1 GiB. It is streamed to a hidden file in
-//!   the scheduler's incoming folder, hashed on the way (SHA-256), recorded as `incoming`, then
-//!   renamed to `<hash>.dem` so the scheduler picks it up. Answers the hash: 202 when queued,
-//!   200 with the current stage when that demo was already received.
+//! - `POST /demos`: one `.dem` file, multipart, at most 1 GiB. A file name of the held-out set is
+//!   refused (422) before anything is written. The file is streamed to a hidden file in the
+//!   scheduler's incoming folder, hashed on the way (SHA-256), renamed to `<hash>.dem` so the
+//!   scheduler picks it up, then recorded as `incoming`. Answers the hash: 202 when queued, 200
+//!   with the current stage when that demo was already received.
 //! - `GET /demos`: every demo of the status record, with its stage.
 //! - `GET /demos/{hash}`: one demo, with each player's name, hashed id and score.
 //!
@@ -28,7 +29,8 @@ use tokio::io::AsyncWriteExt;
 use tokio::sync::Mutex;
 use tower_http::cors::CorsLayer;
 use tracing::{info, warn};
-use vigilansee_store::status::{Stage, Status, list_statuses, read_status, write_status};
+use vigilansee_store::held_out::is_held_out;
+use vigilansee_store::status::{Stage, Status, create_status, list_statuses, read_status};
 use vigilansee_store::{DemoHash, Outcome, SqliteStore, Storage};
 
 /// Largest demo accepted, in bytes (1 GiB), as the scheduler's admission.
@@ -182,6 +184,28 @@ impl Drop for TempUpload {
     }
 }
 
+/// True when a demo whose status says incoming is neither in `incoming/` nor in quarantine: its
+/// upload never reached the scheduler. Incoming is checked first, since admission moves the file
+/// from there to quarantine; the status is read again last, in case the scheduler moved on.
+/// Quarantine is `<data>/quarantine/<hash>.dem`, as `vigilansee_core::local::Layout` has it.
+fn lost(
+    data_dir: &std::path::Path,
+    target: &std::path::Path,
+    hash: &DemoHash,
+) -> std::io::Result<bool> {
+    if target.exists() {
+        return Ok(false);
+    }
+    if data_dir
+        .join("quarantine")
+        .join(format!("{hash}.dem"))
+        .exists()
+    {
+        return Ok(false);
+    }
+    Ok(read_status(data_dir, hash)?.is_some_and(|s| s.stage == Stage::Incoming))
+}
+
 async fn upload(
     State(state): State<Arc<AppState>>,
     mut multipart: Multipart,
@@ -197,6 +221,14 @@ async fn upload(
         .is_some_and(|n| n.to_lowercase().ends_with(".dem"));
     if !is_dem {
         return Err(bad("send one .dem file"));
+    }
+    // The held-out maps must never enter the pipeline. Checked on the original name, before
+    // anything is written: once renamed, the file only has its hash.
+    if field.file_name().is_some_and(is_held_out) {
+        return Err(ApiError(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "the file name is one of the held-out set, which never enters the pipeline".into(),
+        ));
     }
     let n = state.uploads.fetch_add(1, Ordering::Relaxed);
     let incoming = &state.config.incoming;
@@ -234,18 +266,26 @@ async fn upload(
     let (answer, queued) =
         tokio::task::spawn_blocking(move || -> std::io::Result<(Uploaded, bool)> {
             let mut guard = guard;
-            // Already received: keep its status, do not queue it again.
             if let Some(status) = read_status(&data_dir, &hash)? {
-                let known = Uploaded {
-                    hash: hash.to_string(),
-                    status: status.stage,
-                };
-                return Ok((known, false));
+                // Already received: keep its status, do not queue it again. Unless it still says
+                // incoming but the file never got there (an earlier upload failed after its status
+                // was written): then publish it again, keeping that status.
+                if status.stage != Stage::Incoming || !lost(&data_dir, &target, &hash)? {
+                    let known = Uploaded {
+                        hash: hash.to_string(),
+                        status: status.stage,
+                    };
+                    return Ok((known, false));
+                }
+                std::fs::rename(&tmp, &target)?;
+                guard.0 = None;
+            } else {
+                // The rename first: the status says incoming only once the file is there. The
+                // scheduler may already have admitted it: a stage it wrote is kept.
+                std::fs::rename(&tmp, &target)?;
+                guard.0 = None;
+                create_status(&data_dir, &hash, Stage::Incoming, None)?;
             }
-            // The status first, so the scheduler's later stages always come after it.
-            write_status(&data_dir, &hash, Stage::Incoming, None)?;
-            std::fs::rename(&tmp, &target)?;
-            guard.0 = None;
             let queued = Uploaded {
                 hash: hash.to_string(),
                 status: Stage::Incoming,

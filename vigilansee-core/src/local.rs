@@ -37,8 +37,7 @@ use crate::scheduler::{Admit, Admitted, DemoId, Failure, Outcome, Parse, Parsed,
 pub const MAX_DEMO_BYTES: u64 = 1 << 30;
 /// First bytes of a CS2 demo (Source 2). CS:GO demos start with `HL2DEMO`.
 pub const CS2_MAGIC: &[u8; 8] = b"PBDEMS2\0";
-/// Names of the held-out set. A file whose name contains one is refused.
-pub const HELD_OUT: [&str; 3] = ["singapore", "heldout", "held_out"];
+pub use vigilansee_store::held_out::HELD_OUT;
 /// After this many restarts with a demo still pending, it is refused: it may be what stops the
 /// service.
 pub const MAX_RESUMES: u32 = 2;
@@ -132,8 +131,8 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 /// Why a file is refused before quarantine, or `None` when it may be admitted.
 fn refusal(name: &OsStr, path: &Path, max_bytes: u64) -> io::Result<Option<String>> {
-    let lower = name.to_string_lossy().to_lowercase();
-    if HELD_OUT.iter().any(|h| lower.contains(h)) {
+    // A second line: the API already refused such a name before writing the upload.
+    if vigilansee_store::held_out::is_held_out(&name.to_string_lossy()) {
         return Ok(Some("the name is one of the held-out set".into()));
     }
     let size = fs::metadata(path)?.len();
@@ -576,6 +575,7 @@ mod tests {
             ("csgo.dem", b"HL2DEMO\0rest".to_vec()),
             ("short.dem", b"PB".to_vec()),
             ("pgl-singapore-m1.dem", demo_bytes(b"x")),
+            ("synthetic-heldout.dem", demo_bytes(b"synthetic")),
         ] {
             dir.drop_file(name, &bytes);
             assert!(admit.admit(OsStr::new(name)).is_err(), "{name}");

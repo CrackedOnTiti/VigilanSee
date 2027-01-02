@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use tower::ServiceExt;
 use vigilansee_api::web::{ApiConfig, app};
 use vigilansee_features::tick::TickVectors;
-use vigilansee_store::status::{Stage, write_status};
+use vigilansee_store::status::{Stage, read_status, write_status};
 use vigilansee_store::{
     DemoHash, IdKey, MapRecord, Outcome, ScoreRecord, SqliteStore, Storage, StoredPlayer, Vectors,
 };
@@ -97,9 +97,14 @@ async fn an_upload_lands_in_incoming_under_its_hash() {
         .collect();
     assert_eq!(files, vec![format!("{hash}.dem")]);
 
-    // The same file again is not queued twice.
-    std::fs::remove_file(f.0.join("incoming").join(format!("{hash}.dem")))
-        .unwrap_or_else(|e| panic!("{e}"));
+    // The same file again is not queued twice. Admission has moved the first one to quarantine.
+    let quarantine = f.0.join("data/quarantine");
+    std::fs::create_dir_all(&quarantine).unwrap_or_else(|e| panic!("{e}"));
+    std::fs::rename(
+        f.0.join("incoming").join(format!("{hash}.dem")),
+        quarantine.join(format!("{hash}.dem")),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
     let (status, body) = send(f.config(), multipart(&[("again.dem", bytes)])).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["status"], "incoming");
@@ -114,6 +119,103 @@ async fn an_upload_lands_in_incoming_under_its_hash() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(list[0]["hash"], hash.as_str());
     assert_eq!(list[0]["status"], "incoming");
+}
+
+fn incoming_files(f: &Folders) -> Vec<String> {
+    let mut names: Vec<_> = std::fs::read_dir(f.0.join("incoming"))
+        .unwrap_or_else(|e| panic!("{e}"))
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+fn stage(f: &Folders, hash: &DemoHash) -> Option<Stage> {
+    read_status(&f.0.join("data"), hash)
+        .unwrap_or_else(|e| panic!("{e}"))
+        .map(|s| s.stage)
+}
+
+/// A directory at the destination makes the rename fail. No status is written, so once it is
+/// removed the same bytes are queued.
+#[tokio::test]
+async fn a_failed_rename_writes_no_status_and_a_retry_queues_the_file() {
+    let f = Folders::new("rename");
+    let bytes = b"PBDEMS2\0synthetic rename";
+    let hash = DemoHash::of_bytes(bytes);
+    let target = f.0.join("incoming").join(format!("{hash}.dem"));
+    std::fs::create_dir(&target).unwrap_or_else(|e| panic!("{e}"));
+    let (status, _) = send(f.config(), multipart(&[("a.dem", bytes)])).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(stage(&f, &hash), None);
+    assert_eq!(incoming_files(&f), vec![format!("{hash}.dem")]);
+
+    std::fs::remove_dir(&target).unwrap_or_else(|e| panic!("{e}"));
+    let (status, body) = send(f.config(), multipart(&[("a.dem", bytes)])).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    assert_eq!(body["status"], "incoming");
+    assert_eq!(std::fs::read(&target).unwrap_or_default(), bytes);
+    assert_eq!(stage(&f, &hash), Some(Stage::Incoming));
+}
+
+/// A status that says incoming with the file nowhere is published again. A file in incoming or
+/// in quarantine, or a later stage, is left as it is.
+#[tokio::test]
+async fn an_incoming_status_without_its_file_is_republished_and_later_stages_are_kept() {
+    let f = Folders::new("republish");
+    let data = f.0.join("data");
+    let bytes = b"PBDEMS2\0synthetic lost";
+    let hash = DemoHash::of_bytes(bytes);
+    write_status(&data, &hash, Stage::Incoming, None).unwrap_or_else(|e| panic!("{e}"));
+    let (status, _) = send(f.config(), multipart(&[("a.dem", bytes)])).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    assert_eq!(incoming_files(&f), vec![format!("{hash}.dem")]);
+    assert_eq!(stage(&f, &hash), Some(Stage::Incoming));
+    // Now it is in incoming: not queued again.
+    let (status, _) = send(f.config(), multipart(&[("a.dem", bytes)])).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(incoming_files(&f), vec![format!("{hash}.dem")]);
+
+    // Admission moved it to quarantine but has not written its stage yet: not queued again.
+    let quarantine = data.join("quarantine");
+    std::fs::create_dir_all(&quarantine).unwrap_or_else(|e| panic!("{e}"));
+    std::fs::rename(
+        f.0.join("incoming").join(format!("{hash}.dem")),
+        quarantine.join(format!("{hash}.dem")),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let (status, body) = send(f.config(), multipart(&[("a.dem", bytes)])).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["status"], "incoming");
+    assert!(incoming_files(&f).is_empty());
+
+    // A stage the scheduler wrote is never replaced, even with no file in sight.
+    let other = b"PBDEMS2\0synthetic stored";
+    let other_hash = DemoHash::of_bytes(other);
+    write_status(&data, &other_hash, Stage::Stored, None).unwrap_or_else(|e| panic!("{e}"));
+    let (status, body) = send(f.config(), multipart(&[("b.dem", other)])).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["status"], "stored");
+    assert!(incoming_files(&f).is_empty());
+    assert_eq!(stage(&f, &other_hash), Some(Stage::Stored));
+}
+
+/// Synthetic bytes under a held-out name: refused before anything is written.
+#[tokio::test]
+async fn a_held_out_file_name_is_refused_before_anything_is_written() {
+    let f = Folders::new("held-out");
+    let bytes = b"PBDEMS2\0synthetic bytes, not a held-out map";
+    let (status, body) = send(f.config(), multipart(&[("synthetic-heldout.dem", bytes)])).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        body["error"]
+            .as_str()
+            .is_some_and(|e| e.contains("held-out"))
+    );
+    assert!(incoming_files(&f).is_empty());
+    assert_eq!(stage(&f, &DemoHash::of_bytes(bytes)), None);
+    assert!(!f.0.join("data/status").exists());
 }
 
 #[tokio::test]

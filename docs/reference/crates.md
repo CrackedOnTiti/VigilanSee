@@ -17,7 +17,7 @@ Checked against the code on 2027-01-02. Source of truth: the root `Cargo.toml` (
 | `vigilansee-core`     | The scheduler: takes demos from the incoming directory through admission, parsing, storage and scoring. Its own binary runs it with stand-in stages only ([run the scheduler](../how-to/run-the-scheduler.md)). |
 | `vigilansee-extract`  | Turns a demo into the three tick-level Parquet tables of `ml/ticks/SCHEMA.md`, on demoparser's parser crate, and writes each player's habits and buy values from the same parse. Library and binary ([run the extractor](../how-to/run-the-extractor.md)). Not called by any other crate. |
 | `vigilansee-features` | Reads what `vigilansee-extract` writes for one map and gives each player's feature vectors, and the raw group distances between two players, for habits,buy, jump, movement and inspect. Library, plus a check binary for the comparison with Python. Used by `vigilansee-core`'s scoring engine. |
-| `vigilansee-store`    | Storage of each player's vectors per map and of the scores, keyed by demo hash and keyed player hash. One SQLite file for now ([local store](local-store.md)). Used by `vigilansee-core`'s scoring engine. |
+| `vigilansee-store`    | Storage of each player's vectors per map and of the scores, keyed by demo hash and keyed player hash. One SQLite file for now ([local store](local-store.md)). Used by `vigilansee-core`'s scoring engine. Also holds the status record and the held-out name check that the API and the scheduler share. |
 
 All crates use Rust edition 2024.
 
