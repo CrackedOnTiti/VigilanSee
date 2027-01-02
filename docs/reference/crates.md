@@ -10,7 +10,7 @@ Checked against the code on 2027-01-02. Source of truth: the root `Cargo.toml` (
 
 | Crate / path          | Role                                                         |
 |-----------------------|--------------------------------------------------------------|
-| `src/main.rs` (root)  | Entry point (`tokio`). Reads `DATABASE_URL`, connects to Postgres, runs `init_db`, then serves the API. Panics with `DATABASE_URL must be set` if the variable is missing. |
+| `src/main.rs` (root)  | Entry point (`tokio`). Reads `DATABASE_URL` and the API settings, connects to Postgres, runs `init_db`, then serves the API. Panics with `DATABASE_URL must be set` if the variable is missing. |
 | `vigilansee-api`      | HTTP API built with Axum (`web.rs`). |
 | `vigilansee-db`       | Postgres access with `sqlx`: `connect` and `init_db`. |
 | `vigilansee-parser`   | Lists and downloads CS2 demo (`.dem`) files from Cloudflare R2. Not used by any binary. |
@@ -22,9 +22,11 @@ Checked against the code on 2027-01-02. Source of truth: the root `Cargo.toml` (
 All crates use Rust edition 2024.
 
 ## `vigilansee-api`
-- `serve()` binds `0.0.0.0:8080` (hardcoded) and starts a `tracing` subscriber.
+- `serve(config)` binds `0.0.0.0:8080` (hardcoded) and starts a `tracing` subscriber. `ApiConfig::from_env` reads the incoming folder, the data folder and the portal origin.
 - `GET /` returns `Hello, VigilanSee!`.
 - `POST /users` takes `{"username": "..."}` and answers `201` with `{"id": 1337, "username": "..."}`. The id is a fixed placeholder and nothing is stored: it's a stub, not domain logic.
+- `POST /demos`, `GET /demos`, `GET /demos/{hash}`: upload a demo into the scheduler's incoming folder, list the demos, read one demo's players and scores ([HTTP API](api.md#demo-routes)). CORS allows the portal's origin only.
+- Tests: `tests/demos.rs`, on temporary folders and a small store.
 
 ## `vigilansee-db`
 - `connect` opens a pool of at most 5 connections and panics if Postgres is unreachable.
@@ -107,6 +109,7 @@ extracted, 1 when any failed, 2 for bad arguments, a missing target or duplicate
 ## `vigilansee-store`
 - `Storage`: the contract. `put_map` (idempotent), `map`, `earlier` (a player's maps stored before a demo, most recent first), `put_scores` (replaces a demo's scores), `scores`, `demos`, `purge`.
 - `SqliteStore`: `open(data_dir)` creates `vigilansee.sqlite3` in WAL mode; `open_read_only` for a reader. Schema: [local store](local-store.md).
+- `status`: the status record, one JSON file per demo under `<data folder>/status/`: `write_status`, `read_status`, `list_statuses`.
 - `IdKey::from_env` reads `VIGILANSEE_ID_KEY` and fails if it is missing or shorter than 32 bytes. `IdKey::player` gives the HMAC-SHA256 of a SteamID.
 - Tests: the contract on a temporary file, the purge, and a check that no raw SteamID reaches the file.
 

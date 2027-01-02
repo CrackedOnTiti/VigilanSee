@@ -27,6 +27,7 @@ Organised with the [Diátaxis](https://diataxis.fr) framework. Each page has one
 ## How-to
 - [Run the stack locally](how-to/run-the-stack-locally.md)
 - [Run the scheduler](how-to/run-the-scheduler.md)
+- [Test a demo from the portal](how-to/test-a-demo-from-the-portal.md)
 - [Operate the stack](how-to/operate-the-stack.md)
 - [Fix a failing CI check](how-to/fix-a-failing-ci-check.md)
 - [Release dev to main](how-to/release-dev-to-main.md)
