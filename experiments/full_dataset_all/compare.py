@@ -6,10 +6,10 @@ width ratio (all over 250). A row present in only one run keeps NaN on the other
 recomputed: the numbers are those of the two committed files named in sources.csv.
 
 Each merge must be one to one (pandas validate="one_to_one"): a key that appears twice on one side stops
-the script. cells.py writes no layer column, and inside one class ("<class>, both pass ...") the labels
+the script. The 250-map cells results carry a layer column; this run's were written before it. Inside one class ("<class>, both pass ...") the labels
 "best set" and "best set + sensitivity" appear twice, once after "layer 1 <class> alone" and once after
-"layer 2 <class> alone". with_layer() adds the layer of that block, so the key holds it. Rows outside a
-class block get the layer "none".
+"layer 2 <class> alone". For a file without the column, with_layer() adds the layer of that block, so
+the key holds it. Rows outside a class block get the layer "none", as in cells.py.
 """
 import re
 from pathlib import Path
@@ -66,8 +66,8 @@ def with_layer(cells: pd.DataFrame) -> pd.DataFrame:
 
 
 def side_by_side(old: pd.DataFrame, new: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
-    if "layer" in keys and "layer" not in old:
-        old, new = with_layer(old), with_layer(new)
+    if "layer" in keys:  # the 250-map file carries the layer since the rerun; this run's file may not
+        old, new = (frame if "layer" in frame else with_layer(frame) for frame in (old, new))
     for frame in (old, new):
         for k in keys:
             frame[k] = frame[k].astype(str)

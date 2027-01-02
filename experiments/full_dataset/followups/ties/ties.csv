@@ -1,0 +1,5 @@
+queries,steps,ranked_queries,players,first_unique,first_shared,rank_above_1,steps_finite,observations,unrounded_rounding_to_published,both_finite
+all,published,169,46,23,110,36,2500,2501,2500,2500
+all,unrounded,169,46,24,85,60,2500,2501,2500,2500
+earlier,published,167,45,31,104,32,2500,2501,2500,2500
+earlier,unrounded,167,45,32,79,56,2500,2501,2500,2500

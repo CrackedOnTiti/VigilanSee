@@ -674,7 +674,9 @@ def paired(distance: np.ndarray, reference: np.ndarray, *, same: np.ndarray, pa:
 
 def transfer_ranks(pairs: pd.DataFrame, distance: np.ndarray, obs: pd.DataFrame) -> pd.DataFrame:
     """Rank of the true player (1 = closest) among all candidates, per query map: a candidate's distance
-    is the mean of the pair distances from the query to its maps (undefined pairs skipped)."""
+    is the mean of the pair distances from the query to its maps (undefined pairs skipped). Rank counts only
+    the candidates strictly closer, so a tie for first is rank 1 as well: tied is the number of other
+    candidates at exactly the true player's distance (rank 1 with tied 0 is a unique first place)."""
     frame = pairs.assign(d=distance, candidate=obs["player"].to_numpy()[pairs["b"]]).dropna(subset=["d"])
     rows = []
     for (name, q), g in frame.groupby(["transfer", "a"]):
@@ -683,7 +685,8 @@ def transfer_ranks(pairs: pd.DataFrame, distance: np.ndarray, obs: pd.DataFrame)
         if truth not in per.index:
             continue
         rows.append({"player": name, "query": obs["demo"].iloc[q].split("__")[1],
-                     "rank": int((per < per[truth]).sum() + 1), "candidates": len(per)})
+                     "rank": int((per < per[truth]).sum() + 1), "tied": int((per == per[truth]).sum() - 1),
+                     "candidates": len(per)})
     return pd.DataFrame(rows)
 
 
@@ -730,7 +733,7 @@ def main(resamples: int, *, ticks: Path = TICKS, fingerprints: Path = FINGERPRIN
                                                                           == obs["match"].to_numpy()[b])))
     table = pd.DataFrame(results)
     rank_table = pd.concat(ranks, ignore_index=True) if ranks else pd.DataFrame(
-        columns=["player", "query", "rank", "candidates", "features"])
+        columns=["player", "query", "rank", "tied", "candidates", "features"])
     out.mkdir(parents=True, exist_ok=True)
     table.round(4).to_csv(out / "results.csv", index=False)
     rank_table.to_csv(out / "transfer_ranks.csv", index=False)
@@ -755,6 +758,9 @@ def main(resamples: int, *, ticks: Path = TICKS, fingerprints: Path = FINGERPRIN
     summary = rank_table.groupby(["features", "player"])["rank"].mean().unstack()
     summary["mean rank"] = rank_table.groupby("features")["rank"].mean()
     summary["candidates"] = rank_table.groupby("features")["candidates"].median()
+    first = rank_table["rank"] == 1
+    summary["first, unique"] = (first & (rank_table["tied"] == 0)).groupby(rank_table["features"]).sum()
+    summary["first, shared"] = (first & (rank_table["tied"] > 0)).groupby(rank_table["features"]).sum()
     print(summary.reindex(list(FEATURE_SETS)).round(1).to_string())
 
 

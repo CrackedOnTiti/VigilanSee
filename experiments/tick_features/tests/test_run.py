@@ -362,3 +362,14 @@ def test_the_pair_cache_key_follows_the_map_assignment():
     assert key == r.pair_cache_key(obs.copy(), [dict(t) for t in tick], a, b)
     assert key != r.pair_cache_key(obs.assign(map=["m", "n"]), tick, a, b)
     assert key != r.pair_cache_key(obs, [tick[0], {**tick[1], "routes": {"ct": [2.0]}}], a, b)
+
+
+def test_a_tie_for_first_is_rank_1_with_tied_counted():
+    """Keyne's point on #215: rank counts only strictly closer candidates, so a shared first place is rank 1
+    too. tied tells the two apart."""
+    obs = pd.DataFrame({"player": ["t", "t", "u", "v"], "demo": ["m__a", "m__b", "m__c", "m__d"]})
+    pairs = pd.DataFrame({"a": [0, 0, 0], "b": [1, 2, 3], "transfer": "T"})
+    shared = r.transfer_ranks(pairs, np.array([0.5, 0.5, 0.9]), obs)
+    assert shared[["rank", "tied"]].to_dict("records") == [{"rank": 1, "tied": 1}]
+    unique = r.transfer_ranks(pairs, np.array([0.4, 0.5, 0.9]), obs)
+    assert unique[["rank", "tied"]].to_dict("records") == [{"rank": 1, "tied": 0}]

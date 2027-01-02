@@ -35,3 +35,12 @@ def test_a_key_repeated_on_one_side_stops_the_merge():
     twice = pd.concat([old, old.iloc[[0]]], ignore_index=True)
     with pytest.raises(pd.errors.MergeError):
         cp.side_by_side(twice, _cells([10, 20, 30, 40, 50]), KEYS)
+
+
+def test_a_file_that_already_carries_the_layer_joins_one_without_it():
+    """The 250-map cells results now write the layer (1, 2 or none); this run's file was written before."""
+    old = cp.with_layer(_cells([1, 2, 3, 4, 5]))
+    old["layer"] = old["layer"].replace({"1": 1, "2": 2})  # as read back from the CSV
+    table = cp.side_by_side(old, _cells([10, 20, 30, 40, 50]), KEYS)
+    assert len(table) == 5 and table["pos_all"].notna().all() and table["pos_250"].notna().all()
+    assert sorted(table["layer"]) == ["1", "1", "2", "2", "none"]

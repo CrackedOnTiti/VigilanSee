@@ -114,3 +114,19 @@ def test_sniper_players_ignore_other_and_need_thirty_percent():
 def test_held_out_folders_are_refused(tmp_path):
     with pytest.raises(SystemExit, match="held-out"):
         cells.map_records(tmp_path / "heldout_singapore" / "a-match" / "m1")
+
+
+def test_shots_exactly_32_ticks_apart_start_a_new_burst():
+    """Keyne's point on #216: the cut-off is strict, as "under 0.5 s" says."""
+    rifle = np.array(["rifle"] * 3, dtype=object)
+    apart = cells.burst_lengths(np.array([0, 32, 64]), rifle)
+    assert apart["rifle"][0] == 3  # three bursts of one shot
+    close = cells.burst_lengths(np.array([0, 31, 62]), rifle)
+    assert close["rifle"][2] == 1  # one burst of three shots
+
+
+def test_only_shots_on_live_alive_ticks_count():
+    """Keyne's point on #216: post-round shots (and shots with no live, alive tick row) are dropped."""
+    shots = pd.DataFrame({"tick": [10, 20, 30, 40]})
+    rows = pd.DataFrame({"live_alive": [True, False, None, True]})
+    assert cells.live_shots(shots, rows)["tick"].tolist() == [10, 40]
