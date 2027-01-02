@@ -1,7 +1,7 @@
 //! vigilansee-extract <demo.dem | folder> [--out data/ticks] [--force]
 //!
-//! Writes <out>/<match_folder>/<map_game>/{ticks,events,demo}[-pN].parquet for each demo, one demo
-//! at a time, as `ml/ticks/extract_ticks.py` does with one worker. A folder is searched recursively
+//! Writes <out>/<match_folder>/<map_game>/{ticks,events,demo,fingerprint}[-pN].parquet for each
+//! demo, one demo at a time, as `ml/ticks/extract_ticks.py` does with one worker. A folder is searched recursively
 //! for `.dem` files. Complete demos are skipped unless --force. Duplicate output paths stop the
 //! batch before parsing. Exit code 0 when every demo was extracted, 1 when any failed, 2 on bad
 //! arguments.

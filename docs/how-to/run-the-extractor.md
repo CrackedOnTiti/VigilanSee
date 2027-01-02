@@ -10,7 +10,9 @@ Turns demos into the three tick-level Parquet tables (`ticks`, `events`, `demo`)
 [`ml/ticks/SCHEMA.md`](../../ml/ticks/SCHEMA.md), with the `vigilansee-extract` binary. Source of truth:
 [`vigilansee-extract/src/bin/vigilansee-extract.rs`](../../vigilansee-extract/src/bin/vigilansee-extract.rs)
 and [`vigilansee-extract/src/lib.rs`](../../vigilansee-extract/src/lib.rs). It writes the same tables as
-`ml/ticks/extract_ticks.py`, which is still there. The `ml/` code reads either output.
+`ml/ticks/extract_ticks.py`, which is still there. The `ml/` code reads either output. From the same
+parse it also writes each player's habits and buy values, as
+`experiments/tick_features/fingerprints.py --command-buttons` computes them.
 
 ## Before you start
 - Rust (the workspace toolchain) and `protoc`, the Protocol Buffers compiler: demoparser's
@@ -34,10 +36,11 @@ and [`vigilansee-extract/src/lib.rs`](../../vigilansee-extract/src/lib.rs). It w
    ```bash
    target/release/vigilansee-extract data/demos --out data/ticks
    ```
-   Each demo writes `data/ticks/<match folder>/<map_game>/{ticks,events,demo}.parquet`
-   (`ticks-pN.parquet` and so on for a split map). It prints one line per demo: tick rows, events,
+   Each demo writes `data/ticks/<match folder>/<map_game>/{ticks,events,demo,fingerprint}.parquet`
+   (`ticks-pN.parquet` and so on for a split map). `fingerprint.parquet` holds SteamIDs, as the
+   tables do: keep it in `data/`. It prints one line per demo: tick rows, events,
    players, the buttons with no source in that demo (if any) and the seconds it took.
-3. Run it again after an interruption. Complete demos are skipped. A demo whose
+3. Run it again after an interruption. Complete demos (all four files) are skipped. A demo whose
    `.writing-<part>` folder is still there is redone. Add `--force` to redo every demo.
 
 ## If something fails
@@ -59,5 +62,14 @@ uv run vigilansee-extract/check/compare.py --python <python out> --rust <rust ou
   --out <comparison.csv> --checksums <checksums.csv>
 ```
 The script writes one row per column (row counts, types, nulls, differing values) and one per table,
-and exits with 1 when anything differs. Results on the benchmark demos are in
+and exits with 1 when anything differs. It reads the three tables only.
+
+For the habits and buy values, run `fingerprints.py` with command buttons into a third folder, then
+compare it with the Rust output:
+```bash
+uv run experiments/tick_features/fingerprints.py <demos> --command-buttons --out <python csvs>
+uv run vigilansee-extract/check/compare_fingerprint.py --python <python csvs> --rust <rust out> \
+  --out <fingerprint_comparison.csv>
+```
+Results on the benchmark and development demos are in
 [`vigilansee-extract/README.md`](../../vigilansee-extract/README.md).

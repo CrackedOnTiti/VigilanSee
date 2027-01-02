@@ -3282,6 +3282,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "vigilansee-features"
+version = "0.1.0"
+dependencies = [
+ "arrow",
+ "parquet",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "vigilansee-parser"
 version = "0.1.0"
 dependencies = [
