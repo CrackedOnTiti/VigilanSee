@@ -154,10 +154,13 @@ fn refusal(name: &OsStr, path: &Path, max_bytes: u64) -> io::Result<Option<Strin
 ///   header. The refused file goes to `rejected/<hash>.dem` with `<hash>.reason`.
 /// - Admitted: the file moves to `quarantine/<hash>.dem` and its hash is added to
 ///   `pending.json`. `finish` removes it from there.
+/// - Dropped: a copy of a demo that is already stored. It is removed from `incoming/` and not
+///   admitted, so it is not parsed again.
 /// - No sandbox, no virus scan, no sender limits.
 pub struct LocalAdmit {
     incoming: PathBuf,
     layout: Layout,
+    storage: Arc<dyn Storage>,
     max_bytes: u64,
     /// Guards `pending.json`: admit and finish run on several threads.
     record: Mutex<()>,
@@ -167,11 +170,13 @@ pub struct LocalAdmit {
 type Record = BTreeMap<String, u32>;
 
 impl LocalAdmit {
-    pub fn new(incoming: PathBuf, layout: Layout) -> io::Result<Self> {
+    /// `storage` is where stored demos are: a copy of one of them is dropped.
+    pub fn new(incoming: PathBuf, layout: Layout, storage: Arc<dyn Storage>) -> io::Result<Self> {
         layout.create()?;
         Ok(Self {
             incoming,
             layout,
+            storage,
             max_bytes: MAX_DEMO_BYTES,
             record: Mutex::new(()),
         })
@@ -207,19 +212,48 @@ impl LocalAdmit {
         Ok(record)
     }
 
+    /// Moves a file to `rejected/` with its reason. The reason is written first: once the file
+    /// has left, its reason is there.
     fn reject(&self, from: &Path, hash: &str, reason: &str) -> Result<(), Failure> {
-        let to = self.layout.rejected().join(format!("{hash}.dem"));
-        move_file(from, &to).map_err(|e| failure("move to rejected", e))?;
         write_atomic(&self.layout.reason(hash), reason.as_bytes())
-            .map_err(|e| failure("write the reason", e))
+            .map_err(|e| failure("write the reason", e))?;
+        let to = self.layout.rejected().join(format!("{hash}.dem"));
+        move_file(from, &to).map_err(|e| failure("move to rejected", e))
+    }
+
+    /// Refuses an admitted demo: removes its tables, moves it from quarantine to `rejected/`
+    /// with its reason, and only then takes it out of the pending record. If a step fails, the
+    /// demo stays in the record, with its restart count, and the refusal is tried again at the
+    /// next start. Used by `finish` and by `pending`.
+    fn reject_admitted(&self, hash: &str, reason: &str) -> Result<(), Failure> {
+        match fs::remove_dir_all(self.layout.tables(hash)) {
+            Ok(()) => {}
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+            Err(err) => return Err(failure("remove the tables", err)),
+        }
+        self.reject(&self.layout.quarantined(hash), hash, reason)?;
+        self.update(|r| {
+            r.remove(hash);
+        })?;
+        Ok(())
     }
 }
 
 impl Admit for LocalAdmit {
     fn admit(&self, name: &OsStr) -> Result<Admitted, Failure> {
         let path = self.incoming.join(name);
-        let hash = DemoHash::of_file(&path).map_err(|e| failure("hash", e))?;
-        let hash = hash.as_str();
+        let demo = DemoHash::of_file(&path).map_err(|e| failure("hash", e))?;
+        if self
+            .storage
+            .map(&demo)
+            .map_err(|e| failure("look up the store", e))?
+            .is_some()
+        {
+            fs::remove_file(&path).map_err(|e| failure("remove a copy of a stored demo", e))?;
+            info!(demo = %demo, "dropped: a copy of a stored demo");
+            return Err(Failure("already stored".into()));
+        }
+        let hash = demo.as_str();
         if let Some(reason) =
             refusal(name, &path, self.max_bytes).map_err(|e| failure("read", e))?
         {
@@ -249,6 +283,10 @@ impl Admit for LocalAdmit {
     /// The demos of `pending.json` that are in quarantine. Each call counts one restart for
     /// each of them. A demo pending for more than [`MAX_RESUMES`] restarts is refused instead:
     /// without a sandbox, a demo that crashes the parser would otherwise crash every restart.
+    ///
+    /// Refusals are done one demo at a time, each one as `finish` does it. A demo whose refusal
+    /// fails stays in the record with its count, is not returned, and is refused at the next
+    /// start.
     fn pending(&self) -> Result<Vec<Admitted>, Failure> {
         let mut stuck = vec![];
         let record = self.update(|r| {
@@ -259,23 +297,21 @@ impl Admit for LocalAdmit {
                     stuck.push(hash.clone());
                 }
             }
-            for hash in &stuck {
-                r.remove(hash);
-            }
         })?;
+        let reason = format!(
+            "the service stopped during its job {} times",
+            MAX_RESUMES + 1
+        );
         for hash in &stuck {
             warn!(demo = %hash, "refused: still pending after {MAX_RESUMES} restarts");
-            self.reject(
-                &self.layout.quarantined(hash),
-                hash,
-                &format!(
-                    "the service stopped during its job {} times",
-                    MAX_RESUMES + 1
-                ),
-            )?;
+            // Admission errors may contain private names: only the hash is logged.
+            if self.reject_admitted(hash, &reason).is_err() {
+                warn!(demo = %hash, "refusal not saved, the demo stays pending");
+            }
         }
         Ok(record
             .keys()
+            .filter(|hash| !stuck.contains(hash))
             .map(|hash| Admitted {
                 id: DemoId(hash.clone()),
                 path: self.layout.quarantined(hash),
@@ -285,14 +321,15 @@ impl Admit for LocalAdmit {
 
     fn finish(&self, demo: &Admitted, outcome: &Outcome) -> Result<(), Failure> {
         let hash = &demo.id.0;
-        if let Some(reason) = outcome.reason() {
-            let _ = fs::remove_dir_all(self.layout.tables(hash));
-            self.reject(&demo.path, hash, &reason)?;
+        match outcome.reason() {
+            Some(reason) => self.reject_admitted(hash, &reason),
+            None => {
+                self.update(|r| {
+                    r.remove(hash);
+                })?;
+                Ok(())
+            }
         }
-        self.update(|r| {
-            r.remove(hash);
-        })?;
-        Ok(())
     }
 }
 
@@ -426,9 +463,30 @@ mod tests {
             Self(dir)
         }
 
+        /// A fresh `LocalAdmit`, as after a restart.
         fn admit(&self) -> LocalAdmit {
-            LocalAdmit::new(self.0.join("incoming"), Layout::new(self.0.join("data")))
-                .unwrap_or_else(|e| panic!("{e}"))
+            LocalAdmit::new(
+                self.0.join("incoming"),
+                Layout::new(self.0.join("data")),
+                self.store(),
+            )
+            .unwrap_or_else(|e| panic!("{e}"))
+        }
+
+        fn store(&self) -> Arc<dyn Storage> {
+            Arc::new(
+                vigilansee_store::SqliteStore::open(&self.0.join("data"))
+                    .unwrap_or_else(|e| panic!("{e}")),
+            )
+        }
+
+        fn layout(&self) -> Layout {
+            Layout::new(self.0.join("data"))
+        }
+
+        fn record(&self) -> Record {
+            serde_json::from_slice(&fs::read(self.layout().pending_file()).unwrap_or_default())
+                .unwrap_or_default()
         }
 
         fn drop_file(&self, name: &str, bytes: &[u8]) {
@@ -566,5 +624,120 @@ mod tests {
             .admit(OsStr::new("three.dem"))
             .unwrap_or_else(|e| panic!("{e}"));
         assert!(admit.pending().unwrap_or_else(|e| panic!("{e}")).is_empty());
+    }
+
+    /// Two demos reach the restart limit. At the next start `rejected/` cannot be used: both
+    /// stay pending, in quarantine, with their count. Once it is back, the start after refuses
+    /// both, with a reason, and their leftover tables are gone.
+    #[test]
+    fn a_refusal_at_startup_stays_pending_until_its_move_and_reason_are_saved() {
+        let dir = TempDir::new("refuse-at-start");
+        let layout = dir.layout();
+        let mut hashes = vec![];
+        {
+            let admit = dir.admit();
+            for name in ["a.dem", "b.dem"] {
+                dir.drop_file(name, &demo_bytes(name.as_bytes()));
+                let admitted = admit
+                    .admit(OsStr::new(name))
+                    .unwrap_or_else(|e| panic!("{e}"));
+                // A parse that was cut by the crash left its tables behind.
+                let tables = layout.tables(&admitted.id.0);
+                fs::create_dir_all(&tables).unwrap_or_else(|e| panic!("{e}"));
+                fs::write(tables.join("ticks.parquet"), b"synthetic")
+                    .unwrap_or_else(|e| panic!("{e}"));
+                hashes.push(admitted.id.0);
+            }
+        }
+        for _ in 0..MAX_RESUMES {
+            assert_eq!(
+                dir.admit()
+                    .pending()
+                    .unwrap_or_else(|e| panic!("{e}"))
+                    .len(),
+                2
+            );
+        }
+
+        // `new` creates the folders, so `rejected/` is taken away after it.
+        let admit = dir.admit();
+        fs::remove_dir_all(layout.rejected()).unwrap_or_else(|e| panic!("{e}"));
+        fs::write(layout.rejected(), b"not a folder").unwrap_or_else(|e| panic!("{e}"));
+        assert!(admit.pending().unwrap_or_else(|e| panic!("{e}")).is_empty());
+        let record = dir.record();
+        for hash in &hashes {
+            assert!(layout.quarantined(hash).exists());
+            assert!(!layout.reason(hash).exists());
+            assert_eq!(record.get(hash), Some(&(MAX_RESUMES + 1)));
+        }
+
+        fs::remove_file(layout.rejected()).unwrap_or_else(|e| panic!("{e}"));
+        fs::create_dir(layout.rejected()).unwrap_or_else(|e| panic!("{e}"));
+        assert!(
+            dir.admit()
+                .pending()
+                .unwrap_or_else(|e| panic!("{e}"))
+                .is_empty()
+        );
+        assert!(dir.record().is_empty());
+        for hash in &hashes {
+            assert!(!layout.quarantined(hash).exists());
+            assert!(layout.rejected().join(format!("{hash}.dem")).exists());
+            assert!(fs::read_to_string(layout.reason(hash)).is_ok_and(|r| r.contains("stopped")));
+            assert!(!layout.tables(hash).join("ticks.parquet").exists());
+        }
+    }
+
+    #[test]
+    fn a_rejected_outcome_removes_the_tables_too() {
+        let dir = TempDir::new("finish-tables");
+        let admit = dir.admit();
+        dir.drop_file("a.dem", &demo_bytes(b"a"));
+        let admitted = admit
+            .admit(OsStr::new("a.dem"))
+            .unwrap_or_else(|e| panic!("{e}"));
+        let tables = dir.layout().tables(&admitted.id.0);
+        fs::create_dir_all(&tables).unwrap_or_else(|e| panic!("{e}"));
+        fs::write(tables.join("ticks.parquet"), b"synthetic").unwrap_or_else(|e| panic!("{e}"));
+        admit
+            .finish(&admitted, &Outcome::Rejected(Failure("bad".into())))
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert!(!tables.exists());
+        assert!(dir.record().is_empty());
+    }
+
+    /// A demo is stored. A fresh `LocalAdmit` gets the same bytes in `incoming/`: the copy is
+    /// dropped, nothing is admitted, pending or parsed.
+    #[test]
+    fn a_copy_of_a_stored_demo_is_dropped_not_admitted() {
+        let dir = TempDir::new("stored-copy");
+        let bytes = demo_bytes(b"stored");
+        {
+            let admit = dir.admit();
+            dir.drop_file("first.dem", &bytes);
+            let admitted = admit
+                .admit(OsStr::new("first.dem"))
+                .unwrap_or_else(|e| panic!("{e}"));
+            let demo = DemoHash::parse(&admitted.id.0).unwrap_or_else(|e| panic!("{e}"));
+            dir.store()
+                .put_map(&MapRecord { demo, map: None }, &[])
+                .unwrap_or_else(|e| panic!("{e}"));
+            admit
+                .finish(&admitted, &Outcome::Stored)
+                .unwrap_or_else(|e| panic!("{e}"));
+        }
+        let admit = dir.admit();
+        dir.drop_file("again.dem", &bytes);
+        let err = admit
+            .admit(OsStr::new("again.dem"))
+            .err()
+            .unwrap_or_else(|| panic!("admitted"));
+        assert_eq!(err.0, "already stored");
+        assert!(!dir.0.join("incoming/again.dem").exists());
+        assert!(admit.pending().unwrap_or_else(|e| panic!("{e}")).is_empty());
+        assert!(dir.record().is_empty());
+        let hash = DemoHash::of_bytes(&bytes);
+        assert!(!dir.layout().tables(hash.as_str()).exists());
+        assert!(dir.layout().quarantined(hash.as_str()).exists());
     }
 }

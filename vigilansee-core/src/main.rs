@@ -89,7 +89,7 @@ fn local(
         profile_size = reference.profile_size(),
         "stages: local, no sandbox"
     );
-    let admit = LocalAdmit::new(config.incoming.clone(), layout.clone())?;
+    let admit = LocalAdmit::new(config.incoming.clone(), layout.clone(), storage.clone())?;
     Ok(Scheduler::new(
         config,
         resources,
