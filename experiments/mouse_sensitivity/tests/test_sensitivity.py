@@ -102,3 +102,44 @@ def test_missing_input_only_excludes_the_affected_axis():
     s = sv.samples(t)
     assert not sv.yaw_rows(s).any()
     assert sv.pitch_rows(s).all()
+
+
+def test_comb_keeps_reduction_order_for_nearly_tied_peaks(monkeypatch):
+    def reference(d, grid):
+        return np.cos(2 * np.pi * d[:, None] / grid[None, :]).mean(axis=0)
+
+    d = np.full(200, 0.021240589819014895)
+    result = sv.step(d)
+    monkeypatch.setattr(sv, "comb", reference)
+    assert result == sv.step(d)
+
+
+def test_comb_preserves_grid_scores_and_dtype():
+    sample = _changes(0.022, n=240)
+    fine = np.linspace(0.021956, 0.022044, 401)
+    for d, grid in [(sample, sv.GRID), (sample[::-2], fine), (sample, sv.GRID[::-1]),
+                    (sample.astype(np.float32), fine.astype(np.float32))]:
+        expected = np.cos(2 * np.pi * d[:, None] / grid[None, :]).mean(axis=0)
+        result = sv.comb(d, grid)
+        assert result.dtype == expected.dtype
+        assert result.tobytes() == expected.tobytes()
+
+
+def test_comb_keeps_the_last_partial_block():
+    d = np.tile(np.linspace(-1.3, 2.6, 1001), 2)
+    expected = np.cos(2 * np.pi * d[:, None] / sv.GRID[None, :]).mean(axis=0)
+    assert sv.comb(d, sv.GRID).tobytes() == expected.tobytes()
+
+
+def test_fine_grid_preserves_order_across_batches():
+    grid = np.linspace(0.021956, 0.022044, 401)
+    for n in (163, 164, 326, 327):
+        d = _changes(0.022, n=n)
+        expected = np.cos(2 * np.pi * d[:, None] / grid[None, :]).mean(axis=0)
+        assert sv.comb(d, grid).tobytes() == expected.tobytes()
+
+
+def test_distinct_rows_preserve_order_in_balanced_blocks():
+    d = np.linspace(-2.2, 2.0, 1001)[::-1]
+    expected = np.cos(2 * np.pi * d[:, None] / sv.GRID[None, :]).mean(axis=0)
+    assert sv.comb(d, sv.GRID).tobytes() == expected.tobytes()
