@@ -53,19 +53,22 @@ sets use the baseline fitted on the development demos.
 | Benchmark | 5 | 50 | 39,350 | 0 | 1,225 | [vectors](check/vectors_benchmark.csv), [distances](check/distances_benchmark.csv) |
 | Development demos in `data/demos/` | 14 | 140 | 110,180 | 0 | 9,730 | [vectors](check/vectors_dev.csv), [distances](check/distances_dev.csv) |
 
+The files were regenerated after the movement fix of `run.py` (the row after a gap has no state,
+the next row does), ported to `movement_states` in [`src/tick.rs`](src/tick.rs).
+
 Distances, per group (from the two distance files):
 
 | Group | Pairs defined on one side only | Bit-equal, benchmark | Bit-equal, development | Largest relative difference |
 |---|---|---|---|---|
 | habits,buy | 0 | 1,225 of 1,225 | 9,730 of 9,730 | 0 |
 | jump | 0 | 1,221 of 1,225 | 9,709 of 9,730 | 2.1e-16 |
-| movement | 0 | 1,165 of 1,225 | 9,199 of 9,730 | 4.1e-16 |
+| movement | 0 | 1,168 of 1,225 | 9,215 of 9,730 | 4.3e-16 |
 | inspect | 0 | 1,221 of 1,225 | 9,701 of 9,730 | 2.7e-16 |
 
 The vectors are equal. habits,buy is bit for bit. The other three groups take a logarithm, and numpy's
 `log` and `log2` are its own vectorised code on this CPU: on some inputs they differ from the C library
 in the last bit. The Rust code uses the C library. The stated tolerance is a relative difference of
-1e-12, and the largest seen is 4.1e-16. A typicality counts the
+1e-12, and the largest seen is 4.3e-16. A typicality counts the
 reference distances strictly smaller than a distance, so a difference this small can only change a
 score if a distance falls exactly on a reference distance.
 
