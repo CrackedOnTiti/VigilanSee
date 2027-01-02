@@ -119,14 +119,15 @@ def tick_vectors(d: Path) -> dict[str, dict]:
         inspect = f.inspect_rhythm(tick[f.rising(rows["btn_inspect"].to_numpy(bool) & alive)], starts)
         scroll = tick[rows["btn_scroll_jump"].to_numpy(bool) & alive]
         contiguous = np.r_[False, np.diff(tick) == 1]
+        states = f.movement_states(rows["vx"], rows["vy"], rows["yaw"], alive & live)
+        states[~contiguous] = -1
         out[sid] = {
             "pitch": f.pitch_histogram(rows["pitch"].to_numpy(), alive & live & (speed >= f.STILL_SPEED)),
             "inspect": np.r_[inspect["first"], inspect["interval"],
                              inspect["rounds"] - inspect["rounds_with_inspect"]],
             "jump": np.r_[f.jump_bursts(scroll)["length_hist"],
                           f.rising(rows["btn_jump"].to_numpy(bool) & alive).sum()],
-            "movement": f.transition_counts(
-                f.movement_states(rows["vx"], rows["vy"], rows["yaw"], alive & live & contiguous)),
+            "movement": f.transition_counts(states),
             "routes": {},
         }
     side_at = t.set_index(["steamid", "tick"])["side"].astype(str)
@@ -187,7 +188,7 @@ def load_observations(ticks: Path | None = None, fingerprints: Path | None = Non
     ticks = TICKS if ticks is None else ticks
     fingerprints = FINGERPRINTS if fingerprints is None else fingerprints
     cache_dir = CACHE if cache_dir is None else cache_dir
-    cache = cache_dir / "observations_v2.pkl"
+    cache = cache_dir / "observations_v3.pkl"
     before = _inputs(ticks, fingerprints)
     if not before:
         raise FileNotFoundError(f"No fingerprint CSV files found in {fingerprints}")
