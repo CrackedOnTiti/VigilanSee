@@ -16,7 +16,8 @@ Checked against the code on 2027-01-02. Source of truth: the root `Cargo.toml` (
 | `vigilansee-parser`   | Lists and downloads CS2 demo (`.dem`) files from Cloudflare R2. Not used by any binary. |
 | `vigilansee-core`     | The scheduler: takes demos from the incoming directory through admission, parsing, storage and scoring. Its own binary runs it with stand-in stages only ([run the scheduler](../how-to/run-the-scheduler.md)). |
 | `vigilansee-extract`  | Turns a demo into the three tick-level Parquet tables of `ml/ticks/SCHEMA.md`, on demoparser's parser crate, and writes each player's habits and buy values from the same parse. Library and binary ([run the extractor](../how-to/run-the-extractor.md)). Not called by any other crate. |
-| `vigilansee-features` | Reads what `vigilansee-extract` writes for one map and gives each player's feature vectors, and the raw group distances between two players, for habits,buy, jump, movement and inspect. Library, plus a check binary for the comparison with Python. Not called by any other crate. |
+| `vigilansee-features` | Reads what `vigilansee-extract` writes for one map and gives each player's feature vectors, and the raw group distances between two players, for habits,buy, jump, movement and inspect. Library, plus a check binary for the comparison with Python. Used by `vigilansee-core`'s scoring engine. |
+| `vigilansee-store`    | Storage of each player's vectors per map and of the scores, keyed by demo hash and keyed player hash. One SQLite file for now ([local store](local-store.md)). Used by `vigilansee-core`'s scoring engine. |
 
 All crates use Rust edition 2024.
 
@@ -44,8 +45,10 @@ All crates use Rust edition 2024.
 - `settings`: reads the `VIGILANSEE_*` variables ([environment variables](environment-variables.md#scheduler-vigilansee-core-binary)).
 - `dry_run`: the stand-in stages. Admission lists the files and leaves them; parse, store and score log a line and succeed.
 - `shutdown`: waits for Ctrl-C (SIGINT) or SIGTERM.
+- `score`: the typicality score: group scales, set distance, profile distance, typicality against a sorted reference.
+- `engine`: `ScoringReference::load` reads the reference file and refuses an invalid one; `score_demo` scores every player of a stored demo against their 2 most recent earlier maps, or gives `no_history`; `score_and_store` also writes the scores ([local store](local-store.md#scoring)). The binary does not call it yet.
 - The binary (`src/main.rs`) wires these together: [run the scheduler](../how-to/run-the-scheduler.md).
-- Tests: unit tests in `scheduler`, `settings` and `dry_run`, and `tests/scheduler.rs`, which runs the scheduler on fake stages and temporary folders.
+- Tests: unit tests in `scheduler`, `settings` and `dry_run`, `tests/scheduler.rs`, which runs the scheduler on fake stages and temporary folders, `tests/typicality_golden.rs` and `tests/engine.rs` (against the research code), and `tests/score_properties.rs` (seeded property tests).
 
 ## `vigilansee-extract`
 - `extract(demo, out)` parses one demo, builds the tables and writes
@@ -99,6 +102,12 @@ extracted, 1 when any failed, 2 for bad arguments, a missing target or duplicate
   `FeatureError`, not a panic.
 - Tests: unit tests in `numpy`, `tick` and `distance`, `tests/golden.rs` (distances against values
   computed with the Python code) and `tests/read.rs` (a synthetic map, bad files).
+
+## `vigilansee-store`
+- `Storage`: the contract. `put_map` (idempotent), `map`, `earlier` (a player's maps stored before a demo, most recent first), `put_scores` (replaces a demo's scores), `scores`, `demos`, `purge`.
+- `SqliteStore`: `open(data_dir)` creates `vigilansee.sqlite3` in WAL mode; `open_read_only` for a reader. Schema: [local store](local-store.md).
+- `IdKey::from_env` reads `VIGILANSEE_ID_KEY` and fails if it is missing or shorter than 32 bytes. `IdKey::player` gives the HMAC-SHA256 of a SteamID.
+- Tests: the contract on a temporary file, the purge, and a check that no raw SteamID reaches the file.
 
 ## Tests in CI
 `ci.yml` runs `cargo test --workspace --all-features --locked`, so every member crate's tests run in CI. The 3 parser tests are marked `#[ignore]` because they need R2 credentials; run them with `cargo test -p vigilansee-parser -- --ignored`, credentials set.

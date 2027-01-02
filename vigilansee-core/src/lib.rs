@@ -2,6 +2,7 @@
 //! through admission, parsing, storage and scoring, and the typicality score.
 
 pub mod dry_run;
+pub mod engine;
 pub mod scheduler;
 pub mod score;
 pub mod settings;

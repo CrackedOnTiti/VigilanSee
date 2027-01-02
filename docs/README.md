@@ -19,6 +19,7 @@ Organised with the [Diátaxis](https://diataxis.fr) framework. Each page has one
 - [Repository rules](reference/repo-rules.md)
 - [Data model](reference/data-model.md)
 - [Workspace crates](reference/crates.md)
+- [Local store and scoring reference](reference/local-store.md)
 - [HTTP API](reference/api.md)
 - [Environment variables](reference/environment-variables.md)
 - [Devlog format](reference/devlog-format.md)

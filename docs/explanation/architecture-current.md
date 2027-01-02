@@ -140,4 +140,7 @@ Every pull request into `dev` is checked before it can be merged: code format, c
 
 ## What connects the two halves
 
-Three pieces are missing between the research and the service: the real parser in the intake, the storage of its results, and the scoring engine that applies what the research found.
+Three pieces sit between the research and the service: the real parser in the intake, the storage of its results, and the scoring engine that applies what the research found.
+
+- **Storage and scoring engine:** built as libraries, not called by the scheduler yet. The store is one SQLite file with hashed player identities, a temporary stand-in for Postgres. The engine scores each player's map against their two most recent earlier maps, and gives no score without them. Details: [local store and scoring reference](https://github.com/CrackedOnTiti/VigilanSee/blob/dev/docs/reference/local-store.md).
+- **Parser:** the Rust extractor reads real demos, as a library and a command. It is not called by the scheduler yet, and the intake is not merged.
