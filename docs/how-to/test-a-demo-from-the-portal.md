@@ -40,7 +40,7 @@ Upload a CS2 demo in the browser and read, for each player in it, the typicality
    ```bash
    docker compose down
    ```
-   The demos, the store and the status record are kept in the `<folder>_vigilansee_data` volume. `docker compose down -v` deletes them, and the database volume too.
+   The demos, the store and the status record are kept in the `<folder>_vigilansee_data` volume. `docker compose down -v` deletes them, and the database volume too. It is the only way to clear them: see [Nothing is cleared](#nothing-is-cleared).
 
 ## What runs
 
@@ -52,6 +52,10 @@ Upload a CS2 demo in the browser and read, for each player in it, the typicality
 | `db` | none | Postgres, unchanged; the demo routes do not use it |
 
 The API and the core are two processes. They share the `vigilansee_data` volume: `/data/incoming` and the core's data folder `/data/core`. The API never opens a demo file.
+
+## Nothing is cleared
+
+During the testing phase, nothing is deleted after a demo is scored. Each uploaded demo stays in quarantine, `/data/core/quarantine/` in the volume, with its vectors and scores in the store. So quarantine grows with each upload, by the size of the demo. Check the free disk space when you upload many demos. The store has a purge, but nothing calls it. To start again from nothing, run `docker compose down -v`.
 
 ## What is temporary
 - **Admission:** `LocalAdmit` checks the size, the CS2 header and the held-out names, then quarantines the file. The intake replaces it.
