@@ -58,8 +58,47 @@ def wrap(angle: np.ndarray) -> np.ndarray:
     return -((180.0 - angle) % 360.0 - 180.0)
 
 
+def _ordered_mean(rows: np.ndarray, index: np.ndarray) -> np.ndarray:
+    """Restore sample order. A weighted sum can move the peak when two scores are nearly tied."""
+    width = rows.shape[1]
+    total = np.zeros(width)
+    if width > 512:
+        for i in index:
+            total += rows[i]
+    else:
+        # On narrow grids, amortise Python loop overhead with a 512 KiB buffer.
+        # Carry the previous total as row zero, so each sum continues where the last one stopped.
+        batch = min(len(index), 65_536 // width)
+        buf = np.empty((batch + 1, width))
+        for start in range(0, len(index), batch):
+            ids = index[start:start + batch]
+            buf[0] = total
+            np.take(rows, ids, axis=0, out=buf[1:len(ids) + 1], mode="clip")
+            np.sum(buf[:len(ids) + 1], axis=0, out=total)
+    return total / len(index)
+
+
 def comb(d: np.ndarray, grid: np.ndarray) -> np.ndarray:
     """S(q) for every q of the grid."""
+    if (d.ndim == grid.ndim == 1 and len(grid) in (len(GRID), 401)
+            and d.dtype == grid.dtype == np.float64 and grid.flags.c_contiguous
+            and len(d) >= MIN_HALF and np.isfinite(d).all()):
+        values, index = np.unique(d, return_inverse=True)
+        dense = len(values) > 0.8 * len(d)
+        if dense:
+            values = d
+        # Keep the cosine table near 32 MB. Balance blocks to avoid a single-column tail,
+        # which could trigger a different reduction order in NumPy.
+        parts = (len(values) * len(grid) + 3_999_999) // 4_000_000
+        if (len(grid) + parts - 1) // parts >= 64:
+            score = np.empty_like(grid)
+            for i in range(parts):
+                block = slice(i * len(grid) // parts, (i + 1) * len(grid) // parts)
+                rows = 2 * np.pi * values[:, None] / grid[None, block]
+                np.cos(rows, out=rows)
+                score[block] = rows.mean(axis=0) if dense else _ordered_mean(rows, index)
+                del rows
+            return score
     return np.cos(2 * np.pi * d[:, None] / grid[None, :]).mean(axis=0)
 
 
