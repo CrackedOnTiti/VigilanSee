@@ -27,7 +27,7 @@ services:
       - VIGILANSEE_STAGES=local
       - VIGILANSEE_INCOMING=/data/incoming
       - VIGILANSEE_DATA_DIR=/data/core
-      - VIGILANSEE_REFERENCE=/app/reference-v1.json
+      - VIGILANSEE_REFERENCE=/app/reference-v2.json
       - VIGILANSEE_SCAN_INTERVAL_SECS=2
       - VIGILANSEE_MEMORY_PER_JOB_MIB=3072
       - VIGILANSEE_CPUS_PER_JOB=1

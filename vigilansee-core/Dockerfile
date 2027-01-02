@@ -21,6 +21,6 @@ FROM docker.io/library/debian:bookworm-slim
 WORKDIR /app
 
 COPY --from=builder /app/target/release/vigilansee-core .
-COPY vigilansee-core/reference/reference-v1.json ./reference-v1.json
+COPY vigilansee-core/reference/reference-v2.json ./reference-v2.json
 
 CMD ["./vigilansee-core"]
