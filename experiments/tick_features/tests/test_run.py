@@ -112,7 +112,7 @@ def _map(tmp_path, monkeypatch, name, pitch=0.0):
 def test_no_observations_preserves_cache(tmp_path, monkeypatch, case):
     _map(tmp_path, monkeypatch, "m1")
     r.load_observations()
-    cache = r.CACHE / "observations_v2.pkl"
+    cache = r.CACHE / "observations_v3.pkl"
     before = cache.read_bytes()
     folder = tmp_path / "wrong"
     if case != "missing":
@@ -180,7 +180,7 @@ def test_refuse_changed_inputs_during_load(tmp_path, monkeypatch):
     monkeypatch.setattr(r, "tick_vectors", replace)
     with np.testing.assert_raises_regex(RuntimeError, "inputs changed"):
         r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)
-    assert not (tmp_path / "observations_v2.pkl").exists()
+    assert not (tmp_path / "observations_v3.pkl").exists()
 
 
 def test_unmatched_csv_cannot_add_features(tmp_path, monkeypatch):
@@ -256,3 +256,24 @@ def test_every_feature_group_is_labelled_config_or_behaviour():
     assert r.kinds([r.BASELINE]) == {"behaviour", "config"}
     assert r.kinds(["movement", "inspect"]) == {"behaviour"}
     assert r.kinds(["jump"]) == {"config"}
+
+
+def test_first_complete_transition_after_gap(tmp_path):
+    rows = [(13, 0, "freeze"), (14, 0, "live"), (16, 0, "live"), (17, 0, "live"), (18, 0, "live")]
+    ticks = _tick_rows({"A": rows})
+    schema.write(ticks, "ticks", tmp_path / "ticks.parquet")
+    schema.write(schema.empty("events"), "events", tmp_path / "events.parquet")
+    states = r.f.player_states(ticks, "A")
+    assert states[2] == -1
+    assert (states[3:] >= 0).all()
+    moves = r.tick_vectors(tmp_path)["A"]["movement"]
+    assert moves.sum() == moves[states[3], states[4]] == 1
+
+
+def test_ignore_old_movement_cache(tmp_path, monkeypatch):
+    _map(tmp_path, monkeypatch, "m1")
+    old = tmp_path / "observations_v2.pkl"
+    old.write_bytes(b"outdated")
+    r.load_observations(r.TICKS, r.FINGERPRINTS, r.CACHE)
+    assert old.read_bytes() == b"outdated"
+    assert (tmp_path / "observations_v3.pkl").is_file()
