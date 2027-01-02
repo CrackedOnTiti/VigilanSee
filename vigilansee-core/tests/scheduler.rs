@@ -106,6 +106,7 @@ struct Shared {
     score_panicked: (Mutex<bool>, Condvar),
     /// File names whose admission blocks until `release_admission` is called.
     hold_admission: Mutex<HashSet<String>>,
+    pending_gate: Mutex<Option<(oneshot::Sender<()>, std::sync::mpsc::Receiver<()>)>>,
     admission_released: (Mutex<bool>, Condvar),
 }
 
@@ -194,6 +195,10 @@ impl Admit for Fake {
     }
 
     fn pending(&self) -> Result<Vec<Admitted>, Failure> {
+        if let Some((started, release)) = self.0.pending_gate.lock().unwrap().take() {
+            started.send(()).unwrap();
+            release.recv_timeout(TIMEOUT).unwrap();
+        }
         let finished: HashSet<String> = self
             .0
             .finished
@@ -1029,4 +1034,38 @@ async fn the_demo_admitted_during_a_shutdown_is_resumed_once_at_the_next_start()
     assert_eq!(stored(&fake.0), ["a", "b", "c"]);
     assert_eq!(finished(&fake.0), ["a", "b", "c"]);
     assert!(dir.list("incoming").is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn shutdown_during_recovery_leaves_pending_demos_for_the_next_start() {
+    let dir = TempDir::new("shutdown-recovery");
+    for id in ["recovery-a", "recovery-b"] {
+        std::fs::write(dir.0.join("quarantine").join(id), id).unwrap();
+    }
+    let fake = fake(&dir, Duration::ZERO);
+    let (started, listing) = oneshot::channel();
+    let (release, gate) = std::sync::mpsc::channel();
+    *fake.0.pending_gate.lock().unwrap() = Some((started, gate));
+    let (stop, shutdown) = oneshot::channel();
+    let task = tokio::spawn(scheduler(&fake, 1).run(async { shutdown.await.unwrap() }));
+
+    tokio::time::timeout(TIMEOUT, listing)
+        .await
+        .unwrap()
+        .unwrap();
+    stop.send(()).unwrap();
+    release.send(()).unwrap();
+    assert_eq!(
+        tokio::time::timeout(TIMEOUT, task).await.unwrap().unwrap(),
+        Ok(())
+    );
+    // The stop may reach a worker before it parses an incorrectly queued demo.
+    assert!(!logs().text().contains("recovery-a"));
+    assert!(parse_calls(&fake.0).is_empty());
+    assert_eq!(pending_ids(&fake), ["recovery-a", "recovery-b"]);
+
+    run_until(scheduler(&fake, 1), &fake.0, |s| scored(s).len() == 2).await;
+    assert_eq!(parse_calls(&fake.0), ["recovery-a", "recovery-b"]);
+    assert_eq!(finished(&fake.0), ["recovery-a", "recovery-b"]);
+    assert!(logs().text().contains("recovery-a"));
 }
